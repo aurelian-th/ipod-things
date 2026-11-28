@@ -4,10 +4,10 @@ Prebuilt `.eapp` games ready to copy onto an iPod Classic running RevisionOS, Re
 
 ## Available games
 
-| Folder | Title | Version | Author | Notes |
-|---|---|---|---|---|
-| `doodlejump/` | Doodle Jump | 1.3.0 | 0xAu | Full-screen 320x240 port with sound effects, saved settings, and Classic / Full high scores |
-| `2048/` | 2048 | 1.0 | Rockbox / RevolaOS | 4x4 sliding tile puzzle with touch-quadrant controls, one-move undo, and saved board state |
+| Folder | Title | Author | Notes |
+|---|---|---|---|
+| `doodlejump/` | Doodle Jump | 0xAu | Full-screen 320x240 port with sound effects, saved settings, and Classic / Full high scores |
+| `2048/` | 2048 | Rockbox / RevolaOS | 4x4 sliding tile puzzle with touch-quadrant controls, one-move undo, and saved board state |
 
 ## Installation
 

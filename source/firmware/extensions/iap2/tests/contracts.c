@@ -137,6 +137,19 @@ static const struct iap2_hid_report_row *test_out_report_table(uint8_t hs)
 typedef uint32_t (*hid_activate_hook_fn)(uint8_t *hid, uint32_t high_speed, const void *next);
 typedef uint32_t (*hid_deactivate_hook_fn)(uint8_t *hid, const void *next);
 typedef uint32_t (*hid_ctrl_write_hook_fn)(uint8_t *hid, const uint8_t *setup, uint32_t received, const void *next);
+typedef void *(*vendor_read_hook_fn)(uint8_t *usb, uint32_t *inout_length, const void *next);
+typedef uint32_t (*no_data_hook_fn)(uint8_t *usb, const void *next);
+
+static void init_fake_usb(uint8_t *usb, uint8_t req_type, uint8_t b_req,
+                          uint16_t w_value, uint8_t *ep0_buf)
+{
+    memset(usb, 0, USBDevice_bytes);
+    usb[USBDevice_request_type] = req_type;
+    usb[USBDevice_request] = b_req;
+    usb[USBDevice_value] = (uint8_t)(w_value & 0xFFU);
+    usb[USBDevice_value + 1] = (uint8_t)(w_value >> 8);
+    memcpy(usb + USBDevice_ep0_buffer, &ep0_buf, sizeof(ep0_buf));
+}
 
 static void init_fake_hid(uint8_t *hid, uint8_t active, uint8_t hs,
                           uint16_t hs_count, uint16_t fs_count,
@@ -187,7 +200,7 @@ static void test_descriptor_and_iap1_passthrough(void)
     rv_extension_handle fake_handle = (rv_extension_handle)0x1234;
     const struct rv_descriptor *desc = rv_module_entry(&fake_api, fake_handle);
     assert(desc != NULL);
-    assert(desc->hook_count == 3);
+    assert(desc->hook_count == 5);
     assert(desc->setting_count == 2);
     assert(desc->screen_count == 3);
     assert(desc->entry_count == 1);
@@ -195,6 +208,8 @@ static void test_descriptor_and_iap1_passthrough(void)
     assert(desc->hooks[0].site == RV_SITE_USBHID_Activate_slot);
     assert(desc->hooks[1].site == RV_SITE_USBHID_Deactivate_slot);
     assert(desc->hooks[2].site == RV_SITE_USBHID_HandleControlWrite_slot);
+    assert(desc->hooks[3].site == RV_SITE_USB_HandleVendorDeviceRead_call);
+    assert(desc->hooks[4].site == RV_SITE_USB_DispatchNoDataRequest_call);
 
     assert(desc->settings[0].key == KEY_PROTOCOL_MODE);
     assert(desc->settings[0].type == RV_SETTING_TYPE_INT);
@@ -764,15 +779,124 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.1.0") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.2.0") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
+    assert(strstr(report, "Vendor:") != NULL);
 
     fake_setting_diag = 0;
     desc->setting_changed(KEY_DIAG_LOGGING);
     assert(diag_state.diag_logging == 0);
 
     puts("  [PASS] Consumer UI formatters & IRQ-safe UI callbacks verified");
+}
+
+static void test_ep0_vendor_and_uconnect_quirks(void)
+{
+    uint8_t ep0_buf[16];
+    uint8_t usb[USBDevice_bytes];
+    uint32_t inout_len = 0;
+
+    fake_setting_protocol = IAP2_MODE_IAP1;
+    fake_hold_result = RV_OK;
+    const struct rv_descriptor *desc = rv_module_entry(&fake_api, (rv_extension_handle)0x1234);
+    desc->setting_changed(RV_SETTING_KEY_ALL);
+
+    hid_activate_hook_fn hid_act = (hid_activate_hook_fn)desc->hooks[0].handler;
+    hid_deactivate_hook_fn hid_deact = (hid_deactivate_hook_fn)desc->hooks[1].handler;
+    hid_ctrl_write_hook_fn hid_cw = (hid_ctrl_write_hook_fn)desc->hooks[2].handler;
+    vendor_read_hook_fn vendor_read = (vendor_read_hook_fn)desc->hooks[3].handler;
+    no_data_hook_fn no_data = (no_data_hook_fn)desc->hooks[4].handler;
+
+    /* 1. In iAP1 mode, EP0 0x53 vendor read forwards natively while recording metadata */
+    memset(ep0_buf, 0xAA, sizeof(ep0_buf));
+    init_fake_usb(usb, 0xC0, 0x53, 0x0001, ep0_buf);
+    inout_len = 64U;
+    fake_hook_next_called = 0;
+    fake_hook_next_return_val = 0U;
+    assert(vendor_read(usb, &inout_len, NULL) == NULL);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.vendor_0x53_count == 0U);
+    assert(diag_state.last_vendor_req == 0x53U);
+    assert(diag_state.last_vendor_val == 0x0001U);
+    assert(diag_state.last_vendor_len == 64U);
+
+    /* 2. Switch to iAP2 mode: 0x53 returns up to 4 zero bytes in ep0_buf */
+    fake_setting_protocol = IAP2_MODE_IAP2;
+    desc->setting_changed(KEY_PROTOCOL_MODE);
+
+    memset(ep0_buf, 0xAA, sizeof(ep0_buf));
+    init_fake_usb(usb, 0xC0, 0x53, 0x0002, ep0_buf);
+    inout_len = 64U;
+    fake_hook_next_called = 0;
+    assert(vendor_read(usb, &inout_len, NULL) == (void *)ep0_buf);
+    assert(fake_hook_next_called == 0U);
+    assert(inout_len == 4U);
+    assert(ep0_buf[0] == 0U && ep0_buf[1] == 0U && ep0_buf[2] == 0U && ep0_buf[3] == 0U);
+    assert(ep0_buf[4] == 0xAAU);
+    assert(diag_state.vendor_0x53_count == 1U);
+
+    memset(ep0_buf, 0x55, sizeof(ep0_buf));
+    init_fake_usb(usb, 0xC0, 0x53, 0x0003, ep0_buf);
+    inout_len = 2U;
+    assert(vendor_read(usb, &inout_len, NULL) == (void *)ep0_buf);
+    assert(inout_len == 2U);
+    assert(ep0_buf[0] == 0U && ep0_buf[1] == 0U && ep0_buf[2] == 0x55U);
+    assert(diag_state.vendor_0x53_count == 2U);
+
+    /* Apple 0x40 vendor read always forwards and does not overwrite last_vendor_req */
+    init_fake_usb(usb, 0xC0, 0x40, 0x0000, ep0_buf);
+    inout_len = 8U;
+    fake_hook_next_called = 0;
+    (void)vendor_read(usb, &inout_len, NULL);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.last_vendor_req == 0x53U);
+
+    /* 3. Vendor no-data 0x51 CarPlay role switch forwards and logs passively */
+    init_fake_usb(usb, 0x40, 0x51, 0x0001, ep0_buf);
+    fake_hook_next_called = 0;
+    fake_hook_next_return_val = 1U;
+    assert(no_data(usb, NULL) == 1U);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.vendor_0x51_count == 1U);
+    assert(diag_state.last_vendor_nodata_req == 0x51U);
+    assert(diag_state.last_vendor_nodata_val == 0x0001U);
+
+    /* 4. SET_REPORT with wValue low byte == 0x00 and short unpadded report claims iAP2 probe */
+    _Alignas(const void *) uint8_t hid[TEST_USBHID_BYTES];
+    uint8_t out_buf[64] = {0x02, 0x00, 0xFF, 0x55, 0x02, 0x00, 0xEE, 0x10};
+    init_fake_hid(hid, 1, 1, 4, 3, out_buf, sizeof(out_buf));
+    fake_hook_next_return_val = 1U;
+    assert(hid_act(hid, 1U, NULL) == 1U);
+
+    uint8_t setup[8];
+    make_set_report_setup(setup, 0x21, 0x09, 0x02, 0x00, 8U);
+    fake_hook_next_called = 0;
+    assert(hid_cw(hid, setup, 8U, NULL) == 0U);
+    assert(fake_hook_next_called == 0U);
+    assert(diag_state.shared_rx_stats.rx_iap2_probes == 1U);
+
+    /* 5. Real wValue mismatch populates LastBad diagnostic fields and diag report stays < 1024 B */
+    make_set_report_setup(setup, 0x21, 0x09, 0x02, 0x01, 8U);
+    fake_hook_next_called = 0;
+    fake_hook_next_return_val = 0U;
+    assert(hid_cw(hid, setup, 8U, NULL) == 0U);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.bad_reason == IAP2_BAD_REASON_WVAL_MISMATCH);
+    assert(diag_state.bad_wvalue == 0x0201U);
+    assert(diag_state.bad_len == 8U);
+    assert(diag_state.bad_bytes[0] == 0x02U && diag_state.bad_bytes[2] == 0xFFU);
+
+    struct iap2_diag_snapshot snap;
+    read_ui_snapshot(&snap);
+    char report[1024];
+    size_t rlen = iap2_format_diag_report(&snap, report, sizeof(report));
+    assert(rlen > 0U && rlen < sizeof(report));
+    assert(strstr(report, "Vendor: 53=2 51=1") != NULL);
+    assert(strstr(report, "LastBad: r=2 hs=1 wv=0201 len=8/64 b=0200ff550200ee10") != NULL);
+
+    assert(hid_deact(hid, NULL) == 0U);
+    puts("  [PASS] EP0 vendor 0x53/0x51 hooks, wValue=0x00, & LastBad diag verified");
 }
 
 int main(void)
@@ -784,6 +908,7 @@ int main(void)
     test_unload_concurrency_safety();
     test_malformed_inputs_on_production_hooks();
     test_consumer_ui_formatters_and_callbacks();
+    test_ep0_vendor_and_uconnect_quirks();
     puts("All Car Audio extension host contracts PASSED cleanly.");
     return 0;
 }

@@ -1,6 +1,6 @@
 # Firmware
 
-Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.74, 172 hook sites).
+Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.74).
 
 Apple copyrighted firmware bytes are never distributed in this repository. You assemble the bootable firmware locally on your computer from your own copy of `iPod_38.2.0.5.ipsw`.
 

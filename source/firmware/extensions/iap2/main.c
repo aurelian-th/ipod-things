@@ -1020,6 +1020,20 @@ static uint32_t on_hid_deactivate(uint8_t *hid, const void *next) {
   return res;
 }
 
+static void record_bad_report_locked(uint8_t reason, uint8_t hs,
+                                     uint16_t wValue, uint16_t len,
+                                     uint16_t expected, const uint8_t *buf,
+                                     size_t buf_avail) {
+  diag_state.bad_reason = reason;
+  diag_state.bad_hs = hs;
+  diag_state.bad_wvalue = wValue;
+  diag_state.bad_len = len;
+  diag_state.bad_expected = expected;
+  for (size_t i = 0; i < sizeof(diag_state.bad_bytes); i++) {
+    diag_state.bad_bytes[i] = (buf != NULL && i < buf_avail) ? buf[i] : 0U;
+  }
+}
+
 /* USBHID::HandleControlWrite vtable slot on USBDeviceTask:
  * (hid, setup, received) -> 0 ACK, -5 DEFER, other nonzero STALL.
  * Receive-only tap copies Output SET_REPORT payloads into rx_bounce before
@@ -1055,11 +1069,18 @@ static uint32_t on_hid_control_write(uint8_t *hid, const uint8_t *setup,
 
   if (!out_buf || received < 2U || received > out_cap ||
       received > sizeof(rx_bounce)) {
+    size_t avail = (out_buf != NULL)
+                       ? ((received < out_cap) ? (size_t)received : (size_t)out_cap)
+                       : 0U;
     irq = api->irq_save();
     if (!stopping && diag_state.session_active &&
         diag_state.session_gen == gen) {
       rx_tap.stats.rx_total_reports++;
       rx_tap.stats.rx_bad_report++;
+      record_bad_report_locked(IAP2_BAD_REASON_LEN_CAP, hs, wValue,
+                               (received > 0xFFFFU) ? 0xFFFFU : (uint16_t)received,
+                               (out_cap > 0xFFFFU) ? 0xFFFFU : (uint16_t)out_cap,
+                               out_buf, avail);
       diag_state.shared_rx_stats = rx_tap.stats;
     }
     api->irq_restore(irq);
@@ -1069,12 +1090,17 @@ static uint32_t on_hid_control_write(uint8_t *hid, const uint8_t *setup,
 
   copy_bytes(rx_bounce, out_buf, (size_t)received);
 
-  if ((uint8_t)(wValue & 0xFFU) != rx_bounce[0]) {
+  uint8_t wval_id = (uint8_t)(wValue & 0xFFU);
+  if (wval_id != 0U && wval_id != rx_bounce[0]) {
     irq = api->irq_save();
     if (!stopping && diag_state.session_active &&
         diag_state.session_gen == gen) {
       rx_tap.stats.rx_total_reports++;
       rx_tap.stats.rx_bad_report++;
+      record_bad_report_locked(IAP2_BAD_REASON_WVAL_MISMATCH, hs, wValue,
+                               (uint16_t)received,
+                               (out_cap > 0xFFFFU) ? 0xFFFFU : (uint16_t)out_cap,
+                               rx_bounce, (size_t)received);
       diag_state.shared_rx_stats = rx_tap.stats;
     }
     api->irq_restore(irq);
@@ -1088,12 +1114,24 @@ static uint32_t on_hid_control_write(uint8_t *hid, const uint8_t *setup,
 #ifdef __arm__
   rx_tap.now_ms = usb_now_ms();
 #endif
+  uint32_t bad_before = rx_tap.stats.rx_bad_report;
   iap2_tap_action_t act =
       iap2_rx_tap_process_report(&rx_tap, out_table, (size_t)row_count, max_len,
                                  rx_bounce, (size_t)received);
+  size_t expected_len = 0U;
+  int has_expected = (rx_tap.stats.rx_bad_report != bad_before) &&
+                     iap2_hid_lookup_report_len(out_table, (size_t)row_count,
+                                                max_len, (uint16_t)rx_bounce[0],
+                                                &expected_len);
 
   irq = api->irq_save();
   if (!stopping && diag_state.session_active && diag_state.session_gen == gen) {
+    if (rx_tap.stats.rx_bad_report != bad_before) {
+      record_bad_report_locked(
+          IAP2_BAD_REASON_RX_TAP_BAD, hs, wValue, (uint16_t)received,
+          has_expected ? (uint16_t)expected_len : (uint16_t)max_len,
+          rx_bounce, (size_t)received);
+    }
     diag_state.shared_rx_stats = rx_tap.stats;
     diag_state.shared_link_summary = rx_tap.summary;
 #ifdef __arm__
@@ -1112,6 +1150,79 @@ static uint32_t on_hid_control_write(uint8_t *hid, const uint8_t *setup,
                           0, 0, 0);
 
   return 0U;
+}
+
+/* USB_DispatchControlRead call site on USBDeviceTask:
+ * (usb, inout_length) -> buffer pointer or NULL to stall.
+ * Answer iAP2 vendor read 0x53 (zeroed short reply) when iAP2 mode is active,
+ * and passively log non-0x40 vendor control reads for diagnostics. */
+static void *on_vendor_device_read(uint8_t *usb, uint32_t *inout_length,
+                                   const void *next) {
+  if (!usb || !inout_length) {
+    return (void *)(uintptr_t)api->hook_next(next, RV_HOOK_ARG(usb),
+                                             RV_HOOK_ARG(inout_length),
+                                             0, 0, 0, 0);
+  }
+
+  uint8_t req_type = usb[USBDevice_request_type];
+  uint8_t b_req = usb[USBDevice_request];
+  uint16_t w_val = read_le16(usb + USBDevice_value);
+  uint32_t orig_len = *inout_length;
+
+  uint32_t irq = api->irq_save();
+  uint8_t is_iap2 = (!stopping && diag_state.protocol_mode == IAP2_MODE_IAP2)
+                        ? 1U
+                        : 0U;
+  if (!stopping && req_type == 0xC0U && b_req != 0x40U) {
+    diag_state.last_vendor_req = b_req;
+    diag_state.last_vendor_val = w_val;
+    diag_state.last_vendor_len =
+        (orig_len > 0xFFFFU) ? 0xFFFFU : (uint16_t)orig_len;
+  }
+  api->irq_restore(irq);
+
+  if (is_iap2 && req_type == 0xC0U && b_req == 0x53U) {
+    uint8_t *ep0_buf = NULL;
+    copy_bytes((uint8_t *)&ep0_buf, usb + USBDevice_ep0_buffer,
+               sizeof(ep0_buf));
+    if (ep0_buf != NULL) {
+      uint32_t n = (orig_len > 4U) ? 4U : orig_len;
+      for (uint32_t i = 0U; i < n; i++)
+        ep0_buf[i] = 0U;
+      *inout_length = n;
+      irq = api->irq_save();
+      if (!stopping)
+        diag_state.vendor_0x53_count++;
+      api->irq_restore(irq);
+      return ep0_buf;
+    }
+  }
+
+  return (void *)(uintptr_t)api->hook_next(next, RV_HOOK_ARG(usb),
+                                           RV_HOOK_ARG(inout_length),
+                                           0, 0, 0, 0);
+}
+
+/* USB_HandleSetupPacket no-data dispatch call site on USBDeviceTask:
+ * Passively log non-0x40 vendor OUT requests (e.g., 0x51 CarPlay role switch)
+ * and always forward to stock dispatch. */
+static uint32_t on_no_data_request(uint8_t *usb, const void *next) {
+  if (usb != NULL && (usb[USBDevice_request_type] & 0x60U) == 0x40U) {
+    uint8_t b_req = usb[USBDevice_request];
+    if (b_req != 0x40U) {
+      uint16_t w_val = read_le16(usb + USBDevice_value);
+      uint32_t irq = api->irq_save();
+      if (!stopping) {
+        diag_state.last_vendor_nodata_req = b_req;
+        diag_state.last_vendor_nodata_val = w_val;
+        if (b_req == 0x51U)
+          diag_state.vendor_0x51_count++;
+      }
+      api->irq_restore(irq);
+    }
+  }
+
+  return api->hook_next(next, RV_HOOK_ARG(usb), 0, 0, 0, 0, 0);
 }
 
 static void read_ui_snapshot(struct iap2_diag_snapshot *out) {
@@ -2503,7 +2614,7 @@ static const struct rv_row diag_rows[] = {
 
 static const char *const about_paragraphs[] = {
     "Choose how your iPod talks to car stereos and docks over USB.",
-    "iAP2 (Newer Cars): Works with modern head units like VW and Skoda MIB3. "
+    "iAP2 (Newer Cars): Works with modern head units like MIB3 and UConnect 4. "
     "Supports USB digital audio, full library browsing, album artwork, and "
     "steering wheel controls.",
     "iAP1 (Older Cars): Uses Apple's classic accessory protocol for older "
@@ -2557,6 +2668,9 @@ static const struct rv_hook hooks[] = {
     RV_HOOK_FILTER(RV_SITE_USBHID_Deactivate_slot, on_hid_deactivate),
     RV_HOOK_FILTER(RV_SITE_USBHID_HandleControlWrite_slot,
                    on_hid_control_write),
+    RV_HOOK_FILTER(RV_SITE_USB_HandleVendorDeviceRead_call,
+                   on_vendor_device_read),
+    RV_HOOK_FILTER(RV_SITE_USB_DispatchNoDataRequest_call, on_no_data_request),
 };
 
 static void on_setting_changed(uint16_t key) {

@@ -181,17 +181,26 @@ static void test_bad_reports_and_mismatches(void)
     assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
     memset(buf, 0, sizeof(buf));
 
-    /* Unknown report ID */
+    /* Unknown report ID with non-iAP2 bytes -> bad report */
     buf[0] = 0x7F;
     assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, buf, 8)
            == IAP2_TAP_PASSTHROUGH);
     assert(tap.stats.rx_bad_report == 1U);
 
-    /* Length mismatch (expected 8 for 0x11, passed 9 and 7) */
+    /* Oversize > expected (expected 8 for 0x11, passed 9) -> bad report */
     buf[0] = 0x11;
     assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, buf, 9)
            == IAP2_TAP_PASSTHROUGH);
+    assert(tap.stats.rx_bad_report == 2U);
+
+    /* Short non-iAP2 report (len 7 <= expected 8 for 0x11) -> iAP1 passthrough */
     assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, buf, 7)
+           == IAP2_TAP_PASSTHROUGH);
+    assert(tap.stats.rx_bad_report == 2U);
+    assert(tap.stats.rx_iap1_passthrough == 1U);
+
+    /* Report shorter than 2 bytes -> bad report */
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, buf, 1)
            == IAP2_TAP_PASSTHROUGH);
     assert(tap.stats.rx_bad_report == 3U);
 
@@ -457,10 +466,66 @@ static void test_malformed_errors(void)
     assert_zero_tx_in_flight(&tap);
 }
 
+static void test_short_unpadded_and_unlisted_reports(void)
+{
+    struct iap2_rx_tap tap;
+    uint8_t report[64];
+    uint8_t pkt[64];
+    uint8_t syn_payload[32];
+    size_t syn_len;
+    size_t pkt_len = 0;
+    static const uint8_t probe_bytes[6] = { 0xFF, 0x55, 0x02, 0x00, 0xEE, 0x10 };
+
+    assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
+
+    /* 1. Short/unpadded iAP2 probe (8 bytes) sent in listed 32-byte report ID 0x13 */
+    wrap_single_report(report, 8, 0x13, 0x00, probe_bytes, sizeof(probe_bytes));
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, report, 8)
+           == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.stats.rx_iap2_probes == 1U);
+    test_only_drain_tx(&tap);
+
+    /* 2. Short/unpadded iAP2 SYN packet sent in listed 32-byte report ID 0x13 */
+    syn_len = build_syn_payload(syn_payload, sizeof(syn_payload));
+    assert(iap2_encode_packet(pkt, sizeof(pkt), IAP2_CTL_SYN, 0x21, 0x00, 0x00,
+                              syn_payload, syn_len, &pkt_len) == IAP2_STATUS_OK);
+    assert(2U + pkt_len < 32U);
+    wrap_single_report(report, 2U + pkt_len, 0x13, 0x00, pkt, pkt_len);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 2U + pkt_len) == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.summary.link_state == IAP2_LINK_STATE_SYN_RCVD);
+    test_only_drain_tx(&tap);
+
+    /* 3. Unlisted report ID 0x7F carrying valid iAP2 probe within max_report_len */
+    assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
+    wrap_single_report(report, 8, 0x7F, 0x00, probe_bytes, sizeof(probe_bytes));
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN, report, 8)
+           == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.stats.rx_iap2_probes == 1U);
+    test_only_drain_tx(&tap);
+
+    /* 4. Unlisted report ID 0x7E carrying fragmented iAP2 SYN start + continuation */
+    size_t split = 12U;
+    report[0] = 0x7E;
+    report[1] = IAP2_LINK_CONTROL_MORE_TO_FOLLOW;
+    memcpy(report + 2, pkt, split);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 2U + split) == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.reasm.in_progress);
+    report[0] = 0x7E;
+    report[1] = IAP2_LINK_CONTROL_CONTINUE;
+    memcpy(report + 2, pkt + split, pkt_len - split);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 2U + (pkt_len - split)) == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.summary.link_state == IAP2_LINK_STATE_SYN_RCVD);
+    assert_zero_tx_in_flight(&tap);
+}
+
 int main(void)
 {
     test_table_lookup_and_validation();
     test_bad_reports_and_mismatches();
+    test_short_unpadded_and_unlisted_reports();
     test_probe_syn_ack_data_and_zero_retention();
     test_iap1_passthrough_single_and_fragmented();
     test_multi_report_iap2_reassembly();

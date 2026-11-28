@@ -4,7 +4,7 @@ Native USB car audio and iAP1/iAP2 protocol switcher for Apple RetailOS 2.0.5, b
 
 ## Features
 
-- **iAP2 Mode (Newer Cars, default):** Implements native DWC2 EP3 IN transmit, iAP2 link-layer session management, MFi authentication/identification, USB digital audio (`44.1 kHz` UAC1), Now Playing metadata & live progress/scrubbing, embedded JPEG cover artwork transfer (`<= 512 KiB`), full media library/playlist/queue sync, and steering-wheel / head-unit HID controls. Verified end-to-end on a 2023 Škoda Kodiaq MIB3.
+- **iAP2 Mode (Newer Cars, default):** Implements native DWC2 EP3 IN transmit, iAP2 link-layer session management, MFi authentication/identification, USB digital audio (`44.1 kHz` UAC1), Now Playing metadata and live progress/scrubbing, embedded JPEG cover artwork transfer (`<= 512 KiB`), full media library/playlist/queue sync, and steering-wheel / head-unit HID controls. Tested and working on MIB3 and UConnect 4 head units.
 - **iAP1 Mode (Older Cars & Docks):** Cleanly passes all USB HID and control traffic straight through to stock Apple RetailOS for older 30-pin stereos and speaker docks.
 
 ## Settings

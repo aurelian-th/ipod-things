@@ -98,6 +98,20 @@ void iap2_diag_init(struct iap2_diag_state *state)
     state->hold_refused_count = 0;
     state->usb_host_rate = 0;
     state->digital_active_rate = 0;
+    state->vendor_0x53_count = 0;
+    state->vendor_0x51_count = 0;
+    state->last_vendor_req = 0;
+    state->last_vendor_val = 0;
+    state->last_vendor_len = 0;
+    state->last_vendor_nodata_req = 0;
+    state->last_vendor_nodata_val = 0;
+    state->bad_wvalue = 0;
+    state->bad_len = 0;
+    state->bad_expected = 0;
+    state->bad_hs = 0;
+    state->bad_reason = IAP2_BAD_REASON_NONE;
+    for (size_t i = 0; i < sizeof(state->bad_bytes); i++)
+        state->bad_bytes[i] = 0;
     clear_rx_stats(&state->shared_rx_stats);
     clear_link_summary(&state->shared_link_summary);
     clear_session_summary(&state->shared_session_summary);
@@ -126,6 +140,20 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
         out->hold_refused_count = 0;
         out->usb_host_rate = 0;
         out->digital_active_rate = 0;
+        out->vendor_0x53_count = 0;
+        out->vendor_0x51_count = 0;
+        out->last_vendor_req = 0;
+        out->last_vendor_val = 0;
+        out->last_vendor_len = 0;
+        out->last_vendor_nodata_req = 0;
+        out->last_vendor_nodata_val = 0;
+        out->bad_wvalue = 0;
+        out->bad_len = 0;
+        out->bad_expected = 0;
+        out->bad_hs = 0;
+        out->bad_reason = IAP2_BAD_REASON_NONE;
+        for (size_t i = 0; i < sizeof(out->bad_bytes); i++)
+            out->bad_bytes[i] = 0;
         clear_rx_stats(&out->rx_stats);
         clear_link_summary(&out->link_summary);
         clear_session_summary(&out->session_summary);
@@ -149,6 +177,20 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
     out->hold_refused_count = state->hold_refused_count;
     out->usb_host_rate = state->usb_host_rate;
     out->digital_active_rate = state->digital_active_rate;
+    out->vendor_0x53_count = state->vendor_0x53_count;
+    out->vendor_0x51_count = state->vendor_0x51_count;
+    out->last_vendor_req = state->last_vendor_req;
+    out->last_vendor_val = state->last_vendor_val;
+    out->last_vendor_len = state->last_vendor_len;
+    out->last_vendor_nodata_req = state->last_vendor_nodata_req;
+    out->last_vendor_nodata_val = state->last_vendor_nodata_val;
+    out->bad_wvalue = state->bad_wvalue;
+    out->bad_len = state->bad_len;
+    out->bad_expected = state->bad_expected;
+    out->bad_hs = state->bad_hs;
+    out->bad_reason = state->bad_reason;
+    for (size_t i = 0; i < sizeof(out->bad_bytes); i++)
+        out->bad_bytes[i] = state->bad_bytes[i];
     out->rx_stats = state->shared_rx_stats;
     out->link_summary = state->shared_link_summary;
     out->session_summary = state->shared_session_summary;
@@ -312,7 +354,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.1.0\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.0\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_connected,
@@ -378,6 +420,34 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     for (size_t i = 0; i < ss->rx_tail_count && i < IAP2_RX_LOG_TAIL; i++)
         APPEND_DIAG(buf, pos, cap, " %04x", (unsigned)ss->rx_tail_ids[i]);
     APPEND_DIAG(buf, pos, cap, "\r\n");
+
+    APPEND_DIAG(buf, pos, cap,
+                "Vendor: 53=%lu 51=%lu In=%02x/%04x(%u) Nd=%02x/%04x\r\n",
+                (unsigned long)snap->vendor_0x53_count,
+                (unsigned long)snap->vendor_0x51_count,
+                (unsigned)snap->last_vendor_req,
+                (unsigned)snap->last_vendor_val,
+                (unsigned)snap->last_vendor_len,
+                (unsigned)snap->last_vendor_nodata_req,
+                (unsigned)snap->last_vendor_nodata_val);
+
+    if (snap->bad_reason != IAP2_BAD_REASON_NONE) {
+        APPEND_DIAG(buf, pos, cap,
+                    "LastBad: r=%u hs=%u wv=%04x len=%u/%u b=%02x%02x%02x%02x%02x%02x%02x%02x\r\n",
+                    (unsigned)snap->bad_reason,
+                    (unsigned)snap->bad_hs,
+                    (unsigned)snap->bad_wvalue,
+                    (unsigned)snap->bad_len,
+                    (unsigned)snap->bad_expected,
+                    (unsigned)snap->bad_bytes[0],
+                    (unsigned)snap->bad_bytes[1],
+                    (unsigned)snap->bad_bytes[2],
+                    (unsigned)snap->bad_bytes[3],
+                    (unsigned)snap->bad_bytes[4],
+                    (unsigned)snap->bad_bytes[5],
+                    (unsigned)snap->bad_bytes[6],
+                    (unsigned)snap->bad_bytes[7]);
+    }
 
     return pos;
 }

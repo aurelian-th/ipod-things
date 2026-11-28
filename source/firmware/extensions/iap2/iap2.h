@@ -14,6 +14,11 @@ enum iap2_protocol_mode {
     IAP2_MODE_IAP2 = 1,
 };
 
+#define IAP2_BAD_REASON_NONE          0U
+#define IAP2_BAD_REASON_LEN_CAP       1U
+#define IAP2_BAD_REASON_WVAL_MISMATCH 2U
+#define IAP2_BAD_REASON_RX_TAP_BAD    3U
+
 struct iap2_diag_state {
     uint8_t protocol_mode;      /* enum iap2_protocol_mode */
     uint8_t diag_logging;       /* 0 = Off, 1 = write /Revola/Data/Extensions/iap2/diag.txt */
@@ -33,6 +38,19 @@ struct iap2_diag_state {
     uint32_t hold_refused_count;
     uint32_t usb_host_rate;
     uint32_t digital_active_rate;
+    uint32_t vendor_0x53_count;
+    uint32_t vendor_0x51_count;
+    uint8_t last_vendor_req;
+    uint16_t last_vendor_val;
+    uint16_t last_vendor_len;
+    uint8_t last_vendor_nodata_req;
+    uint16_t last_vendor_nodata_val;
+    uint16_t bad_wvalue;
+    uint16_t bad_len;
+    uint16_t bad_expected;
+    uint8_t bad_hs;
+    uint8_t bad_reason;
+    uint8_t bad_bytes[8];
     struct iap2_rx_stats shared_rx_stats;
     struct iap2_link_summary shared_link_summary;
     struct iap2_session_summary shared_session_summary;
@@ -58,6 +76,19 @@ struct iap2_diag_snapshot {
     uint32_t hold_refused_count;
     uint32_t usb_host_rate;
     uint32_t digital_active_rate;
+    uint32_t vendor_0x53_count;
+    uint32_t vendor_0x51_count;
+    uint8_t last_vendor_req;
+    uint16_t last_vendor_val;
+    uint16_t last_vendor_len;
+    uint8_t last_vendor_nodata_req;
+    uint16_t last_vendor_nodata_val;
+    uint16_t bad_wvalue;
+    uint16_t bad_len;
+    uint16_t bad_expected;
+    uint8_t bad_hs;
+    uint8_t bad_reason;
+    uint8_t bad_bytes[8];
     struct iap2_rx_stats rx_stats;
     struct iap2_link_summary link_summary;
     struct iap2_session_summary session_summary;

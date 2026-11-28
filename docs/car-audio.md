@@ -8,8 +8,8 @@ The extension implements standard wired USB iAP2 media playback, 44.1 kHz UAC1 d
 
 Because it follows standard Apple iAP2 over USB, it should work with most cars and head units that support wired iPhone or iPod USB media playback. CarPlay screen projection is a separate protocol and is not part of this extension.
 
-- Verified end-to-end on a 2023 Škoda Kodiaq (VW Group MIB3) over a USB-C-to-30-pin cable with a 5,070-track library.
-- Not yet tested on other car brands or head units. If your car fails to connect, refuses digital audio, or shows a USB accessory error, open an issue in this repository. I can share setup instructions and the diagnostic build (`iap2-diagnostics`) to capture connection logs and add support for your head unit.
+- Tested and working on MIB3 and UConnect 4 head units. See [CarModeCompatibility.md](../CarModeCompatibility.md) for the full list of verified vehicles and systems currently in testing.
+- If your car fails to connect, refuses digital audio, or shows a USB accessory error, enable **Settings > Car Audio > Diagnostics**, plug into the car for 15 to 20 seconds, and open an issue with `/Revola/Data/Extensions/iap2/diag.txt` attached.
 
 ## How to use
 

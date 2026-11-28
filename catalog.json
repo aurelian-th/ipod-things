@@ -10,10 +10,16 @@
   "custom_build_notice": "Use the custom RevisionOS revola.bin firmware build rather than upstream RevolaOS or RepriseOS binaries. RevisionOS-specific core hooks are required by Hold Standby Clock, Silent Remote Volume, Car Audio, and Lyrics.",
   "whats_new": [
     {
+      "id": "album-artists",
+      "title": "Album Artists 0.1.0",
+      "summary": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
+      "version": "0.1.0"
+    },
+    {
       "id": "appearance",
-      "title": "Appearance 0.1.2",
-      "summary": "Verified resident stock artwork CRC before applying theme rules and kept restore slots armed on read errors so Dark Mode placeholder art never re-applies cracks.",
-      "version": "0.1.2"
+      "title": "Appearance 0.2.0",
+      "summary": "Added a scrollable color-circle Accent Color picker and matched Extensions detail row highlights and Beta badges to the active accent color.",
+      "version": "0.2.0"
     },
     {
       "id": "hold-standby-clock",
@@ -32,6 +38,12 @@
       "title": "Lyrics 0.3.1",
       "summary": "Fixed UTF-8/CP1252 diacritics decoding, stripped BOMs, normalized NFD accents, warmed Apple's runtime glyph cache across Latin/Cyrillic/CJK scripts, and added a live Synced/Unsynced title indicator.",
       "version": "0.3.1"
+    },
+    {
+      "id": "night-shift",
+      "title": "Night Shift 0.1.2",
+      "summary": "Warmer display colors via S5L8702 hardware gamma tables with Off, On, and sunset-to-sunrise Auto scheduling.",
+      "version": "0.1.2"
     },
     {
       "id": "silent-remote-volume",
@@ -83,20 +95,20 @@
     "version": "1.74.0",
     "api": "1.74",
     "target": "classic7g",
-    "checks": 242,
+    "checks": 257,
     "output_bytes": 10728704,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 18919,
-        "sha256": "c9f09d36306206edc51ad466fdb95cc3107e48c35a70541c28114c7b5cc2a829",
+        "bytes": 19687,
+        "sha256": "4a21aafabd9e93e74ec68b829c8a11a50f3098126b3ed9fb71d1a66e6640f27e",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 82337,
-        "sha256": "936b547d5f8bcad17337b963c776f017b8cdb27f8ea2b41221b48ac824d162fe",
+        "bytes": 83437,
+        "sha256": "56c76eb1452f73cf001b4dfd8e62bb56d3e3444e8e85b0425a6b686f952b2873",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -115,10 +127,40 @@
   },
   "extensions": [
     {
+      "id": "album-artists",
+      "name": "Album Artists",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Adapted from RepriseOS",
+      "stability": "beta",
+      "api": "1.74",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, sort-tag ordering, album artwork, and long-press artist context menu.",
+      "changelog": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
+      "file": "Extensions/album-artists.rvx",
+      "bytes": 10048,
+      "sha256": "a3c2d7ac6bb07b0683509d1d2a4298f475852f286fc503334fa14d36a78e92d1",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "2026-11-27",
+          "changelog": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
+          "api": "1.74",
+          "file": "Extensions/album-artists.rvx",
+          "bytes": 10048,
+          "sha256": "a3c2d7ac6bb07b0683509d1d2a4298f475852f286fc503334fa14d36a78e92d1",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx"
+        }
+      ]
+    },
+    {
       "id": "appearance",
       "name": "Appearance",
       "type": "customization",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "author": "0xAu",
       "note": "Adapted from RevolaOS and RepriseOS",
       "stability": "alpha",
@@ -126,21 +168,31 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Dark Mode, Accent Color and themes that recolour the screens and replace the artwork.",
-      "changelog": "Verified resident stock artwork CRC before applying theme rules and kept restore slots armed on read errors so Dark Mode placeholder art never re-applies cracks.",
+      "changelog": "Added a scrollable color-circle Accent Color picker and matched Extensions detail row highlights and Beta badges to the active accent color.",
       "file": "Extensions/appearance.rvx",
-      "bytes": 125216,
-      "sha256": "45ed302cb0f1f659f10771f19236b6af8511b2c0a4f645242d7db328151fb6c1",
+      "bytes": 127540,
+      "sha256": "9ea53762f9ea8157af1653ab12c7af91bece693ae2df70f6f74e27625998fada",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx",
       "versions": [
+        {
+          "version": "0.2.0",
+          "date": "2026-11-27",
+          "changelog": "Added a scrollable color-circle Accent Color picker and matched Extensions detail row highlights and Beta badges to the active accent color.",
+          "api": "1.47",
+          "file": "Extensions/appearance.rvx",
+          "bytes": 127540,
+          "sha256": "9ea53762f9ea8157af1653ab12c7af91bece693ae2df70f6f74e27625998fada",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx"
+        },
         {
           "version": "0.1.2",
           "date": "2026-11-26",
           "changelog": "Verified resident stock artwork CRC before applying theme rules and kept restore slots armed on read errors so Dark Mode placeholder art never re-applies cracks.",
           "api": "1.47",
-          "file": "Extensions/appearance.rvx",
+          "file": "Archive/Extensions/appearance/appearance-0.1.2.rvx",
           "bytes": 125216,
           "sha256": "45ed302cb0f1f659f10771f19236b6af8511b2c0a4f645242d7db328151fb6c1",
-          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx"
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Archive/Extensions/appearance/appearance-0.1.2.rvx"
         },
         {
           "version": "0.1.1",
@@ -615,11 +667,11 @@
       "api": "1.74",
       "default_enabled": true,
       "requires_custom_core": true,
-      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on VAG MIB3 (\u0160koda Kodiaq); testing in progress on Stellantis UConnect, Honda, Alpine, Suzuki (Jimny 2026), and Mercedes-Benz (GLC 300 2019).",
+      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3 and UConnect 4; testing in progress on Honda, Alpine, Suzuki, and Mercedes-Benz systems.",
       "changelog": "Handled iAP2 vendor EP0 0x53 reads, accepted short or unpadded HID Output reports and wValue low byte 0x00, logged vendor requests and LastBad HID diagnostics, and updated stereo compatibility notes.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 52244,
-      "sha256": "0a6eab74545e9007c6be4fd799d95bd58b0f4c2a7ea926db139fc5d29a1f287b",
+      "bytes": 52204,
+      "sha256": "24d3f4ae21790bff4aeaafad0261b6d8b1c44035d4886e2ac262f3a57bef70ec",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
         {
@@ -628,8 +680,8 @@
           "changelog": "Handled iAP2 vendor EP0 0x53 reads, accepted short or unpadded HID Output reports and wValue low byte 0x00, logged vendor requests and LastBad HID diagnostics, and updated stereo compatibility notes.",
           "api": "1.74",
           "file": "Extensions/iap2.rvx",
-          "bytes": 52244,
-          "sha256": "0a6eab74545e9007c6be4fd799d95bd58b0f4c2a7ea926db139fc5d29a1f287b",
+          "bytes": 52204,
+          "sha256": "24d3f4ae21790bff4aeaafad0261b6d8b1c44035d4886e2ac262f3a57bef70ec",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
         },
         {
@@ -731,6 +783,36 @@
           "bytes": 4932,
           "sha256": "4ecd25c8289135895484da8bc244783a9d5d2d14d675a72c1405df198a5388f2",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Archive/Extensions/lyrics/lyrics-0.2.0.rvx"
+        }
+      ]
+    },
+    {
+      "id": "night-shift",
+      "name": "Night Shift",
+      "type": "customization",
+      "version": "0.1.2",
+      "author": "0xAu",
+      "note": "Adapted from RepriseOS",
+      "stability": "beta",
+      "api": "1.74",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Warms the display through S5L8702 hardware gamma tables with Off, On, and sunset-to-sunrise Auto scheduling.",
+      "changelog": "Warmer display colors via S5L8702 hardware gamma tables with Off, On, and sunset-to-sunrise Auto scheduling.",
+      "file": "Extensions/night-shift.rvx",
+      "bytes": 4968,
+      "sha256": "d3ab7e9acedcd6b250a56af5f066f9629ed1db226eb946d2dcd61c4f3f5ef1df",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/night-shift.rvx",
+      "versions": [
+        {
+          "version": "0.1.2",
+          "date": "2026-11-27",
+          "changelog": "Warmer display colors via S5L8702 hardware gamma tables with Off, On, and sunset-to-sunrise Auto scheduling.",
+          "api": "1.74",
+          "file": "Extensions/night-shift.rvx",
+          "bytes": 4968,
+          "sha256": "d3ab7e9acedcd6b250a56af5f066f9629ed1db226eb946d2dcd61c4f3f5ef1df",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/night-shift.rvx"
         }
       ]
     },

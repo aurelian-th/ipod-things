@@ -227,21 +227,37 @@ iap2_tap_action_t iap2_rx_tap_process_report(
 
     tap->stats.rx_total_reports++;
 
-    if (report == NULL || report_len == 0U || max_report_len < 2U ||
+    if (report == NULL || report_len < 2U || max_report_len < 2U ||
         report_len > max_report_len) {
         tap->stats.rx_bad_report++;
         return IAP2_TAP_PASSTHROUGH;
     }
 
-    if (!iap2_hid_lookup_report_len(out_table, max_rows, max_report_len,
-                                    (uint16_t)report[0], &expected_report_len)) {
-        tap->stats.rx_bad_report++;
-        return IAP2_TAP_PASSTHROUGH;
-    }
+    if (iap2_hid_lookup_report_len(out_table, max_rows, max_report_len,
+                                   (uint16_t)report[0], &expected_report_len)) {
+        if (report_len > expected_report_len) {
+            tap->stats.rx_bad_report++;
+            return IAP2_TAP_PASSTHROUGH;
+        }
+    } else {
+        uint8_t lc = report[1];
+        bool valid_probe =
+            iap2_detect_probe(report, report_len, report[0], report_len) ==
+            IAP2_STATUS_OK;
+        bool valid_sop =
+            report_len >= 4U &&
+            (lc & IAP2_LINK_CONTROL_RESERVED_MASK) == 0 &&
+            (lc & IAP2_LINK_CONTROL_CONTINUE) == 0 &&
+            report[2] == IAP2_SOP1 && report[3] == IAP2_SOP2;
+        bool valid_cont =
+            tap->reasm.in_progress &&
+            (lc & IAP2_LINK_CONTROL_RESERVED_MASK) == 0 &&
+            (lc & IAP2_LINK_CONTROL_CONTINUE) != 0;
 
-    if (report_len != expected_report_len) {
-        tap->stats.rx_bad_report++;
-        return IAP2_TAP_PASSTHROUGH;
+        if (report[0] == 0U || (!valid_probe && !valid_sop && !valid_cont)) {
+            tap->stats.rx_bad_report++;
+            return IAP2_TAP_PASSTHROUGH;
+        }
     }
 
     /*
@@ -261,7 +277,7 @@ iap2_tap_action_t iap2_rx_tap_process_report(
                                          report,
                                          report_len,
                                          report[0],
-                                         expected_report_len,
+                                         report_len,
                                          &pkt);
 
     switch (st) {
