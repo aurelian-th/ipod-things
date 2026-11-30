@@ -123,6 +123,13 @@ SITE(PowerController_EnterBacklightOff_entry, SITE_PowerController_EnterBackligh
 SITE(PowerController_EnterStandbyClock_entry, SITE_PowerController_EnterStandbyClock_entry,
      ENTRY, REPLAY(PowerController_EnterStandbyClock_entry), 0xe92d4010, 0xe1a04000, 1, 1, 0)
 
+/* NowPlayingController handles NowPlayingModel volume notification (0x7f29):
+ * (controller, event). Starts the 4 s overlay timer, sets saved_transition = 5,
+ * and emits GotoVolumeLayout even when NowPlaying is buried under another screen. */
+SITE(NowPlaying_VolumeChanged_call, SITE_NowPlaying_VolumeChanged_call, CALL,
+     ADDR_NowPlaying_HandleVolumeChanged,
+     BL(SITE_NowPlaying_VolumeChanged_call, ADDR_NowPlaying_HandleVolumeChanged), 0, 1, 2, 0)
+
 /* The hold switch's logical state, read over the PMU's I2C bus on every call; no
  * arguments, 1 when locked. Input_HandleButton on the wheel task reads it for each
  * button press and release, and the system dispatcher and idle sleep on their
@@ -445,10 +452,14 @@ SITE(AlbumArt_EdgeLines_call, SITE_AlbumArt_EdgeLines_call, CALL, ADDR_CoverFlow
 
 /* The selection bar's drawer: a beq the stock firmware never takes, to a second
  * renderer that draws the bar from the RAM colour words SelectionBar_RamGradient
- * and SelectionBar_RamHighlight (the stock renderer blends fixed colours). A
- * theme sets the words and makes the branch unconditional. */
+ * and SelectionBar_RamHighlight (the stock renderer blends fixed colours).
+ * SelectionBar_RamHighlight (0x089d4eec) aliases SelectionBar_RamGradient[1],
+ * so a theme needing a distinct top highlight line patches
+ * SelectionBar_Highlight_literal with RV_HOOK_POINTER to its own RGBA word. */
 SITE(SelectionBar_StyleBranch_word, SITE_SelectionBar_StyleBranch_word, WORD, 0, 0x0a000138, 0, 0,
      0, 0)
+SITE(SelectionBar_Highlight_literal, SITE_SelectionBar_Highlight_literal, WORD, 0,
+     ADDR_SelectionBar_RamHighlight, 0, 0, 0, 0)
 
 /* The artwork provider's slot lookup, (provider, slot): slot 0 is the cover a menu
  * row shows; NULL means none. Only the UI task asks. */
@@ -727,3 +738,94 @@ SITE(USBMassStorage_Activate_ConfigureInEndpoint_call,
      SITE_USBMassStorage_Activate_ConfigureInEndpoint_call, CALL, ADDR_USB_ConfigureEndpoint,
      BL(SITE_USBMassStorage_Activate_ConfigureInEndpoint_call, ADDR_USB_ConfigureEndpoint),
      0, 1, 4 | STACK(2), 0)
+
+/* Display pipe gamma tables set on init/wake: (red, green, blue), 256 words each. */
+SITE(DisplayPipe_Init_SetGammaTables_call, SITE_DisplayPipe_Init_SetGammaTables_call, CALL,
+     ADDR_DisplayPipe_SetGammaTables,
+     BL(SITE_DisplayPipe_Init_SetGammaTables_call, ADDR_DisplayPipe_SetGammaTables), 0, 1, 3, 0)
+
+/* Unhandled track MHOD skips during iTunesDB import: (file_or_reader, body_bytes, record, mhod_type)
+ * with record from r4 and mhod_type from r10. */
+SITE(ITunesDB_SkipTrackMhodFile_call, SITE_ITunesDB_SkipTrackMhodFile_call, CALL,
+     ADDR_File_DiscardBytes,
+     BL(SITE_ITunesDB_SkipTrackMhodFile_call, ADDR_File_DiscardBytes), 0, 1, 4,
+     COPY(2, 4) | COPY(3, 10))
+SITE(ITunesDB_SkipTrackMhod_call, SITE_ITunesDB_SkipTrackMhod_call, CALL,
+     ADDR_ITunesDB_SkipImportBytes,
+     BL(SITE_ITunesDB_SkipTrackMhod_call, ADDR_ITunesDB_SkipImportBytes), 0, 1, 4,
+     COPY(2, 4) | COPY(3, 10))
+
+/* TrackData storage teardown: (track_data). */
+SITE(TrackData_DestroyStorage_call, SITE_TrackData_DestroyStorage_call, CALL,
+     ADDR_TrackData_DestroyStorage,
+     BL(SITE_TrackData_DestroyStorage_call, ADDR_TrackData_DestroyStorage), 0, 1, 1, 0)
+
+/* All three callers of MediaBrowser_BuildArtists: (browser). Entry uses pc-relative ldr at +4. */
+SITE(MediaBrowser_BuildArtists_08106808_call, SITE_MediaBrowser_BuildArtists_08106808_call, CALL,
+     ADDR_MediaBrowser_BuildArtists,
+     BL(SITE_MediaBrowser_BuildArtists_08106808_call, ADDR_MediaBrowser_BuildArtists), 0, 1, 1, 0)
+SITE(MediaBrowser_BuildArtists_08130e48_tail, SITE_MediaBrowser_BuildArtists_08130e48_tail,
+     TAILCALL, ADDR_MediaBrowser_BuildArtists,
+     B(SITE_MediaBrowser_BuildArtists_08130e48_tail, ADDR_MediaBrowser_BuildArtists), 0, 1, 1, 0)
+SITE(MediaBrowser_BuildArtists_08133bac_call, SITE_MediaBrowser_BuildArtists_08133bac_call, CALL,
+     ADDR_MediaBrowser_BuildArtists,
+     BL(SITE_MediaBrowser_BuildArtists_08133bac_call, ADDR_MediaBrowser_BuildArtists), 0, 1, 1, 0)
+
+/* MediaBrowser artist name and jump letter readers: (browser, index, counted_out). */
+SITE(MediaBrowser_ReadArtistName_entry, SITE_MediaBrowser_ReadArtistName_entry, ENTRY,
+     REPLAY(MediaBrowser_ReadArtistName_entry), 0xe92d41f0, 0xe1a03000, 1, 3, 0)
+SITE(MediaBrowser_ReadArtistJumpLabel_entry, SITE_MediaBrowser_ReadArtistJumpLabel_entry, ENTRY,
+     REPLAY(MediaBrowser_ReadArtistJumpLabel_entry), 0xe92d41f0, 0xe1a07000, 1, 3, 0)
+
+/* Artist filter UTF-16 compare in MediaBrowser_EvaluateEntryFilters:
+ * Apple passes (0, left, left_units, browser + 0x22e, right_units) with entry in r5.
+ * COPY(0, 5) passes entry in r0; handlers for stock browsers pass 0 in r0 to hook_next. */
+SITE(MediaBrowser_ArtistFilterCompare_call, SITE_MediaBrowser_ArtistFilterCompare_call, CALL,
+     ADDR_SongText_CompareUtf16,
+     BL(SITE_MediaBrowser_ArtistFilterCompare_call, ADDR_SongText_CompareUtf16), 0, 0,
+     4 | STACK(1), COPY(0, 5))
+
+/* Album group callback pointer literal loaded by MediaBrowser_BuildAlbums. */
+SITE(AlbumGroup_literal, SITE_AlbumGroup_literal, WORD, 0,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, 0, 0, 0, 0)
+
+/* LibraryBrowser album artist subtitle vtable slot: (model, index, out). */
+SITE(AlbumSubtitle_slot, SITE_AlbumSubtitle_slot, VTABLE,
+     ADDR_LibraryBrowser_CopyAlbumArtistSubtitle,
+     ADDR_LibraryBrowser_CopyAlbumArtistSubtitle, 0, 1, 3, 0)
+
+/* MediaListSelection artwork source selection: (selection, category). */
+SITE(MediaListSelection_SelectArtworkSource_call, SITE_MediaListSelection_SelectArtworkSource_call,
+     CALL, ADDR_MediaListSelection_SelectArtworkSource,
+     BL(SITE_MediaListSelection_SelectArtworkSource_call, ADDR_MediaListSelection_SelectArtworkSource),
+     0, 1, 2, 0)
+
+/* Album artwork provider creation: (kind, selector). */
+SITE(AlbumArtworkProvider_Create_call, SITE_AlbumArtworkProvider_Create_call, CALL,
+     ADDR_AlbumArtworkProvider_Create,
+     BL(SITE_AlbumArtworkProvider_Create_call, ADDR_AlbumArtworkProvider_Create), 0, 1, 2, 0)
+
+/* LibraryBrowser non-deleting destructor: (model). */
+SITE(LibraryBrowser_Destroy_entry, SITE_LibraryBrowser_Destroy_entry, ENTRY,
+     REPLAY(LibraryBrowser_Destroy_entry), 0xe92d4010, 0xe1a04000, 1, 1, 0)
+
+/* Media classifier: lowercase loop limit (cmp r1, #3 -> #5), ".flac" -> type 3 (WAV),
+ * ".aifc" compare 3 chars so .aiff/.aifc remain AIFF, and the 4-char "aiff" -> "flac" literal. */
+SITE(MediaClassifier_LowercaseLimit_word, SITE_MediaClassifier_LowercaseLimit_word, WORD, 0,
+     0xe3510003, 0, 0, 0, 0)
+SITE(MediaClassifier_AiffBranch_word, SITE_MediaClassifier_AiffBranch_word, WORD, 0,
+     0x0a000005, 0, 0, 0, 0)
+SITE(MediaClassifier_AifcLen_word, SITE_MediaClassifier_AifcLen_word, WORD, 0,
+     0xe3a02004, 0, 0, 0, 0)
+SITE(MediaClassifier_AiffExt_word, SITE_MediaClassifier_AiffExt_word, WORD, 0,
+     0x66666961, 0, 0, 0, 0)
+
+/* WAVReader_Open calls WAVReader_Parse after opening the file and copying path to reader+0x14:
+ * (reader). Filter intercepts .flac files and swaps the reader vtable; stock WAVs pass through. */
+SITE(WAVReader_Open_Parse_call, SITE_WAVReader_Open_Parse_call, CALL, ADDR_WAVReader_Parse,
+     BL(SITE_WAVReader_Open_Parse_call, ADDR_WAVReader_Parse), 0, 1, 1, 0)
+
+/* IRAM codec selector (0x22005d80) calls PCMDecoder_Get via veneer 0x22003820 (literal 0x22003824)
+ * with stream desc in r5 and codec manager in r4. COPY(0, 5) | COPY(1, 4) passes (desc, codec_mgr). */
+SITE(PCMDecoder_Get_veneer, SITE_PCMDecoder_Get_veneer, VTABLE, ADDR_PCMDecoder_Get,
+     ADDR_PCMDecoder_Get, 0, 1, 2, COPY(0, 5) | COPY(1, 4))

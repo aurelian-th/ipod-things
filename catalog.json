@@ -7,7 +7,7 @@
   "website": "https://github.com/aurelian-th/ipod-things",
   "branch": "main",
   "backbone_disclaimer": "RevisionOS currently runs on the RevolaOS core and bootloader backbone. Folders and files on your iPod use /Revola/ names (such as /Revola/Firmware/revola.bin and /Revola/Extensions/) temporarily until upstream RepriseOS implements all required hooks and features.",
-  "custom_build_notice": "Use the custom RevisionOS revola.bin firmware build rather than upstream RevolaOS or RepriseOS binaries. RevisionOS-specific core hooks are required by Hold Standby Clock, Silent Remote Volume, Car Audio, and Lyrics.",
+  "custom_build_notice": "Use the custom RevisionOS revola.bin firmware build rather than upstream RevolaOS or RepriseOS binaries. RevisionOS-specific core hooks are required by Hold Standby Clock, Silent Remote Volume, Car Audio, Lyrics, and FLAC Playback.",
   "whats_new": [
     {
       "id": "album-artists",
@@ -20,6 +20,12 @@
       "title": "Appearance 0.2.0",
       "summary": "Added a scrollable color-circle Accent Color picker and matched Extensions detail row highlights and Beta badges to the active accent color.",
       "version": "0.2.0"
+    },
+    {
+      "id": "flac",
+      "title": "FLAC Playback 0.1.0",
+      "summary": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
+      "version": "0.1.0"
     },
     {
       "id": "hold-standby-clock",
@@ -55,7 +61,7 @@
       "id": "extension-categories",
       "title": "Extension categories",
       "summary": "Every .rvx extension now encodes its category (Audio, Customization, Media, Utility, Connectivity, Developer) in RVMF.",
-      "version": "1.74.0"
+      "version": "1.75.0"
     }
   ],
   "categories": [
@@ -92,23 +98,23 @@
   ],
   "firmware": {
     "name": "RevisionOS Core",
-    "version": "1.74.0",
-    "api": "1.74",
+    "version": "1.75.0",
+    "api": "1.75",
     "target": "classic7g",
-    "checks": 257,
+    "checks": 263,
     "output_bytes": 10728704,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 19687,
-        "sha256": "4a21aafabd9e93e74ec68b829c8a11a50f3098126b3ed9fb71d1a66e6640f27e",
+        "bytes": 19981,
+        "sha256": "212c55b9c252059d497f4a96407f5b9f9fce052ecb6c13bb2e49bf2bb6439cc3",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 83437,
-        "sha256": "56c76eb1452f73cf001b4dfd8e62bb56d3e3444e8e85b0425a6b686f952b2873",
+        "bytes": 83661,
+        "sha256": "bd81de2bd4117f200e3f9b0a4c42593191a6eb2488bcb396eda255576ccb6404",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -543,6 +549,36 @@
           "bytes": 4788,
           "sha256": "fcf0e4bcd10cd0704691a8bae49d8a997f51c81fc7bf944b978a0e9ad099a2c1",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/file-info.rvx"
+        }
+      ]
+    },
+    {
+      "id": "flac",
+      "name": "FLAC Playback",
+      "type": "audio",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Decoder adapted from Rockbox libffmpegFLAC",
+      "stability": "beta",
+      "api": "1.75",
+      "default_enabled": false,
+      "requires_custom_core": true,
+      "description": "Native lossless FLAC playback up to 24-bit/192 kHz using Rockbox libffmpegFLAC, 2x/4x FIR decimation, and selectable noise-shaped or flat TPDF 24-bit dithering; requires RevisionOS core API 1.75 revola.bin.",
+      "changelog": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
+      "file": "Extensions/flac.rvx",
+      "bytes": 20944,
+      "sha256": "3c3c69049ff937c21fe5420b6e46c9715f425500bbc54efd5ef7b0684b4faf85",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "2026-11-30",
+          "changelog": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
+          "api": "1.75",
+          "file": "Extensions/flac.rvx",
+          "bytes": 20944,
+          "sha256": "3c3c69049ff937c21fe5420b6e46c9715f425500bbc54efd5ef7b0684b4faf85",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx"
         }
       ]
     },

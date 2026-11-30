@@ -1,10 +1,10 @@
 # Firmware
 
-Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.74).
+Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.75).
 
 Apple copyrighted firmware bytes are never distributed in this repository. You assemble the bootable firmware locally on your computer from your own copy of `iPod_38.2.0.5.ipsw`.
 
-> **Why you need this RevisionOS `revola.bin` build:** RevisionOS adds custom hook sites in the core firmware (for features including Car Audio iAP2, synced Lyrics, Playback Queue, `hold-standby-clock.rvx`, and `silent-remote-volume.rvx`). `.rvx` modules bind to hook sites compiled into `revola.bin`, so upstream RevolaOS `revola.bin` builds lack those sites and RepriseOS `osos-cfw.bin` builds do not support `.rvx` hook sites at all. Assemble and install this build for now instead of upstream RevolaOS or RepriseOS binaries.
+> **Why you need this RevisionOS `revola.bin` build:** RevisionOS adds custom hook sites in the core firmware (for features including Car Audio iAP2, synced Lyrics, FLAC Playback (`flac.rvx`), Playback Queue, `hold-standby-clock.rvx`, and `silent-remote-volume.rvx`). `.rvx` modules bind to hook sites compiled into `revola.bin`, so upstream RevolaOS `revola.bin` builds lack those sites and RepriseOS `osos-cfw.bin` builds do not support `.rvx` hook sites at all. Assemble and install this build for now instead of upstream RevolaOS or RepriseOS binaries.
 
 ## Files in this folder
 

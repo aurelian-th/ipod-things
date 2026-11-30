@@ -1,0 +1,14 @@
+id = "flac"
+name = "FLAC Playback"
+description = "Native lossless FLAC audio playback up to 24-bit/192 kHz with FIR decimation and noise-shaped dithering."
+version = "0.1.0"
+author = "0xAu"
+note = "Decoder adapted from Rockbox libffmpegFLAC"
+license = "GPL-3.0-only"
+api = "1.75"
+stability = "beta"
+type = "audio"
+
+[[module]]
+name = "main"
+trigger = "always"

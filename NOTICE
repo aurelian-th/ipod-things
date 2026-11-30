@@ -19,10 +19,15 @@ Upstream projects and attribution:
   reassembly reference used in Car Audio (iap2.rvx). GPL-2.0-or-later; the
   adapted Car Audio implementation is GPL-3.0-only.
 - Rockbox (https://github.com/Rockbox/rockbox): bootloader, dual-boot
-  installer, hardware drivers, USB helper, Crossfeed (Thom Johansen, Bertrik
-  Sikken, Michael Sevakis), Channels (Thom Johansen, Michael Sevakis),
+  installer, hardware drivers, USB helper, libffmpegFLAC decoder core (Alex
+  Beregszaszi, Michael Niedermayer, Thom Johansen), Crossfeed (Thom Johansen,
+  Bertrik Sikken, Michael Sevakis), Channels (Thom Johansen, Michael Sevakis),
   Compressor (Jeffrey Goode), 2048 (Franklin Wei, Linus Nielsen Feltzing), and
   Dice (Brandon Low). GPL-2.0-or-later.
+- IpodOS-Research (https://github.com/BlackAndBlue95/IpodOS-Research) by
+  BlackAndBlue95: native FLAC playback integration reference (rbflac, rbfir
+  decimator, WAVReader/PCMDecoder hook pattern, and 9-tap noise-shaped TPDF
+  dithering) adapted for flac.rvx on RetailOS 2.0.5.
 - wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski:
   BootROM DFU exploit and tooling. GPL-2.0-or-later.
 - giek2000 (https://github.com/giek2000/ipod-classic-firmware-research): iPod
