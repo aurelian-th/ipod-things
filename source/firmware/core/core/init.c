@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "recovery.h"
 #include "hooks/sites.h"
+#include "mikey.h"
 #include "timer.h"
 
 void core_artwork_bind(void);
@@ -33,6 +34,7 @@ static uint32_t core_preferences_init(void *preferences, const struct core_next 
     core_memory_bind();
     core_artwork_bind();
     core_timer_init();
+    core_mikey_init();
     core_info_register();
     core_extensions_register();
     core_loader_boot();

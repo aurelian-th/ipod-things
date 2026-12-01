@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 use thiserror::Error;
 
@@ -14,6 +15,8 @@ use thiserror::Error;
 pub enum DriveError {
     #[error("Folder is not a valid iPod storage root (missing iPod_Control, Revola, or firmware files)")]
     NotAnIpod,
+    #[error("Failed to eject iPod: {0}")]
+    EjectFailed(String),
     #[error("I/O error reading iPod drive: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -432,6 +435,241 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     })
 }
 
+pub fn parse_windows_drive_letter(path: &str) -> Option<char> {
+    let stripped = path.trim().trim_start_matches(r"\\?\");
+    let mut chars = stripped.chars();
+    let letter = chars.next()?.to_ascii_uppercase();
+    let colon = chars.next()?;
+    if colon != ':' || !('A'..='Z').contains(&letter) || letter == 'C' {
+        return None;
+    }
+    Some(letter)
+}
+
+pub fn parse_proc_mount_source(mounts_content: &str, target: &Path) -> Option<String> {
+    let target_str = target.to_string_lossy();
+    let canonical = fs::canonicalize(target).ok();
+    for line in mounts_content.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(dev_raw) = parts.next() else {
+            continue;
+        };
+        let Some(mnt_raw) = parts.next() else {
+            continue;
+        };
+        let mnt = mnt_raw.replace("\\040", " ");
+        if mnt == target_str.as_ref()
+            || canonical
+                .as_ref()
+                .is_some_and(|c| c.to_string_lossy() == mnt)
+        {
+            return Some(dev_raw.replace("\\040", " "));
+        }
+    }
+    None
+}
+
+fn command_stderr(output: &std::process::Output) -> String {
+    let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if err.is_empty() {
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    } else {
+        err
+    }
+}
+
+pub fn parse_linux_parent_disk(pkname_stdout: &str, block: &str) -> String {
+    if let Some(name) = pkname_stdout
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+    {
+        return if name.starts_with("/dev/") {
+            name.to_owned()
+        } else {
+            format!("/dev/{name}")
+        };
+    }
+    if block.starts_with("/dev/") {
+        let base = block.trim_end_matches(|c: char| c.is_ascii_digit());
+        if (base.contains("nvme") || base.contains("mmcblk"))
+            && base.ends_with('p')
+            && base.len() < block.len()
+        {
+            return base[..base.len() - 1].to_owned();
+        }
+        if !base.is_empty() && base.len() < block.len() {
+            return base.to_owned();
+        }
+    }
+    block.to_owned()
+}
+
+pub fn eject_ipod_root(root: &Path) -> Result<String, DriveError> {
+    if !looks_like_ipod_root(root) {
+        return Err(DriveError::NotAnIpod);
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let root_str = root.to_string_lossy().into_owned();
+        let out = Command::new("diskutil").args(["eject", &root_str]).output()?;
+        if out.status.success() {
+            return Ok(format!(
+                "Safely ejected {}. You can now disconnect your iPod.",
+                root.display()
+            ));
+        }
+        return Err(DriveError::EjectFailed(command_stderr(&out)));
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let root_str = root.to_string_lossy().into_owned();
+        let findmnt_dev = Command::new("findmnt")
+            .args(["-n", "-o", "SOURCE", "--target", &root_str])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let proc_dev = fs::read_to_string("/proc/mounts")
+            .ok()
+            .and_then(|txt| parse_proc_mount_source(&txt, root));
+
+        let dev = findmnt_dev.or(proc_dev);
+        let parent_disk = dev.as_deref().map(|block| {
+            let pkname = Command::new("lsblk")
+                .args(["-no", "PKNAME", block])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .unwrap_or_default();
+            parse_linux_parent_disk(&pkname, block)
+        });
+        let success_msg = format!(
+            "Safely ejected {}. Wait for \"OK to disconnect\" on your iPod, then unplug it.",
+            root.display()
+        );
+        let mut last_err = String::new();
+
+        if let Some(ref block) = dev {
+            let parent = parent_disk.as_deref().unwrap_or(block.as_str());
+            if let Ok(unmount) = Command::new("udisksctl")
+                .args(["unmount", "-b", block, "--no-user-interaction"])
+                .output()
+            {
+                if unmount.status.success() {
+                    let mut power_err = String::new();
+                    if let Ok(power_off) = Command::new("udisksctl")
+                        .args(["power-off", "-b", parent, "--no-user-interaction"])
+                        .output()
+                    {
+                        if power_off.status.success() {
+                            return Ok(success_msg);
+                        }
+                        power_err = command_stderr(&power_off);
+                    }
+                    if let Ok(ej) = Command::new("eject").arg(parent).output() {
+                        if ej.status.success() {
+                            return Ok(success_msg);
+                        }
+                        if power_err.is_empty() {
+                            power_err = command_stderr(&ej);
+                        }
+                    }
+                    if parent != block.as_str() {
+                        if let Ok(power_off) = Command::new("udisksctl")
+                            .args(["power-off", "-b", block, "--no-user-interaction"])
+                            .output()
+                        {
+                            if power_off.status.success() {
+                                return Ok(success_msg);
+                            }
+                            if power_err.is_empty() {
+                                power_err = command_stderr(&power_off);
+                            }
+                        }
+                    }
+                    return Err(DriveError::EjectFailed(format!(
+                        "Unmounted {}, but could not eject/power off {}: {}. Eject it from your file manager before unplugging.",
+                        root.display(),
+                        parent,
+                        if power_err.is_empty() {
+                            "device power-off failed".to_string()
+                        } else {
+                            power_err
+                        }
+                    )));
+                }
+                last_err = command_stderr(&unmount);
+            }
+        }
+
+        if let Ok(gio) = Command::new("gio").args(["mount", "-e", &root_str]).output() {
+            if gio.status.success() {
+                if let Some(ref parent) = parent_disk {
+                    let _ = Command::new("udisksctl")
+                        .args(["power-off", "-b", parent, "--no-user-interaction"])
+                        .output();
+                }
+                return Ok(success_msg);
+            }
+            if last_err.is_empty() {
+                last_err = command_stderr(&gio);
+            }
+        }
+
+        let eject_target = parent_disk.as_deref().unwrap_or(root_str.as_str());
+        if let Ok(ej) = Command::new("eject").arg(eject_target).output() {
+            if ej.status.success() {
+                return Ok(success_msg);
+            }
+            if last_err.is_empty() {
+                last_err = command_stderr(&ej);
+            }
+        }
+
+        return Err(DriveError::EjectFailed(if last_err.is_empty() {
+            format!("Could not unmount {}", root.display())
+        } else {
+            last_err
+        }));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let letter = parse_windows_drive_letter(&root.to_string_lossy()).ok_or_else(|| {
+            DriveError::EjectFailed(format!(
+                "Cannot determine removable drive letter from {}",
+                root.display()
+            ))
+        })?;
+        let script = format!(
+            "(New-Object -ComObject Shell.Application).NameSpace(17).ParseName('{letter}:').InvokeVerb('Eject')"
+        );
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .output()?;
+        if out.status.success() {
+            return Ok(format!(
+                "Safely ejected {}. You can now disconnect your iPod.",
+                root.display()
+            ));
+        }
+        return Err(DriveError::EjectFailed(command_stderr(&out)));
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        Err(DriveError::EjectFailed(
+            "Drive ejection is not supported on this platform".into(),
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,5 +781,32 @@ mod tests {
         assert!(legacy_scan.has_root_revola_bin);
         assert!(legacy_scan.has_root_loader_bin);
         assert!(legacy_scan.migration_recommended);
+    }
+
+    #[test]
+    fn eject_helpers_parse_drive_letters_mounts_and_reject_non_ipods() {
+        assert_eq!(parse_windows_drive_letter(r"E:\"), Some('E'));
+        assert_eq!(parse_windows_drive_letter(r"\\?\f:\iPod"), Some('F'));
+        assert_eq!(parse_windows_drive_letter(r"C:\"), None);
+
+        let mounts = "/dev/nvme0n1p2 / ext4 rw 0 0\n/dev/sdb1 /run/media/phantom/0XAU_S\\040IPOD vfat rw 0 0\n";
+        assert_eq!(
+            parse_proc_mount_source(mounts, Path::new("/run/media/phantom/0XAU_S IPOD")).as_deref(),
+            Some("/dev/sdb1")
+        );
+
+        let empty_dir = tempdir().unwrap();
+        assert!(matches!(
+            eject_ipod_root(empty_dir.path()),
+            Err(DriveError::NotAnIpod)
+        ));
+
+        assert_eq!(parse_linux_parent_disk("sdb\n", "/dev/sdb1"), "/dev/sdb");
+        assert_eq!(parse_linux_parent_disk("", "/dev/sdb1"), "/dev/sdb");
+        assert_eq!(
+            parse_linux_parent_disk("", "/dev/nvme0n1p1"),
+            "/dev/nvme0n1"
+        );
+        assert_eq!(parse_linux_parent_disk("", "/dev/sdb"), "/dev/sdb");
     }
 }

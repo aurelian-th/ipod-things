@@ -127,10 +127,11 @@ static enum switch_result switch_accent(unsigned accent)
 static void switch_restore_all(void)
 {
     struct look_state *s = main_module->state;
-    if (!empty(s->assets))
-        stock_restore(s->assets);
-    memset(s->assets, 0, sizeof s->assets);
-    memset(s->accented, 0, sizeof s->accented);
+    int restored = empty(s->assets) || stock_restore(s->assets);
+    if (restored) {
+        memset(s->assets, 0, sizeof s->assets);
+        memset(s->accented, 0, sizeof s->accented);
+    }
     memset(&s->active, 0, sizeof s->active);
     main_module->assets_drop();
     main_module->style_reset();

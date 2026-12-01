@@ -277,3 +277,16 @@ class RvxTests(unittest.TestCase):
         absolute = rvx.absolute_symbols(symbols)
         self.assertEqual(absolute, {"GraphicsContext_SetColor"})
         self.assertEqual(rvx.abs32_offsets(table, absolute), [0x14, 0x1A0])
+
+    def test_rejects_unrelocated_non_pic_veneer_and_accepts_pic_veneer(self):
+        non_pic = bytearray(0x50)
+        struct.pack_into("<III", non_pic, 0x20, 0xE59FC000, 0xE12FFF1C, 0x00004375)
+        bad_syms = {**SYMBOLS, "____udivmoddi4_from_arm": 0x20}
+        with self.assertRaisesRegex(ValueError, "non-PIC linker veneer"):
+            rvx.module_image(bad_syms, bytes(non_pic), [])
+
+        pic = bytearray(0x50)
+        struct.pack_into(
+            "<IIII", pic, 0x20, 0xE59FC004, 0xE08FC00C, 0xE12FFF1C, 0xFFFFFDA9
+        )
+        rvx.module_image(bad_syms, bytes(pic), [])

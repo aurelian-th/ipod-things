@@ -44,6 +44,7 @@ struct lrc_state {
 };
 
 void lrc_state_reset(struct lrc_state *st);
+size_t lrc_sanitize_utf8(char *dst, size_t dst_cap, const char *src, size_t src_len);
 uint32_t lrc_parse(struct lrc_state *st, const char *content, uint32_t length);
 uint32_t lrc_build_wrap(struct lrc_state *st, uint32_t max_px);
 int32_t lrc_scroll_for_line(const struct lrc_state *st, uint32_t line_idx);

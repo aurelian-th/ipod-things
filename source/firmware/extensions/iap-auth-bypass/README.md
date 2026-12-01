@@ -1,7 +1,5 @@
 # iAP Auth Bypass
 
-Based on [Accessory signature check bypass](https://github.com/lgreitis/osos-lab/commit/c99dc3309345e1206ea1cd71e218cce3168c4722) by RaduTek in RepriseOS.
-
 Lets accessories use authentication-gated iPod Accessory Protocol (iAP) lingos and commands without an Apple authentication coprocessor. Both signature verifiers report success. Accessories must still answer the certificate and signature requests in the authentication handshake.
 
 Disabling it restores Apple's signature verification for later handshakes. It does not disconnect or revoke accessories that are already authenticated.

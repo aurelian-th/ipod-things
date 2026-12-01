@@ -2,7 +2,7 @@
 ID := appearance
 MODULES := main switch
 main_SOURCES := main.c look.c style.c render.c catalog.c crc.c tint.c selection_bar.c \
-    menu_covers.c flat_cover.c latch.c theme.c theme_picker.c lz.c assets.c
+    menu_covers.c flat_cover.c latch.c theme.c theme_picker.c accent_picker.c lz.c assets.c
 switch_SOURCES := switch.c pack.c derive.c stock.c
 OUT ?= build
 # The Classic dark artwork, compiled from the themes repository's source when

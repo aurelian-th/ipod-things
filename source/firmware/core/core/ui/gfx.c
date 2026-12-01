@@ -138,6 +138,7 @@ static void copy_bmap(int x, int y, const uint8_t *resource, int rows, uint32_t 
 
 static void draw_bmap(int x, int y, const uint8_t *resource)
 {
+    GraphicsContext_SetDrawMode(context, GraphicsDrawMode_Copy);
     copy_bmap(x, y, resource, 0, 0xff);
 }
 
@@ -151,6 +152,8 @@ static void bmap_part(int x, int y, const void *resource, int rows, rv_color c)
     if (format == BMapFormat_Mask8 || format == BMapFormat_Mask4) {
         set_color(c);
         GraphicsContext_SetDrawMode(context, GraphicsDrawMode_Text);
+    } else {
+        GraphicsContext_SetDrawMode(context, GraphicsDrawMode_Copy);
     }
     copy_bmap(x, y, resource, rows, 0xff);
 }
@@ -162,6 +165,7 @@ static void bmap_blend(int x, int y, const void *resource, int rows, uint8_t alp
     uint16_t format = *(const uint16_t *)((const uint8_t *)resource + BMap_format);
     if (format == BMapFormat_Mask8 || format == BMapFormat_Mask4)
         return;
+    GraphicsContext_SetDrawMode(context, GraphicsDrawMode_Copy);
     copy_bmap(x, y, resource, rows, alpha);
 }
 
@@ -177,6 +181,7 @@ static void bmap_tile(int x, int y, int width, const void *resource)
         return;
     Bitmap_Construct(storage);
     GraphicsContext_InitFromBitmapResource(source, storage, resource);
+    GraphicsContext_SetDrawMode(context, GraphicsDrawMode_Copy);
     for (int at = 0; at < width; at += step) {
         int32_t columns = width - at < step ? width - at : step;
         int32_t source_rect[4] = {bounds[0], bounds[1], bounds[2], bounds[1] + columns};
@@ -238,22 +243,37 @@ static int paragraph(int x, int y, int width, uint8_t font, rv_color c, const ch
     return y;
 }
 
-/* The highlight is Apple's list gradient as the emulator shows it. */
+/* The highlight is Apple's list gradient as the emulator shows it, or derived
+ * from RV_COLOR_HIGHLIGHT when a custom look or accent is active. */
 #define ROW_TEXT_LEFT 8
+
+static rv_color mix(rv_color from, rv_color to, uint8_t weight);
 
 static void row(int y, int width, const char *label, const char *value, int highlighted)
 {
     static const uint8_t from[3] = {0x00, 0x9e, 0xde}, to[3] = {0x00, 0x69, 0xd6};
     rv_color ink = color(RV_COLOR_TEXT), detail = color(RV_COLOR_DIM);
     if (highlighted) {
-        for (int i = 0; i < RV_GFX_ROW_HEIGHT; i++) {
-            rv_color c = 0xff000000u;
-            for (int k = 0; k < 3; k++)
-                c |= (rv_color)((from[k] * (RV_GFX_ROW_HEIGHT - i) + to[k] * i) /
-                                RV_GFX_ROW_HEIGHT)
-                     << (16 - 8 * k);
-            struct rv_rect r = {0, (int16_t)(y + i), (int16_t)width, 1};
-            fill(&r, c);
+        if (colors) {
+            rv_color base = color(RV_COLOR_HIGHLIGHT);
+            rv_color start = mix(base, 0xffffffffu, 64);
+            for (int i = 0; i < RV_GFX_ROW_HEIGHT; i++) {
+                rv_color c = i == 0 ? mix(base, 0xffffffffu, 140)
+                                    : mix(start, base,
+                                          (uint8_t)((i - 1) * 255 / (RV_GFX_ROW_HEIGHT - 2)));
+                struct rv_rect r = {0, (int16_t)(y + i), (int16_t)width, 1};
+                fill(&r, c);
+            }
+        } else {
+            for (int i = 0; i < RV_GFX_ROW_HEIGHT; i++) {
+                rv_color c = 0xff000000u;
+                for (int k = 0; k < 3; k++)
+                    c |= (rv_color)((from[k] * (RV_GFX_ROW_HEIGHT - i) + to[k] * i) /
+                                    RV_GFX_ROW_HEIGHT)
+                         << (16 - 8 * k);
+                struct rv_rect r = {0, (int16_t)(y + i), (int16_t)width, 1};
+                fill(&r, c);
+            }
         }
         ink = detail = color(RV_COLOR_HIGHLIGHT_TEXT);
     }

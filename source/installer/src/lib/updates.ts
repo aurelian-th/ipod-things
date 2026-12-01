@@ -5,6 +5,8 @@ export interface UpdateInfo {
   current_version: string;
   version: string | null;
   mode: "automatic" | "manual" | "disabled";
+  release_url?: string | null;
+  release_notes?: string | null;
 }
 export interface UpdateProgress {
   stage: "downloading" | "installing";

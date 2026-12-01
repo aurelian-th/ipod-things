@@ -40,7 +40,13 @@ const DisclaimerScreen: React.FC<IDisclaimerScreenProps> = ({ onContinue, onQuit
     };
     const movement = animate(y, 0, { ...transition, onComplete: () => setReady(true) });
     const sizing = animate(scale, 1, transition);
+    // Guard against dropped WebKit animation callbacks on older macOS WebViews.
+    const fallbackTimer = window.setTimeout(
+      () => setReady(true),
+      Math.ceil((Math.max(...pingDelays) + pingDuration + 0.68) * 1000) + 350,
+    );
     return () => {
+      window.clearTimeout(fallbackTimer);
       movement.stop();
       sizing.stop();
     };

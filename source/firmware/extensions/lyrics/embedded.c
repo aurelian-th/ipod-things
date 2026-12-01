@@ -229,9 +229,75 @@ static size_t emit_utf8(uint32_t cp, char *out, size_t at, size_t cap)
     return at;
 }
 
+static int is_valid_multibyte_utf8(const uint8_t *src, size_t len)
+{
+    int has_multibyte = 0;
+    size_t i = 0U;
+
+    while (i < len && src[i] != 0U) {
+        uint8_t b0 = src[i];
+        if (b0 < 0x80U) {
+            i++;
+            continue;
+        }
+        has_multibyte = 1;
+        if (b0 >= 0xC2U && b0 <= 0xDFU) {
+            if (i + 1U >= len || (src[i + 1U] & 0xC0U) != 0x80U)
+                return 0;
+            i += 2U;
+        } else if (b0 >= 0xE0U && b0 <= 0xEFU) {
+            if (i + 2U >= len || (src[i + 1U] & 0xC0U) != 0x80U ||
+                (src[i + 2U] & 0xC0U) != 0x80U) {
+                return 0;
+            }
+            uint32_t cp = ((uint32_t)(b0 & 0x0FU) << 12) |
+                          ((uint32_t)(src[i + 1U] & 0x3FU) << 6) |
+                          (uint32_t)(src[i + 2U] & 0x3FU);
+            if (cp < 0x800U || (cp >= 0xD800U && cp <= 0xDFFFU))
+                return 0;
+            i += 3U;
+        } else if (b0 >= 0xF0U && b0 <= 0xF4U) {
+            if (i + 3U >= len || (src[i + 1U] & 0xC0U) != 0x80U ||
+                (src[i + 2U] & 0xC0U) != 0x80U || (src[i + 3U] & 0xC0U) != 0x80U) {
+                return 0;
+            }
+            uint32_t cp = ((uint32_t)(b0 & 0x07U) << 18) |
+                          ((uint32_t)(src[i + 1U] & 0x3FU) << 12) |
+                          ((uint32_t)(src[i + 2U] & 0x3FU) << 6) |
+                          (uint32_t)(src[i + 3U] & 0x3FU);
+            if (cp < 0x10000U || cp > 0x10FFFFU)
+                return 0;
+            i += 4U;
+        } else {
+            return 0;
+        }
+    }
+    return has_multibyte;
+}
+
+static size_t copy_utf8_trimmed_bom(const uint8_t *src, size_t len,
+                                    char *dst, size_t dst_cap)
+{
+    size_t i = 0U;
+    size_t at = 0U;
+
+    if (len >= 3U && src[0] == 0xEFU && src[1] == 0xBBU && src[2] == 0xBFU)
+        i = 3U;
+    while (i < len && src[i] != 0U && at + 1U < dst_cap)
+        dst[at++] = (char)src[i++];
+    dst[at] = '\0';
+    return at;
+}
+
 static size_t decode_id3_string(uint8_t enc, const uint8_t *src, size_t len,
                                 char *dst, size_t dst_cap)
 {
+    static const uint16_t cp1252[32] = {
+        0x20ACU, 0x0000U, 0x201AU, 0x0192U, 0x201EU, 0x2026U, 0x2020U, 0x2021U,
+        0x02C6U, 0x2030U, 0x0160U, 0x2039U, 0x0152U, 0x0000U, 0x017DU, 0x0000U,
+        0x0000U, 0x2018U, 0x2019U, 0x201CU, 0x201DU, 0x2022U, 0x2013U, 0x2014U,
+        0x02DCU, 0x2122U, 0x0161U, 0x203AU, 0x0153U, 0x0000U, 0x017EU, 0x0178U,
+    };
     size_t at = 0U;
     if (!dst || dst_cap == 0U)
         return 0U;
@@ -241,8 +307,17 @@ static size_t decode_id3_string(uint8_t enc, const uint8_t *src, size_t len,
     }
 
     if (enc == 0U) {
-        for (size_t i = 0U; i < len && src[i] != 0U && at + 1U < dst_cap; i++)
-            at = emit_utf8((uint32_t)src[i], dst, at, dst_cap);
+        if (is_valid_multibyte_utf8(src, len)) {
+            at = copy_utf8_trimmed_bom(src, len, dst, dst_cap);
+        } else {
+            for (size_t i = 0U; i < len && src[i] != 0U && at + 1U < dst_cap; i++) {
+                uint8_t b = src[i];
+                uint32_t cp = (b >= 0x80U && b <= 0x9FU) ? (uint32_t)cp1252[b - 0x80U]
+                                                         : (uint32_t)b;
+                if (cp != 0U)
+                    at = emit_utf8(cp, dst, at, dst_cap);
+            }
+        }
     } else if (enc == 1U || enc == 2U) {
         int le = 0;
         size_t i = 0U;
@@ -275,9 +350,7 @@ static size_t decode_id3_string(uint8_t enc, const uint8_t *src, size_t len,
             at = emit_utf8((uint32_t)u, dst, at, dst_cap);
         }
     } else if (enc == 3U) {
-        size_t i = 0U;
-        while (i < len && src[i] != 0U && at + 1U < dst_cap)
-            dst[at++] = (char)src[i++];
+        at = copy_utf8_trimmed_bom(src, len, dst, dst_cap);
     }
 
     dst[at] = '\0';
@@ -326,8 +399,10 @@ static int parse_sylt_payload(struct lrc_state *st, const uint8_t *buf, size_t l
         pos = after_text + 4U;
 
         struct lrc_line *line = &st->lines[st->line_count];
+        char raw_line[LRC_MAX_LINE_LEN];
         size_t out_len = decode_id3_string(enc, buf + text_start, raw_len,
-                                           line->text, sizeof(line->text));
+                                           raw_line, sizeof(raw_line));
+        out_len = lrc_sanitize_utf8(line->text, sizeof(line->text), raw_line, out_len);
         while (out_len > 0U &&
                (line->text[out_len - 1U] == '\r' || line->text[out_len - 1U] == '\n' ||
                 line->text[out_len - 1U] == ' ' || line->text[out_len - 1U] == '\t')) {

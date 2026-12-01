@@ -1,4 +1,5 @@
 import type React from "react";
+import revisionosMark from "../assets/revisionos-mark.svg";
 import { useHeadingFocus } from "../hooks/useHeadingFocus";
 import { ChoiceButton } from "./ui/ChoiceButton";
 import { InstallerScreen } from "./ui/InstallerScreen";
@@ -7,6 +8,7 @@ interface IMainScreenProps {
   onInstall: () => void;
   onMigrate: () => void;
   onStore: () => void;
+  onMusicSync?: () => void;
   onUninstall: () => void;
   installDisabled?: boolean;
   updates: React.ReactNode;
@@ -16,6 +18,7 @@ const MainScreen: React.FC<IMainScreenProps> = ({
   onInstall,
   onMigrate,
   onStore,
+  onMusicSync,
   onUninstall,
   installDisabled,
   updates,
@@ -24,19 +27,31 @@ const MainScreen: React.FC<IMainScreenProps> = ({
 
   return (
     <InstallerScreen.Root aria-labelledby="main-title">
+      <img
+        src={revisionosMark}
+        alt=""
+        aria-hidden="true"
+        className="mx-auto mb-4 size-14 rounded-2xl shadow-md"
+      />
       <InstallerScreen.Title id="main-title" ref={headingRef} tabIndex={-1}>
-        RevisionOS
+        Revision Manager
       </InstallerScreen.Title>
       <InstallerScreen.Description className="mt-3 max-w-135 text-[14px] leading-6">
-        Install RevisionOS on your iPod Classic, pick extensions and homebrew, or update an
-        existing device in Disk Mode.
+        Install RevisionOS on your iPod Classic, manage extensions and homebrew, or sync lossless
+        music and cover art in Disk Mode.
       </InstallerScreen.Description>
-      <InstallerScreen.Actions className="mx-auto mt-8 max-w-116 flex-col gap-3">
+      <InstallerScreen.Actions className="mx-auto mt-7 grid w-full max-w-170 grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
         <ChoiceButton
           title="Install or reapply RevisionOS"
           description="Set up core firmware, extensions, games, and apps from Apple 2.0.5 firmware."
           onClick={onInstall}
           disabled={installDisabled}
+        />
+        <ChoiceButton
+          title="Music sync"
+          description="Drag and drop FLAC and audio files, update iTunesDB and cover art thumbnails without iTunes."
+          onClick={onMusicSync ?? (() => {})}
+          disabled={installDisabled || !onMusicSync}
         />
         <ChoiceButton
           title="Migrate from RepriseOS or RevolaOS"
@@ -68,9 +83,9 @@ const MainScreen: React.FC<IMainScreenProps> = ({
         </p>
         <p>
           <strong className="font-bold text-ink">Custom firmware build required:</strong> Extensions
-          such as Hold Standby Clock, Silent Remote Volume, Car Audio, and Lyrics require the custom
-          RevisionOS <code className="text-ink">revola.bin</code> build rather than upstream
-          RevolaOS or RepriseOS binaries.
+          such as Hold Standby Clock, Silent Remote Volume, Car Audio, Lyrics, and Native FLAC
+          require the custom RevisionOS <code className="text-ink">revola.bin</code> build rather
+          than upstream RevolaOS or RepriseOS binaries.
         </p>
       </div>
       {updates}

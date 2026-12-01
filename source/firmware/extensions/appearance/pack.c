@@ -128,11 +128,14 @@ static void tint_pending(const uint8_t *tint, uint32_t *pending)
             bit_set(pending, i);
 }
 
-/* The bitmap holds its stock bytes: fetched when the active look changed it. */
+/* The bitmap holds its stock bytes: verify resident CRC before skipping a
+ * firmware read so modified RAM (for example after an incomplete restore or
+ * cleared tracking bitset) never runs derived rules on already-themed pixels. */
 static int stock_ready(uint32_t asset, const struct layout *b, const uint32_t *current)
 {
-    return !bit_test(current, asset) ||
-           stock_fetch(asset, main_module->catalog_data(asset) + b->start);
+    if (!bit_test(current, asset) && stock_resident_matches(asset))
+        return 1;
+    return stock_fetch(asset, main_module->catalog_data(asset) + b->start);
 }
 
 struct alias {

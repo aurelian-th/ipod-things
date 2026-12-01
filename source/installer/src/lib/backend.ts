@@ -1,5 +1,10 @@
 import { Channel, isTauri, invoke as nativeInvoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { openUrl } from "@tauri-apps/plugin-opener";
+
+export type FileDropEvent =
+  | { type: "enter" | "over" | "leave" }
+  | { type: "drop"; paths: string[] };
 
 export interface EventChannel<T> {
   onmessage: (message: T) => void;
@@ -37,6 +42,26 @@ export function openExternalUrl(url: string): Promise<void> {
   return developmentBackend
     ? developmentBackend.invoke("plugin:opener|open_url", { url })
     : openUrl(url);
+}
+
+export function subscribeFileDrop(
+  onEvent: (event: FileDropEvent) => void,
+): Promise<() => void> {
+  if (developmentBackend !== null || !isTauri()) {
+    return Promise.resolve(() => {});
+  }
+  return getCurrentWebview().onDragDropEvent((event) => {
+    const payload = event.payload;
+    if (payload.type === "drop") {
+      onEvent({ type: "drop", paths: payload.paths });
+    } else if (
+      payload.type === "enter" ||
+      payload.type === "over" ||
+      payload.type === "leave"
+    ) {
+      onEvent({ type: payload.type });
+    }
+  });
 }
 
 export function savePreviewDebugZip(sessionLog: string): Promise<string | null> {

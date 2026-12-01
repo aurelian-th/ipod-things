@@ -84,7 +84,7 @@ export function subscribeToChecks(listener: () => void) {
 
 let discovery: Promise<DeviceInfo[]> | null = null;
 export function discoverDevices(): Promise<DeviceInfo[]> {
-  if (!backendAvailable()) return Promise.reject("Open the desktop installer to detect your iPod.");
+  if (!backendAvailable()) return Promise.reject("Open Revision Manager to detect your iPod.");
   discovery ??= invoke<DeviceInfo[]>("discover_devices").finally(() => {
     discovery = null;
   });

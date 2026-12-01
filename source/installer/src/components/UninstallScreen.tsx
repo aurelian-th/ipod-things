@@ -5,6 +5,7 @@ import {
   type NorBackupEntry,
   detectIpodDrives,
   diskModeUninstall,
+  ejectIpodDrive,
   listNorBackups,
   openBackupsFolder,
   pickIpodDrive,
@@ -24,6 +25,7 @@ const UninstallScreen: React.FC<IUninstallScreenProps> = ({ onBack }) => {
   const [keepUserData, setKeepUserData] = React.useState(true);
   const [backups, setBackups] = React.useState<NorBackupEntry[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [ejecting, setEjecting] = React.useState(false);
   const [result, setResult] = React.useState("");
   const [error, setError] = React.useState("");
 
@@ -69,6 +71,23 @@ const UninstallScreen: React.FC<IUninstallScreenProps> = ({ onBack }) => {
     }
   };
 
+  const handleEject = async () => {
+    if (!selectedRoot) return;
+    setEjecting(true);
+    setError("");
+    setResult("");
+    try {
+      const msg = await ejectIpodDrive(selectedRoot);
+      setResult(msg);
+      setSelectedRoot("");
+      setDrives((prev) => prev.filter((d) => d.root !== selectedRoot));
+    } catch (err) {
+      setError(errorDetail(err));
+    } finally {
+      setEjecting(false);
+    }
+  };
+
   return (
     <InstallerScreen.Root aria-labelledby="uninstall-title">
       <InstallerScreen.Title id="uninstall-title" ref={headingRef} tabIndex={-1}>
@@ -103,13 +122,20 @@ const UninstallScreen: React.FC<IUninstallScreenProps> = ({ onBack }) => {
             )}
             <Button.Root
               size="compact"
-              disabled={busy}
+              disabled={busy || ejecting}
               onClick={async () => {
                 const picked = await pickIpodDrive();
                 if (picked) setSelectedRoot(picked.root);
               }}
             >
               <Button.Label>Choose iPod folder…</Button.Label>
+            </Button.Root>
+            <Button.Root
+              size="compact"
+              disabled={busy || ejecting || !selectedRoot}
+              onClick={() => void handleEject()}
+            >
+              <Button.Label>{ejecting ? "Ejecting…" : "Eject iPod"}</Button.Label>
             </Button.Root>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[12px] text-body">
@@ -124,13 +150,43 @@ const UninstallScreen: React.FC<IUninstallScreenProps> = ({ onBack }) => {
           <Button.Root
             intent="danger"
             size="compact"
-            disabled={busy || !selectedRoot}
+            disabled={busy || ejecting || !selectedRoot}
             onClick={() => void handleUninstall()}
           >
             <Button.Label>{busy ? "Removing…" : "Remove RevisionOS files"}</Button.Label>
           </Button.Root>
-          {result && <p className="text-[12px] text-[#225129]">{result}</p>}
-          {error && <p className="text-[12px] text-[#aa3e36]">{error}</p>}
+          {result && (
+            <div
+              role="status"
+              className="flex items-start justify-between gap-2 rounded-lg border border-[#3e7d47]/40 bg-[#eef7ef] px-3 py-2 text-[12px] text-[#225129]"
+            >
+              <span>{result}</span>
+              <button
+                type="button"
+                aria-label="Dismiss result"
+                onClick={() => setResult("")}
+                className="shrink-0 cursor-pointer px-1 text-[14px] leading-none font-bold opacity-70 hover:opacity-100"
+              >
+                &times;
+              </button>
+            </div>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start justify-between gap-2 rounded-lg border border-[#aa3e36]/40 bg-[#fbeeed] px-3 py-2 text-[12px] text-[#aa3e36]"
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={() => setError("")}
+                className="shrink-0 cursor-pointer px-1 text-[14px] leading-none font-bold opacity-70 hover:opacity-100"
+              >
+                &times;
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="installer-well space-y-2 rounded-lg p-4 text-[12px] leading-5 text-body">

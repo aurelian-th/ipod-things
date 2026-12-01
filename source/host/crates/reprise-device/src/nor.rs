@@ -39,8 +39,35 @@ impl<T: Transport> Dfu<T> {
         let code = payload::fast_nor(offset as u32, size)?;
         let mut wire = vec![0; payload::PREFIX_SIZE];
         wire.extend_from_slice(&code);
-        self.fast_exchange(&wire, size)
-            .map_err(|e| invalid(format!("Fast NOR offset {offset:#x}: {e}")))
+        let mut last_error = None;
+        for attempt in 0..3u8 {
+            match self.fast_exchange(&wire, size) {
+                Ok(bytes) => return Ok(bytes),
+                Err(err) if crate::dfu::is_retryable_dfu_error(&err) => {
+                    last_error = Some(err);
+                    let recovery = self
+                        .recover_after_usb_error(attempt)
+                        .and_then(|()| self.execute(&payload::nor_init()).map(|_| ()));
+                    match recovery {
+                        Ok(()) if attempt == 2 => {
+                            if let Ok(bytes) = self.nor_bytes(offset as u32, size, 60) {
+                                return Ok(bytes);
+                            }
+                        }
+                        Ok(()) => {}
+                        Err(rec_err) if crate::dfu::is_retryable_dfu_error(&rec_err) => {}
+                        Err(rec_err) => {
+                            return Err(invalid(format!("Fast NOR offset {offset:#x}: {rec_err}")));
+                        }
+                    }
+                }
+                Err(err) => return Err(invalid(format!("Fast NOR offset {offset:#x}: {err}"))),
+            }
+        }
+        Err(invalid(format!(
+            "Fast NOR offset {offset:#x}: {}",
+            last_error.expect("retry loop records timeout or pipe error")
+        )))
     }
 
     pub(crate) fn dump_nor_checked(
@@ -133,7 +160,14 @@ impl<T: Transport> Dfu<T> {
             };
             Ok(NorDump { bytes, report })
         })();
-        match (operation, self.idle()) {
+        let cleanup = match self.idle() {
+            Ok(()) => Ok(()),
+            Err(err) if crate::dfu::is_retryable_dfu_error(&err) => {
+                self.recover_rom_clean_after_usb_error(0)
+            }
+            Err(err) => Err(err),
+        };
+        match (operation, cleanup) {
             (Ok(mut dump), Ok(())) => {
                 dump.report.cleanup = Cleanup::Idle;
                 Ok(dump)

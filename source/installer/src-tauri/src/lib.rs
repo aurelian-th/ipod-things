@@ -1,6 +1,7 @@
 mod device;
 mod firmware;
 mod install;
+mod music;
 mod package;
 mod store;
 mod theme;
@@ -9,6 +10,7 @@ mod usb_permissions;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    revisionos_core::migration::migrate_legacy_app_dirs(&[]);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -18,6 +20,21 @@ pub fn run() {
         .manage(firmware::FirmwareState::default())
         .manage(install::InstallState::default())
         .manage(store::StoreTaskState::default())
+        .manage(music::MusicSyncTaskState::default())
+        .setup(|app| {
+            use tauri::Manager;
+            let dirs: Vec<_> = [
+                app.path().app_data_dir(),
+                app.path().app_cache_dir(),
+                app.path().app_config_dir(),
+                app.path().app_local_data_dir(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            revisionos_core::migration::migrate_legacy_app_dirs(&dirs);
+            Ok(())
+        })
         .on_window_event(|window, event| {
             use tauri::Manager;
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -28,6 +45,10 @@ pub fn run() {
                     || window
                         .state::<updates::UpdateState>()
                         .installing
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    || window
+                        .state::<music::MusicSyncTaskState>()
+                        .running
                         .load(std::sync::atomic::Ordering::Acquire)
                 {
                     api.prevent_close();
@@ -53,14 +74,23 @@ pub fn run() {
             store::detect_ipod_drives,
             store::pick_ipod_drive,
             store::scan_ipod_drive,
+            store::eject_ipod_drive,
             store::apply_store_changes,
             store::disk_mode_upgrade_firmware,
+            store::import_decrypted_osos,
             store::disk_mode_uninstall,
             store::migrate_ipod_drive,
             store::cancel_store_task,
             store::cached_firmware_status,
             store::list_nor_backups,
-            store::open_backups_folder
+            store::open_backups_folder,
+            music::scan_ipod_music,
+            music::pick_music_files,
+            music::pick_music_folders,
+            music::inspect_music_paths,
+            music::save_ipod_firewire_guid,
+            music::sync_ipod_music,
+            music::cancel_music_sync
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -74,6 +104,10 @@ pub fn run() {
                     || app
                         .state::<updates::UpdateState>()
                         .installing
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    || app
+                        .state::<music::MusicSyncTaskState>()
+                        .running
                         .load(std::sync::atomic::Ordering::Acquire)
                 {
                     api.prevent_exit();

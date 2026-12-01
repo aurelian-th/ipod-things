@@ -130,6 +130,11 @@ impl Transport for UsbTransport {
             Handle::Apple(handle) => handle.write(ty, req, val, idx, data, self.timeout),
         }
     }
+
+    fn recover_after_timeout(&mut self, attempt: u8) {
+        let delay_ms = 150u64.saturating_mul(u64::from(attempt) + 1);
+        std::thread::sleep(Duration::from_millis(delay_ms));
+    }
 }
 
 /// Claimed USB handle for sequential device operations.
@@ -268,7 +273,7 @@ impl Session {
             ));
         }
         self.operation_ready = false;
-        self.dfu.transport.timeout = Duration::from_secs(2);
+        self.dfu.transport.timeout = Duration::from_secs(5);
         let result = self.dfu.dump_nor_checked(emit);
         self.dfu.transport.timeout = TIMEOUT;
         self.operation_ready = result.is_ok();
@@ -286,7 +291,7 @@ impl Session {
             ));
         }
         self.operation_ready = false;
-        self.dfu.transport.timeout = Duration::from_secs(2);
+        self.dfu.transport.timeout = Duration::from_secs(5);
         let result = (|| {
             emit(crate::bootloader::progress(0))?;
             let header = self
@@ -356,7 +361,7 @@ impl Session {
             ));
         }
         self.operation_ready = false;
-        self.dfu.transport.timeout = Duration::from_secs(2);
+        self.dfu.transport.timeout = Duration::from_secs(5);
         let result = self
             .dfu
             .decrypt_checked(ciphertext, options, reference, emit);
@@ -378,7 +383,7 @@ impl Session {
             ));
         }
         self.operation_ready = false;
-        self.dfu.transport.timeout = Duration::from_secs(2);
+        self.dfu.transport.timeout = Duration::from_secs(5);
         let result = image.decrypt(|cipher| {
             self.dfu
                 .decrypt_key_checked(

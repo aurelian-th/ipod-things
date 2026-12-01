@@ -42,6 +42,9 @@ int style_accent_art_active(void);
 /* Gradient start, gradient end and top line of the selection bar; 0 keeps
  * the stock bar. */
 int style_selection_bar(uint8_t out[3][4]);
+/* Swatch colour and high-contrast foreground for accent choice `candidate`. */
+const uint8_t *style_accent_swatch(unsigned candidate);
+const uint8_t *style_accent_on_swatch(unsigned candidate);
 
 /* Weighted brightness scaled by 256 (black 0, white 255 * 256), and whether a
  * colour reads as a dark surface. */

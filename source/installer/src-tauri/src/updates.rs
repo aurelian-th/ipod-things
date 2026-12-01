@@ -1,13 +1,13 @@
+use revisionos_core::installer_update::{check_latest_installer_release, INSTALLER_RELEASES_PAGE};
 use serde::Serialize;
-use std::sync::atomic::AtomicBool;
-use tauri::{ipc::Channel, AppHandle};
+use std::sync::{atomic::AtomicBool, Mutex};
+use tauri::{ipc::Channel, AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
-
-const DOWNLOAD_PAGE: &str = "https://github.com/aurelian-th/ipod-things";
 
 #[derive(Default)]
 pub struct UpdateState {
     pub installing: AtomicBool,
+    pub latest_url: Mutex<Option<String>>,
 }
 
 #[derive(Clone, Copy, Serialize, PartialEq)]
@@ -23,6 +23,8 @@ pub struct UpdateInfo {
     current_version: String,
     version: Option<String>,
     mode: UpdateMode,
+    release_url: Option<String>,
+    release_notes: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -33,11 +35,28 @@ pub struct UpdateProgress {
 }
 
 #[tauri::command]
-pub async fn check_installer_update(app: AppHandle) -> Result<UpdateInfo, String> {
+pub async fn check_installer_update(
+    app: AppHandle,
+    state: State<'_, UpdateState>,
+) -> Result<UpdateInfo, String> {
+    let current = app.package_info().version.to_string();
+    let current_clone = current.clone();
+    let check = tauri::async_runtime::spawn_blocking(move || {
+        check_latest_installer_release(&current_clone)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    if let Ok(mut guard) = state.latest_url.lock() {
+        *guard = check.release_url.clone();
+    }
+
     Ok(UpdateInfo {
-        current_version: app.package_info().version.to_string(),
-        version: None,
-        mode: UpdateMode::Disabled,
+        current_version: current,
+        version: check.latest_version,
+        mode: UpdateMode::Manual,
+        release_url: check.release_url,
+        release_notes: check.release_notes,
     })
 }
 
@@ -50,8 +69,17 @@ pub async fn install_installer_update(
 }
 
 #[tauri::command]
-pub async fn open_installer_download(app: AppHandle) -> Result<(), String> {
+pub async fn open_installer_download(
+    app: AppHandle,
+    state: State<'_, UpdateState>,
+) -> Result<(), String> {
+    let target = state
+        .latest_url
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or_else(|| INSTALLER_RELEASES_PAGE.to_string());
     app.opener()
-        .open_url(DOWNLOAD_PAGE, None::<&str>)
+        .open_url(target, None::<&str>)
         .map_err(|e| e.to_string())
 }

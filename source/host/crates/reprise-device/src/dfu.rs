@@ -16,6 +16,26 @@ pub(crate) const FAST_ROM_WINDOWS: [(usize, usize); 4] = [
 const FAST_ROM_WINDOWS_SHA256: &str =
     "275b874cadb2ab1476e1851b1850438771faf95f7210b11fa2cce4ab2e167fcf";
 
+pub(crate) fn is_retryable_dfu_error(err: &crate::Error) -> bool {
+    matches!(
+        err,
+        crate::Error::Usb {
+            source: rusb::Error::Timeout
+                | rusb::Error::Pipe
+                | rusb::Error::Io
+                | rusb::Error::Interrupted,
+            ..
+        } | crate::Error::ShortTransfer {
+            operation: "DFU GETSTATE",
+            ..
+        } | crate::Error::ShortTransfer {
+            actual: 0,
+            expected: 1..,
+            ..
+        }
+    )
+}
+
 pub(crate) trait Transport {
     fn read(
         &mut self,
@@ -33,6 +53,7 @@ pub(crate) trait Transport {
         index: u16,
         data: &[u8],
     ) -> Result<usize>;
+    fn recover_after_timeout(&mut self, _attempt: u8) {}
 }
 
 pub(crate) struct Dfu<T> {
@@ -132,6 +153,34 @@ impl<T: Transport> Dfu<T> {
             return Err(invalid(format!("Probe cleanup returned DFU state {state}")));
         }
         Ok(())
+    }
+
+    pub(crate) fn recover_rom_clean_after_usb_error(&mut self, attempt: u8) -> Result<()> {
+        self.transport.recover_after_timeout(attempt);
+        match self.rom_clean() {
+            Ok(()) => Ok(()),
+            Err(err) if is_retryable_dfu_error(&err) => {
+                self.transport
+                    .recover_after_timeout(attempt.saturating_add(1));
+                self.rom_clean()
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    pub(crate) fn recover_after_usb_error(&mut self, attempt: u8) -> Result<()> {
+        self.transport.recover_after_timeout(attempt);
+        match self.idle() {
+            Ok(()) => Ok(()),
+            Err(err) if is_retryable_dfu_error(&err) => match self.rom_clean() {
+                Ok(()) => Ok(()),
+                Err(clean_err) if is_retryable_dfu_error(&clean_err) => {
+                    self.recover_rom_clean_after_usb_error(attempt.saturating_add(1))
+                }
+                Err(clean_err) => Err(clean_err),
+            },
+            Err(err) => Err(err),
+        }
     }
 
     pub(crate) fn restart(&mut self) -> Result<()> {

@@ -9,6 +9,7 @@ import { InstallationScreen } from "./components/InstallationScreen";
 import { InstallerUpdates } from "./components/InstallerUpdates";
 import { MainScreen } from "./components/MainScreen";
 import { MigrateScreen } from "./components/MigrateScreen";
+import { MusicSyncScreen } from "./components/MusicSyncScreen";
 import { StoreScreen } from "./components/StoreScreen";
 import { SuccessScreen } from "./components/SuccessScreen";
 import { UninstallScreen } from "./components/UninstallScreen";
@@ -35,6 +36,7 @@ export type Screen =
   | "success"
   | "migrate"
   | "store"
+  | "music"
   | "uninstall";
 
 interface AppProps {
@@ -73,18 +75,30 @@ const App: React.FC<AppProps> = ({ initial }) => {
   return (
     <main
       ref={scrollRef}
-      className="app-surface h-full overflow-x-hidden overflow-y-auto overscroll-none"
+      className={`app-surface h-full overflow-x-hidden overscroll-none ${
+        screen === "store" || screen === "music" ? "overflow-hidden" : "overflow-y-auto"
+      }`}
     >
       <div
-        className={`flex min-h-full flex-col items-center px-6 sm:px-12 ${screen === "dfu" ? "py-8" : "py-14"}`}
+        className={`flex flex-col items-center px-6 sm:px-10 ${
+          screen === "store" || screen === "music"
+            ? "h-full overflow-hidden py-4"
+            : screen === "dfu"
+              ? "min-h-full py-8"
+              : "min-h-full py-12"
+        }`}
       >
         <AnimatePresence mode="wait" onExitComplete={() => scrollRef.current?.scrollTo({ top: 0 })}>
           <motion.div
             key={screen}
-            className={`my-auto w-full shrink-0 ${
-              screen === "store" || screen === "migrate" || screen === "content"
-                ? "max-w-4xl"
-                : "max-w-165"
+            className={`w-full shrink-0 ${
+              screen === "store" || screen === "music"
+                ? "my-auto flex h-full min-h-0 max-w-6xl flex-col"
+                : screen === "migrate" || screen === "content"
+                  ? "my-auto max-w-4xl"
+                  : screen === "main"
+                    ? "my-auto max-w-176"
+                    : "my-auto max-w-165"
             }`}
             initial={{ opacity: 0, y: reducedMotion || screen === "dfu" ? 0 : 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -109,6 +123,10 @@ const App: React.FC<AppProps> = ({ initial }) => {
                 onStore={() => {
                   appendSessionLog("Opened Store and updates.");
                   setScreen("store");
+                }}
+                onMusicSync={() => {
+                  appendSessionLog("Opened Music sync.");
+                  setScreen("music");
                 }}
                 onUninstall={() => {
                   appendSessionLog("Opened Uninstall or restore.");
@@ -202,6 +220,11 @@ const App: React.FC<AppProps> = ({ initial }) => {
               <StoreScreen
                 onBack={() => setScreen("main")}
                 onOpenMigrate={() => setScreen("migrate")}
+              />
+            ) : screen === "music" ? (
+              <MusicSyncScreen
+                onBack={() => setScreen("main")}
+                onOpenStore={() => setScreen("store")}
               />
             ) : screen === "uninstall" ? (
               <UninstallScreen onBack={() => setScreen("main")} />

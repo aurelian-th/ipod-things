@@ -183,12 +183,15 @@ fn run(
         )?;
     }
     let outcome = (|| {
+        job.emit("Downloading catalog and selected packages", None);
         let catalog = revisionos_core::catalog::fetch_merged_catalog(
             catalog_url
                 .as_deref()
                 .unwrap_or(revisionos_core::catalog::DEFAULT_CATALOG_URL),
             &extra_catalog_urls,
         )?;
+        let (fw_json, fw_data) = crate::store::fetch_firmware_recipe(&catalog)
+            .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
         let extras = crate::store::collect_selected_downloads(
             &catalog,
             &selected_extensions,
@@ -196,10 +199,11 @@ fn run(
             &selected_apps,
         )
         .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
-        let extra_bytes: u32 = extras
-            .iter()
-            .map(|item| item.bytes.len() as u32)
-            .sum();
+        let extra_bytes: u32 = extras.iter().try_fold(0u32, |acc, item| {
+            let len =
+                u32::try_from(item.bytes.len()).map_err(|_| "Selected extras size overflow")?;
+            acc.checked_add(len).ok_or("Selected extras size overflow")
+        })?;
 
         let mut session = checked.session;
         job.stage("checkBootloader", "Checking installed bootloader")?;
@@ -226,8 +230,12 @@ fn run(
         let osos_path = data.join("firmware/osos-2.0.5.bin");
         if osos_path.is_file() {
             let osos_bytes = std::fs::read(&osos_path)?;
-            artifacts.osos = crate::store::assemble_revisionos_firmware(&catalog, &osos_bytes)
-                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+            artifacts.osos = crate::store::assemble_revisionos_firmware_from_recipe(
+                &fw_json,
+                &fw_data,
+                &osos_bytes,
+            )
+            .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
         }
         transfer::install(
             session,

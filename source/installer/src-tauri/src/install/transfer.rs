@@ -18,12 +18,18 @@ pub(super) fn inspect_storage(
     job: &mut Job<'_>,
 ) -> Result<Session> {
     job.stage("storage", "Checking storage")?;
-    let theme_bytes = crate::theme::disk_bytes(bundle)?;
-    let required = assembly::disk_bytes(bundle)?
+    let firmware_bytes = assembly::disk_bytes(bundle)?;
+    let firmware_doubled = firmware_bytes
         .checked_mul(2)
-        .and_then(|total| total.checked_add(theme_bytes))
+        .ok_or("Package disk size overflow")?;
+    let theme_bytes = crate::theme::disk_bytes(bundle)?;
+    let required = firmware_doubled
+        .checked_add(theme_bytes)
         .and_then(|total| total.checked_add(extra_bytes))
         .ok_or("Package disk size overflow")?;
+    job.log(format!(
+        "Required free space breakdown: total={required} bytes (firmware x2={firmware_doubled}, themes={theme_bytes}, extras={extra_bytes})"
+    ));
     let directory = job.directory.clone();
     let (returned, storage) =
         session.inspect_storage_with_diagnostics(helper, required, Some(&directory), |detail| {

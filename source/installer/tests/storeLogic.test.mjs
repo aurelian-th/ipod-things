@@ -5,16 +5,21 @@ import test from "node:test";
 import { mockCatalog } from "../src/dev/fixtures.ts";
 import {
   buildUpdateAllActions,
+  classifyVersionAction,
   compareVersions,
   computePresetSelection,
   computeUpdatesAvailable,
   describeDetectedLayout,
   ensureHomebrewRequirement,
   filterExtensions,
+  getBundleVersions,
+  getCatalogPackagesForSource,
   getExtensionStatus,
+  getExtensionVersions,
   importSelectionFromScan,
   isApiCompatible,
   normalizeRepoInput,
+  searchStorePackages,
 } from "../src/lib/storeLogic.ts";
 
 const catalogPath = path.resolve(import.meta.dirname, "../../ipod-things/catalog.json");
@@ -57,7 +62,7 @@ test("computeUpdatesAvailable detects outdated extension versions and hash chang
       {
         id: "hold-standby-clock",
         name: "Hold Standby Clock",
-        version: "1.0.0",
+        version: realCatalog.extensions.find((e) => e.id === "hold-standby-clock").version,
         author: "0xAu",
         extension_type: "customization",
         stability: "beta",
@@ -162,6 +167,18 @@ test("normalizeRepoInput and isApiCompatible validate custom Git repositories", 
     "https://raw.githubusercontent.com/alice/ipod-mods/beta/catalog.json",
   );
   assert.equal(
+    normalizeRepoInput("https://github.com/alice/ipod-mods"),
+    "https://raw.githubusercontent.com/alice/ipod-mods/main/catalog.json",
+  );
+  assert.equal(
+    normalizeRepoInput("https://github.com/alice/ipod-mods.git"),
+    "https://raw.githubusercontent.com/alice/ipod-mods/main/catalog.json",
+  );
+  assert.equal(
+    normalizeRepoInput("https://github.com/alice/ipod-mods/tree/beta"),
+    "https://raw.githubusercontent.com/alice/ipod-mods/beta/catalog.json",
+  );
+  assert.equal(
     normalizeRepoInput("https://example.com/custom/catalog.json"),
     "https://example.com/custom/catalog.json",
   );
@@ -172,5 +189,90 @@ test("normalizeRepoInput and isApiCompatible validate custom Git repositories", 
   assert.equal(isApiCompatible("1.70", "1.74"), true);
   assert.equal(isApiCompatible("1.80", "1.74"), false);
   assert.equal(isApiCompatible("2.0", "1.74"), false);
+});
+
+test("version history helpers and cross-repo package search work on catalog data", () => {
+  assert.equal(classifyVersionAction(null, null, "1.0.0", "sha-1"), "install");
+  assert.equal(classifyVersionAction("1.0.0", "sha-1", "1.1.0", "sha-2"), "update");
+  assert.equal(classifyVersionAction("1.1.0", "sha-2", "1.0.0", "sha-1"), "downgrade");
+  assert.equal(classifyVersionAction("1.0.0", "sha-1", "1.0.0", "sha-1"), "installed");
+  assert.equal(classifyVersionAction("1.0.0", "old-sha", "1.0.0", "new-sha"), "reinstall");
+
+  for (const catalog of fs.existsSync(catalogPath) ? [mockCatalog, realCatalog] : [mockCatalog]) {
+    for (const id of ["appearance", "hold-standby-clock", "iap2", "lyrics"]) {
+      const ext = catalog.extensions.find((e) => e.id === id);
+      assert.ok(ext, `expected ${id} in catalog`);
+      const versions = getExtensionVersions(ext);
+      assert.ok(versions.length >= 2, `${id} should retain archived versions`);
+      assert.equal(versions[0].version, ext.version);
+    }
+    const doodle = catalog.games.find((g) => g.id === "doodlejump");
+    assert.ok(doodle);
+    const doodleVersions = getBundleVersions(doodle);
+    assert.deepEqual(
+      doodleVersions.map((v) => v.version),
+      ["1.3.0", "0.2.0"],
+    );
+
+    const searchHits = searchStorePackages(catalog, "doodle");
+    assert.ok(searchHits.some((hit) => hit.kind === "game" && hit.item.id === "doodlejump"));
+    const repoHits = searchStorePackages(catalog, "", catalog.repo);
+    assert.equal(
+      repoHits.length,
+      catalog.extensions.length + catalog.games.length + catalog.apps.length,
+    );
+  }
+});
+
+test("getCatalogPackagesForSource and searchStorePackages include custom source overrides", () => {
+  const customUrl = "https://raw.githubusercontent.com/aurelian-th/goldrush/main/catalog.json";
+  const officialExt = mockCatalog.extensions[0];
+  const forkedExt = {
+    ...officialExt,
+    author: "0xAu (goldRush)",
+    source_repo: "aurelian-th/goldrush",
+    source_url: customUrl,
+  };
+  const customOnlyGame = {
+    ...mockCatalog.games[0],
+    id: "goldrush-exclusives",
+    name: "GoldRush Exclusive",
+    source_repo: "aurelian-th/goldrush",
+    source_url: customUrl,
+  };
+  const catalog = {
+    ...mockCatalog,
+    sources: [
+      ...(mockCatalog.sources ?? []),
+      {
+        repo: "aurelian-th/goldrush",
+        name: "goldRush",
+        url: customUrl,
+        official: false,
+        ok: true,
+        added_extensions: 0,
+        added_games: 1,
+        added_apps: 0,
+        total_extensions: 1,
+        total_games: 1,
+        total_apps: 0,
+        skipped_duplicates: 1,
+        skipped_incompatible: 0,
+        extensions: [forkedExt],
+        games: [customOnlyGame],
+        apps: [],
+      },
+    ],
+  };
+
+  const scoped = getCatalogPackagesForSource(catalog, "aurelian-th/goldrush");
+  assert.equal(scoped.extensions.length, 1);
+  assert.equal(scoped.extensions[0].source_repo, "aurelian-th/goldrush");
+  assert.equal(scoped.games.length, 1);
+  assert.equal(scoped.games[0].id, "goldrush-exclusives");
+
+  const searchHits = searchStorePackages(catalog, "appearance", "aurelian-th/goldrush");
+  assert.equal(searchHits.length, 1);
+  assert.equal(searchHits[0].item.source_url, customUrl);
 });
 

@@ -3,9 +3,12 @@
 /* The selection bar's drawer has two renderers for its cached bitmap: the
  * stock one blends fixed colours, the other a highlight line and a gradient
  * from the RAM colour words, behind a branch the stock firmware never takes.
- * The look's colours go into the RAM words, the branch is made unconditional
- * and the cache's bounds cleared, so the next draw builds the bar from them;
- * restore puts the stock words back and lets the branch fall through again. */
+ * In Apple's binary SelectionBar_RamHighlight (0x089d4eec) aliases
+ * SelectionBar_RamGradient[1] (0x089d4ee8 + 4), so writing the bright top
+ * highlight there clobbered the darker bottom gradient stop. We keep
+ * SelectionBar_RamGradient[0..1] intact and redirect
+ * SelectionBar_Highlight_literal to our own highlight_color word, falling
+ * back cleanly if an older core lacks RV_SITE_SelectionBar_Highlight_literal. */
 
 #include "selection_bar.h"
 #include "ext.h"
@@ -15,10 +18,13 @@
 #include "rv_ui.h"
 #include "style.h"
 
-static uint8_t stock_gradient[2][4], stock_highlight[4]; /* the RAM words as the firmware had them */
-static int saved, custom; /* the stock words are kept; the branch is bound */
+static uint8_t stock_gradient[2][4]; /* 0x089d4ee8..0x089d4eef as the firmware had them */
+static uint8_t highlight_color[4];   /* top 1 px highlight line via SelectionBar_Highlight_literal */
+static int saved, custom, custom_highlight; /* stock words kept; branch and highlight literal bound */
 /* `b` to the RAM-colour renderer, in place of the stock `beq` there. */
 static const struct rv_hook ram_colors = RV_HOOK_WORD(RV_SITE_SelectionBar_StyleBranch_word, 0xea000138);
+static const struct rv_hook ram_highlight =
+    RV_HOOK_POINTER(RV_SITE_SelectionBar_Highlight_literal, highlight_color);
 
 static void redraw(void)
 {
@@ -48,15 +54,16 @@ void selection_bar_apply(void)
     uint8_t colors[3][4];
     if (!saved) {
         memcpy(stock_gradient, SelectionBar_RamGradient, sizeof stock_gradient);
-        memcpy(stock_highlight, SelectionBar_RamHighlight, sizeof stock_highlight);
         saved = 1;
     }
     if (style_selection_bar(colors)) {
         memcpy(SelectionBar_RamGradient[0], colors[0], 4);
         memcpy(SelectionBar_RamGradient[1], colors[1], 4);
-        memcpy(SelectionBar_RamHighlight, colors[2], 4);
+        memcpy(highlight_color, colors[2], 4);
         if (!custom)
             custom = api->hook_bind(self, &ram_colors) == RV_OK;
+        if (custom && !custom_highlight)
+            custom_highlight = api->hook_bind(self, &ram_highlight) == RV_OK;
         redraw();
     } else {
         selection_bar_restore();
@@ -66,12 +73,13 @@ void selection_bar_apply(void)
 
 void selection_bar_restore(void)
 {
-    if (saved) {
+    if (saved)
         memcpy(SelectionBar_RamGradient, stock_gradient, sizeof stock_gradient);
-        memcpy(SelectionBar_RamHighlight, stock_highlight, sizeof stock_highlight);
-    }
+    if (custom_highlight)
+        api->hook_unbind(self, &ram_highlight);
     if (custom)
         api->hook_unbind(self, &ram_colors);
+    custom_highlight = 0;
     custom = 0;
     redraw();
 }

@@ -156,7 +156,7 @@ test("update scenarios cover availability, manual mode, failures and simulated r
     }
     const info = await backend.invoke("check_installer_update");
     assert.equal(info.mode, scenario.update === "manual" ? "manual" : "automatic");
-    assert.equal(info.version, scenario.update === "current" ? null : "0.1.2");
+    assert.equal(info.version, scenario.update === "current" ? null : "0.3.2");
     if (scenario.startUpdate) {
       const { channel, events } = capture(backend);
       const pending = backend.invoke("install_installer_update", { onEvent: channel });
@@ -240,4 +240,32 @@ test("experimental hardware scenario requires a current explicit approval", asyn
     backend.invoke("check_device", { ...args, allowUnknownHardware: beforePackageChange.check_id }),
     /changed/,
   );
+});
+
+test("store mock backend merges extra custom repos and honors targeted version downgrades", async () => {
+  const backend = createMockBackend(findScenario("store"), immediate);
+  const repoUrl = "https://raw.githubusercontent.com/alice/ipod-tweaks/main/catalog.json";
+  const catalog = await backend.invoke("fetch_revision_catalog", {
+    extraCatalogUrls: [repoUrl],
+  });
+  assert.equal(catalog.sources.length, 2);
+  assert.equal(catalog.sources[1].repo, "alice/ipod-tweaks");
+  assert.equal(catalog.sources[1].total_extensions, 2);
+  assert.equal(catalog.sources[1].extensions.length, 2);
+  assert.ok(catalog.extensions.some((ext) => ext.id === "community-demo"));
+
+  const { channel } = capture(backend);
+  await backend.invoke("apply_store_changes", {
+    root: "/media/IPOD",
+    actions: [{ action: "install_extension", id: "iap2", version: "1.0.0" }],
+    extraCatalogUrls: [repoUrl],
+    onEvent: channel,
+  });
+  const scan = await backend.invoke("scan_ipod_drive", { root: "/media/IPOD" });
+  const iap2 = scan.extensions.find((ext) => ext.id === "iap2");
+  assert.equal(iap2.version, "1.0.0");
+  assert.equal(iap2.sha256, "sha-iap2-100");
+
+  const ejectMsg = await backend.invoke("eject_ipod_drive", { root: "/media/IPOD" });
+  assert.match(ejectMsg, /Safely ejected/);
 });

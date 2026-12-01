@@ -111,26 +111,121 @@ export function createMockBackend(
         if (scenario.debugExport === "error") throw new Error("Destination is not writable.");
         if (saveDebug) return saveDebug(String(args.sessionLog ?? ""));
         throw new Error("Native debug export is unavailable in this preview.");
-      case "check_installer_update":
+      case "check_installer_update": {
         await wait();
         if (scenario.update === "check-error")
           throw new Error(
             "Could not check for updates. Check your internet connection and try again.",
           );
+        const hasUpdate = Boolean(scenario.update && scenario.update !== "current");
         return {
-          current_version: "0.1.1",
-          version: scenario.update && scenario.update !== "current" ? "0.1.2" : null,
+          current_version: "0.3.1",
+          version: hasUpdate ? "0.3.2" : null,
           mode: scenario.update === "manual" ? "manual" : "automatic",
+          release_url: hasUpdate
+            ? "https://github.com/aurelian-th/ipod-things/releases"
+            : null,
+          release_notes: hasUpdate
+            ? "Desktop Store UI, custom repository support, and safe iPod eject."
+            : null,
         };
+      }
       case "install_installer_update":
         return simulateUpdate(scenario, channel(args), wait);
       case "plugin:opener|open_url":
       case "open_installer_download":
       case "open_backups_folder":
         return;
-      case "fetch_revision_catalog":
+      case "fetch_revision_catalog": {
         await wait();
-        return mockCatalog;
+        const extraUrls = (args.extraCatalogUrls as string[] | undefined) ?? [];
+        if (extraUrls.length === 0) return mockCatalog;
+        const makeDemoExtension = (url: string, repoSlug: string, maintainer: string) => ({
+          id: "community-demo",
+          name: "Community Demo Tweak",
+          type: "utility" as const,
+          version: "1.1.0",
+          author: maintainer,
+          stability: "beta",
+          api: "1.74",
+          default_enabled: false,
+          requires_custom_core: false,
+          description: "Sample extension served from a custom repository in dev preview.",
+          changelog: "Added version history support.",
+          file: "Extensions/community-demo.rvx",
+          bytes: 2048,
+          sha256: "sha-community-demo",
+          url: url.replace(/catalog\.json$/, "Extensions/community-demo.rvx"),
+          versions: [
+            {
+              version: "1.1.0",
+              date: "2026-11-25",
+              changelog: "Added version history support.",
+              api: "1.74",
+              file: "Extensions/community-demo.rvx",
+              bytes: 2048,
+              sha256: "sha-community-demo",
+              url: url.replace(/catalog\.json$/, "Extensions/community-demo.rvx"),
+            },
+            {
+              version: "1.0.0",
+              date: "2026-11-20",
+              changelog: "Initial community build.",
+              api: "1.74",
+              file: "Archive/Extensions/community-demo/community-demo-1.0.0.rvx",
+              bytes: 1800,
+              sha256: "sha-community-demo-100",
+              url: url.replace(
+                /catalog\.json$/,
+                "Archive/Extensions/community-demo/community-demo-1.0.0.rvx",
+              ),
+            },
+          ],
+          source_repo: repoSlug,
+          source_url: url,
+        });
+        const extraSources = extraUrls.map((url, idx) => {
+          const match = /raw\.githubusercontent\.com\/([^/]+\/[^/]+)\//.exec(url);
+          const slug = match?.[1] ?? `custom/repo-${idx + 1}`;
+          const maintainer = slug.split("/")[0] ?? "Community";
+          const demoExt = makeDemoExtension(url, slug, maintainer);
+          const mirrorAppearance = {
+            ...mockCatalog.extensions[0],
+            source_repo: slug,
+            source_url: url,
+          };
+          return {
+            repo: slug,
+            name: idx === 0 ? "Community Tweak Archive" : `Custom Repo ${idx + 1}`,
+            description: "Simulated third-party package repository in preview mode.",
+            icon: null,
+            maintainer,
+            website: match ? `https://github.com/${slug}` : url,
+            url,
+            official: false,
+            ok: true,
+            error: null,
+            added_extensions: idx === 0 ? 1 : 0,
+            added_games: 0,
+            added_apps: 0,
+            total_extensions: idx === 0 ? 2 : 1,
+            total_games: 0,
+            total_apps: 0,
+            skipped_duplicates: 1,
+            skipped_incompatible: 0,
+            extensions: idx === 0 ? [demoExt, mirrorAppearance] : [mirrorAppearance],
+            games: [],
+            apps: [],
+          };
+        });
+        const firstSource = extraSources[0];
+        const firstDemo = firstSource.extensions.find((e) => e.id === "community-demo")!;
+        return {
+          ...mockCatalog,
+          extensions: [...mockCatalog.extensions, firstDemo],
+          sources: [...(mockCatalog.sources ?? []), ...extraSources],
+        };
+      }
       case "cached_firmware_status":
         return { has_ipsw: false, has_decrypted_osos: false };
       case "cancel_store_task":
@@ -190,55 +285,92 @@ export function createMockBackend(
         cancelled = false;
         const actions = (args.actions as StoreAction[] | undefined) ?? [];
         const ch = channel<{ step: string; detail: string; completed: number; total: number }>(args);
+        const allCatalog = await handle("fetch_revision_catalog", {
+          catalogUrl: args.catalogUrl ?? null,
+          extraCatalogUrls: args.extraCatalogUrls ?? [],
+        }) as typeof mockCatalog;
         for (let i = 0; i < actions.length; i += 1) {
           if (cancelled) throw new Error("Operation cancelled by user");
           const a = actions[i];
-          ch.onmessage({ step: a.action, detail: `${a.action} (${a.id})`, completed: i, total: actions.length });
+          const requestedVersion = "version" in a ? a.version : undefined;
+          ch.onmessage({
+            step: a.action,
+            detail: `${a.action} (${a.id}${requestedVersion ? ` v${requestedVersion}` : ""})`,
+            completed: i,
+            total: actions.length,
+          });
           await wait();
           if (a.action === "install_extension" || a.action === "update_extension") {
-            const ext = mockCatalog.extensions.find((e) => e.id === a.id);
+            const sourceUrl = a.source_url;
+            const ext = sourceUrl
+              ? (allCatalog.sources ?? [])
+                  .find((s) => s.url === sourceUrl)
+                  ?.extensions?.find((e) => e.id === a.id) ??
+                allCatalog.extensions.find((e) => e.id === a.id && e.source_url === sourceUrl)
+              : allCatalog.extensions.find((e) => e.id === a.id);
             if (ext) {
+              const verEntry = requestedVersion
+                ? ext.versions?.find((v) => v.version === requestedVersion)
+                : undefined;
               simScan.extensions = simScan.extensions.filter((e) => e.id !== a.id);
               simScan.extensions.push({
                 id: ext.id,
                 name: ext.name,
-                version: ext.version,
+                version: verEntry?.version ?? ext.version,
                 author: ext.author,
                 extension_type: ext.type,
                 stability: ext.stability,
                 file_name: `${ext.id}.rvx`,
-                bytes: ext.bytes,
-                sha256: ext.sha256,
+                bytes: verEntry?.bytes ?? ext.bytes,
+                sha256: verEntry?.sha256 ?? ext.sha256,
               });
             }
           } else if (a.action === "remove_extension") {
             simScan.extensions = simScan.extensions.filter((e) => e.id !== a.id);
           } else if (a.action === "install_game" || a.action === "update_game") {
-            const game = mockCatalog.games.find((g) => g.id === a.id);
+            const sourceUrl = a.source_url;
+            const game = sourceUrl
+              ? (allCatalog.sources ?? [])
+                  .find((s) => s.url === sourceUrl)
+                  ?.games?.find((g) => g.id === a.id) ??
+                allCatalog.games.find((g) => g.id === a.id && g.source_url === sourceUrl)
+              : allCatalog.games.find((g) => g.id === a.id);
             if (game) {
+              const verEntry = requestedVersion
+                ? game.versions?.find((v) => v.version === requestedVersion)
+                : undefined;
               simScan.games = simScan.games.filter((g) => g.id !== a.id);
               simScan.games.push({
                 id: game.id,
                 folder: game.folder,
                 kind: "game",
                 name: game.name,
-                version: game.version,
-                total_bytes: game.total_bytes,
+                version: verEntry?.version ?? game.version,
+                total_bytes: verEntry?.total_bytes ?? game.total_bytes,
               });
             }
           } else if (a.action === "remove_game") {
             simScan.games = simScan.games.filter((g) => g.id !== a.id);
           } else if (a.action === "install_app" || a.action === "update_app") {
-            const app = mockCatalog.apps.find((x) => x.id === a.id);
+            const sourceUrl = a.source_url;
+            const app = sourceUrl
+              ? (allCatalog.sources ?? [])
+                  .find((s) => s.url === sourceUrl)
+                  ?.apps?.find((x) => x.id === a.id) ??
+                allCatalog.apps.find((x) => x.id === a.id && x.source_url === sourceUrl)
+              : allCatalog.apps.find((x) => x.id === a.id);
             if (app) {
+              const verEntry = requestedVersion
+                ? app.versions?.find((v) => v.version === requestedVersion)
+                : undefined;
               simScan.apps = simScan.apps.filter((x) => x.id !== a.id);
               simScan.apps.push({
                 id: app.id,
                 folder: app.folder,
                 kind: "app",
                 name: app.name,
-                version: app.version,
-                total_bytes: app.total_bytes,
+                version: verEntry?.version ?? app.version,
+                total_bytes: verEntry?.total_bytes ?? app.total_bytes,
               });
             }
           } else if (a.action === "remove_app") {
@@ -254,10 +386,21 @@ export function createMockBackend(
           removed_apps: [],
         };
       }
-      case "disk_mode_upgrade_firmware":
+      case "disk_mode_upgrade_firmware": {
+        const ch = args.onEvent as { onmessage?: (ev: unknown) => void } | undefined;
+        ch?.onmessage?.({ step: "catalog", detail: "Fetching RevisionOS catalog...", completed: 0, total: 5 });
         await wait();
+        ch?.onmessage?.({ step: "assemble", detail: "Assembling RevisionOS revola.bin (~10 MiB)...", completed: 3, total: 5 });
+        await wait();
+        ch?.onmessage?.({ step: "write", detail: "Writing /Revola/Firmware/revola.bin to iPod...", completed: 4, total: 5 });
+        await wait();
+        ch?.onmessage?.({ step: "complete", detail: "Core firmware update complete.", completed: 5, total: 5 });
         simScan.has_revola_bin = true;
         return;
+      }
+      case "import_decrypted_osos":
+        await wait();
+        return { has_ipsw: true, has_decrypted_osos: true };
       case "disk_mode_uninstall":
         await wait();
         simScan.extensions = [];
@@ -268,6 +411,9 @@ export function createMockBackend(
           removed_paths: ["/Revola/Firmware", "/Revola/Extensions", "/Revola/Games"],
           kept_user_data: Boolean(args.keepUserData),
         };
+      case "eject_ipod_drive":
+        await wait();
+        return `Safely ejected ${String(args.root ?? "iPod")}. You can unplug your iPod now.`;
       case "list_nor_backups":
         return [
           {

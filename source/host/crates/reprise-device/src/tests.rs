@@ -424,7 +424,7 @@ fn fast_failures_stop_without_retry_and_always_clean_up() {
         "download",
         "prime",
         "reply",
-        "timeout",
+        "usb",
         "status",
         "unchanged",
         "mismatch",
@@ -447,7 +447,7 @@ fn fast_failures_stop_without_retry_and_always_clean_up() {
                 script.steps.truncate(start + 6);
             }
             "reply" => script.steps.back_mut().unwrap().count -= 1,
-            "timeout" => script.steps.back_mut().unwrap().count = usize::MAX,
+            "usb" => script.steps.back_mut().unwrap().error = Some(rusb::Error::NoDevice),
             "status" => script.steps.back_mut().unwrap().data[0] = 1,
             "unchanged" => script.steps.back_mut().unwrap().data.fill(0xa5),
             "mismatch" => script.steps.back_mut().unwrap().data[16] ^= 1,
@@ -1122,4 +1122,268 @@ fn hardware_override_does_not_bypass_bootrom_or_cleanup_checks() {
         assert_eq!(report.cleanup == Cleanup::Idle, final_state == 2);
         assert!(dfu.transport.steps.is_empty());
     }
+}
+
+#[test]
+fn nor_fast_block_retries_after_transient_timeout() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 17 + 3) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    let first_reply = script.steps.len() + 6;
+    script.fast_nor(&bytes, 0, 64);
+    script.steps[first_reply].count = usize::MAX;
+    script.idle_cleanup();
+    script.probe(&payload::nor_init(), &[0; 64]);
+    script.fast_nor(&bytes, 0, 64);
+
+    script.fast_nor(&bytes, 1, 63);
+    script.nor(&bytes, 0, 64, 60);
+    script.nor(&bytes, 0, 64, 60);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let dump = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap();
+    assert_eq!(dump.bytes, bytes);
+    assert_eq!(dump.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn nor_fast_block_stops_after_exhausted_retries_and_cleans_up() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 23 + 5) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    for _attempt in 0..3 {
+        let reply = script.steps.len() + 6;
+        script.fast_nor(&bytes, 0, 64);
+        script.steps[reply].count = usize::MAX;
+        script.idle_cleanup();
+        script.probe(&payload::nor_init(), &[0; 64]);
+    }
+    let fallback_reply = script.steps.len() + 6;
+    script.nor(&bytes, 0, 60, 60);
+    script.steps[fallback_reply].count = usize::MAX;
+    script.steps.truncate(fallback_reply + 1);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let err = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap_err();
+    assert!(err.to_string().contains("Fast NOR offset 0x0"), "{err}");
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn nor_fast_block_recovers_via_rom_clean_when_idle_times_out() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 19 + 7) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    let first_reply = script.steps.len() + 6;
+    script.fast_nor(&bytes, 0, 64);
+    script.steps[first_reply].count = usize::MAX;
+    // Simulate GETSTATE inside idle() timing out before rom_clean() recovers.
+    script.state(9);
+    script.steps.back_mut().unwrap().count = usize::MAX;
+    script.clean();
+    script.probe(&payload::nor_init(), &[0; 64]);
+    script.fast_nor(&bytes, 0, 64);
+
+    script.fast_nor(&bytes, 1, 63);
+    script.nor(&bytes, 0, 64, 60);
+    script.nor(&bytes, 0, 64, 60);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let dump = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap();
+    assert_eq!(dump.bytes, bytes);
+    assert_eq!(dump.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn nor_fast_block_falls_back_to_slow_nor_after_fast_timeouts() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 29 + 11) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    for _attempt in 0..3 {
+        let reply = script.steps.len() + 6;
+        script.fast_nor(&bytes, 0, 64);
+        script.steps[reply].count = usize::MAX;
+        script.idle_cleanup();
+        script.probe(&payload::nor_init(), &[0; 64]);
+    }
+    script.nor(&bytes, 0, 64, 60);
+
+    script.fast_nor(&bytes, 1, 63);
+    script.nor(&bytes, 0, 64, 60);
+    script.nor(&bytes, 0, 64, 60);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let dump = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap();
+    assert_eq!(dump.bytes, bytes);
+    assert_eq!(dump.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn decrypt_retries_after_transient_timeout() {
+    let (cipher, plain) = fast_fixture();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    let first_reply = script.steps.len() + 6;
+    script.fast(&cipher[..512], &[0x71; 16], true, &plain[..512]);
+    script.steps[first_reply].count = usize::MAX;
+    script.idle_cleanup();
+    script.fast(&cipher[..512], &[0x71; 16], true, &plain[..512]);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let output = dfu
+        .decrypt_checked(
+            &cipher[..512],
+            DecryptOptions {
+                iv: [0x71; 16],
+                chunk_size: 512,
+            },
+            Some(&plain[..512]),
+            |_| Ok(()),
+        )
+        .unwrap();
+    assert_eq!(output.plaintext, plain[..512]);
+    assert_eq!(output.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn decrypt_stops_after_exhausted_timeouts_and_cleans_up() {
+    let (cipher, plain) = fast_fixture();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    for attempt in 0..3 {
+        let reply = script.steps.len() + 6;
+        script.fast(&cipher[..512], &[0x71; 16], true, &plain[..512]);
+        script.steps[reply].count = usize::MAX;
+        if attempt < 2 {
+            script.idle_cleanup();
+        }
+    }
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let err = dfu
+        .decrypt_checked(
+            &cipher[..512],
+            DecryptOptions {
+                iv: [0x71; 16],
+                chunk_size: 512,
+            },
+            Some(&plain[..512]),
+            |_| Ok(()),
+        )
+        .unwrap_err();
+    assert!(err.to_string().contains("AES at input offset 0x0"), "{err}");
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn nor_fast_block_retries_after_zero_byte_getstate() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 31 + 3) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    let getstate = script.steps.len() + 4;
+    script.fast_nor(&bytes, 0, 64);
+    script.steps[getstate].count = 0;
+    script.steps.truncate(getstate + 1);
+    script.idle_cleanup();
+    script.probe(&payload::nor_init(), &[0; 64]);
+    script.fast_nor(&bytes, 0, 64);
+
+    script.fast_nor(&bytes, 1, 63);
+    script.nor(&bytes, 0, 64, 60);
+    script.nor(&bytes, 0, 64, 60);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let dump = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap();
+    assert_eq!(dump.bytes, bytes);
+    assert_eq!(dump.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn nor_fast_block_falls_back_to_slow_nor_after_zero_byte_getstate() {
+    let bytes: Vec<u8> = (0..64).map(|i| (i * 41 + 9) as u8).collect();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    script.probe(&payload::nor_init(), &[0; 64]);
+
+    for _attempt in 0..3 {
+        let getstate = script.steps.len() + 4;
+        script.fast_nor(&bytes, 0, 64);
+        script.steps[getstate].count = 0;
+        script.steps.truncate(getstate + 1);
+        script.idle_cleanup();
+        script.probe(&payload::nor_init(), &[0; 64]);
+    }
+    script.nor(&bytes, 0, 64, 60);
+
+    script.fast_nor(&bytes, 1, 63);
+    script.nor(&bytes, 0, 64, 60);
+    script.nor(&bytes, 0, 64, 60);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let dump = dfu.read_nor_checked(0, 64, |_| Ok(())).unwrap();
+    assert_eq!(dump.bytes, bytes);
+    assert_eq!(dump.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
+}
+
+#[test]
+fn decrypt_retries_after_zero_byte_getstate() {
+    let (cipher, plain) = fast_fixture();
+    let mut script = Script::default();
+    script.state(2);
+    script.echo_sweep();
+    let getstate = script.steps.len() + 4;
+    script.fast(&cipher[..512], &[0x71; 16], true, &plain[..512]);
+    script.steps[getstate].count = 0;
+    script.steps.truncate(getstate + 1);
+    script.idle_cleanup();
+    script.fast(&cipher[..512], &[0x71; 16], true, &plain[..512]);
+    script.idle_cleanup();
+
+    let mut dfu = Dfu { transport: script };
+    let output = dfu
+        .decrypt_checked(
+            &cipher[..512],
+            DecryptOptions {
+                iv: [0x71; 16],
+                chunk_size: 512,
+            },
+            Some(&plain[..512]),
+            |_| Ok(()),
+        )
+        .unwrap();
+    assert_eq!(output.plaintext, plain[..512]);
+    assert_eq!(output.report.cleanup, Cleanup::Idle);
+    assert!(dfu.transport.steps.is_empty());
 }

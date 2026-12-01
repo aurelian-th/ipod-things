@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Synced and unsynced .lrc lyrics viewer in song and Now Playing context menus.
- * Ported from RepriseOS payload/lyrics.c to the RevolaOS canvas and media APIs. */
+/* Embedded and synced .lrc lyrics viewer in song and Now Playing context menus. */
 
 #include "embedded.h"
 #include "lrc.h"
@@ -175,6 +174,74 @@ static int try_open_and_parse(struct lrc_state *st, const char *rel_path, char *
     return 0;
 }
 
+static int has_non_ascii(const char *s)
+{
+    if (!s)
+        return 0;
+    while (*s != '\0') {
+        if (((uint8_t)*s) >= 0x80U)
+            return 1;
+        s++;
+    }
+    return 0;
+}
+
+static RV_ARM void warm_font_glyphs(const char *family, uint32_t size, uint8_t style,
+                                    const struct lrc_state *st)
+{
+    uint32_t font[2] = {0U, 0U};
+
+    Font_Construct(font, family, size, style);
+    uint8_t *face = (uint8_t *)(uintptr_t)(font[0] & ~1U);
+    if (!face)
+        return;
+
+    void *const *vt = *(void *const **)face;
+    int (*has_cache)(void *) = (int (*)(void *))vt[FontFace_has_glyph_cache_method / 4U];
+    if (!has_cache(face))
+        return;
+
+    int (*ensure_open)(void *) = (int (*)(void *))vt[FontFace_ensure_open_method / 4U];
+    ensure_open(face);
+
+    void *(*pending_set)(void *) = (void *(*)(void *))vt[FontFace_pending_codepoints_method / 4U];
+    void *set = pending_set(face);
+    if (!set)
+        return;
+
+    if (st->song_title[0] != '\0')
+        FontCodepointSet_AddUtf8(set, st->song_title);
+    for (uint32_t i = 0U; i < st->line_count; i++) {
+        if (st->lines[i].text[0] != '\0')
+            FontCodepointSet_AddUtf8(set, st->lines[i].text);
+    }
+
+    uint32_t cached_bytes = 0U;
+    uint32_t (*cache_glyphs)(void *, uint32_t, uint32_t *) =
+        (uint32_t (*)(void *, uint32_t, uint32_t *))vt[FontFace_cache_glyphs_method / 4U];
+    cache_glyphs(face, FontCacheMode_Ephemeral, &cached_bytes);
+}
+
+static RV_ARM void warm_lyrics_glyphs(const struct lrc_state *st)
+{
+    if (!st)
+        return;
+    int need = has_non_ascii(st->song_title);
+    for (uint32_t i = 0U; !need && i < st->line_count; i++)
+        need = has_non_ascii(st->lines[i].text);
+    if (!need)
+        return;
+
+    /* Apple's font cache holds only UI/DB glyphs unless warmed per screen via
+     * FontCacheMode_Ephemeral while holding disk/rsrc access open. */
+    TaskMessage_PostBeginSynced(FontCacheTaskClient);
+    warm_font_glyphs("Helvetica", 0x3aU, 0U, st);
+    if (st->line_count > 0U)
+        warm_font_glyphs("Helvetica", 0x4dU, 1U, st);
+    Fonts_CacheFallbackGlyphs(FontCacheMode_Ephemeral);
+    TaskMessage_PostEndAfter(FontCacheTaskClient, FontCacheIdleCloseMs);
+}
+
 static void load_for_item(struct lrc_state *st, const void *item)
 {
     char candidates[4][160];
@@ -233,6 +300,22 @@ static void load_for_item(struct lrc_state *st, const void *item)
     }
 
     api->free(self, lrc_buf);
+    warm_lyrics_glyphs(st);
+}
+
+static struct rv_screen screens[];
+
+static void update_screen_title(const struct lrc_state *st)
+{
+    const char *title = "Lyrics";
+
+    if (st && st->row_count > 0U)
+        title = st->has_synced_timestamps ? "Synced Lyrics" : "Unsynced Lyrics";
+    if (screens[0].title != title) {
+        screens[0].title = title;
+        if (RV_HAS(api, ui_refresh) && api->ui_refresh)
+            api->ui_refresh(self, "lyrics");
+    }
 }
 
 static void stop_tick_timer(void)
@@ -294,6 +377,7 @@ static void on_tick(void *arg)
 
         if (changed) {
             load_for_item(st, cur);
+            update_screen_title(st);
             dirty = 1;
         }
         MediaItem_Destroy(cur);
@@ -360,6 +444,7 @@ static void opened(const struct rv_context *ctx)
                                : 0;
 
     load_for_item(state, target);
+    update_screen_title(state);
     MediaItem_Destroy(cur);
 
     if (state->follow_player) {
@@ -374,6 +459,7 @@ static void opened(const struct rv_context *ctx)
 static void closed(const struct rv_context *ctx)
 {
     (void)ctx;
+    update_screen_title(NULL);
     release_state();
 }
 
@@ -480,7 +566,7 @@ static int has_now_playing_item(const struct rv_context *ctx)
     return active;
 }
 
-static const struct rv_screen screens[] = {
+static struct rv_screen screens[] = {
     RV_SCREEN_CANVAS("lyrics", "Lyrics", draw, input,
                      .opened = opened, .closed = closed),
 };

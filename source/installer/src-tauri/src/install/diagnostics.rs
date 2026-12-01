@@ -15,7 +15,9 @@ const REPORTS: &[&str] = &[
     "nor.json",
     "assembly.json",
     "uploadLoader.json",
+    "uploadLoader-root.json",
     "uploadOsos.json",
+    "uploadOsos-root.json",
     "uploadDefaultTheme.json",
     "uploadDarkTheme.json",
     "result.json",
@@ -59,7 +61,7 @@ fn export(app: &AppHandle, session_log: &str, preview: bool) -> Result<Option<St
         .dialog()
         .file()
         .set_title("Save debug ZIP")
-        .set_file_name("repriseos-debug.zip")
+        .set_file_name(revisionos_core::migration::DEFAULT_DEBUG_ZIP_NAME)
         .add_filter("ZIP archive", &["zip"])
         .blocking_save_file()
     else {

@@ -118,6 +118,21 @@ static uint32_t call(void *fn, uint8_t argc, uint32_t a, uint32_t b, uint32_t c,
     }
 }
 
+/* Apple's ARM functions can tail-call non-interworking helpers (such as
+ * __divsi3 at 0x08026690) that return via `mov pc, lr`. Calling row->original
+ * from ARM mode gives it an even LR so `mov pc, lr` returns safely before
+ * GCC's ARM epilogue switches back to Thumb via `pop {..., pc}`. */
+#ifdef __arm__
+__attribute__((target("arm"), noinline, optimize("no-optimize-sibling-calls")))
+#endif
+static uint32_t call_original(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e,
+                              uint32_t f, uint32_t g, uint32_t target)
+{
+    typedef uint32_t (*original_fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                    uint32_t);
+    return ((original_fn)target)(a, b, c, d, e, f, g);
+}
+
 uint32_t core_next_call7(const struct core_next *next, uint32_t a, uint32_t b, uint32_t c,
                          uint32_t d, uint32_t e, uint32_t f, uint32_t g)
 {
@@ -128,9 +143,7 @@ uint32_t core_next_call7(const struct core_next *next, uint32_t a, uint32_t b, u
         return call(list->hooks[next->index]->handler, row->argc, a, b, c, d, &following, e,
                     f, g);
     }
-    typedef uint32_t (*original_fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
-                                    uint32_t, uint32_t);
-    return ((original_fn)row->original)(a, b, c, d, e, f, g);
+    return call_original(a, b, c, d, e, f, g, row->original);
 }
 
 /* Chain entries: the slot target while two or more handlers are bound. The stub

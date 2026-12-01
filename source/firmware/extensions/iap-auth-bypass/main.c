@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Both accessory signature verifiers return zero on success. The General Lingo
- * 0x18 handler then acknowledges success and marks the accessory authenticated.
- *
- * Adapted from RepriseOS payload/iap_auth.c (c99dc33) by RaduTek. */
+ * 0x18 handler then acknowledges success and marks the accessory authenticated. */
 
 #include "rv_api.h"
 #include "rv_sites.h"

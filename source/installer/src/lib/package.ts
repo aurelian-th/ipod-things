@@ -7,7 +7,7 @@ export interface PackageInfo {
 }
 
 export async function chooseLocalPackage(): Promise<PackageInfo | null> {
-  if (!backendAvailable()) throw new Error("Open the desktop installer to load a package.");
+  if (!backendAvailable()) throw new Error("Open Revision Manager to load a package.");
   return invoke<PackageInfo | null>("choose_local_package");
 }
 
@@ -15,7 +15,7 @@ export async function preparePackage(
   firmwareSha256: string,
   localPackage: PackageInfo | null,
 ): Promise<PackageInfo> {
-  if (!backendAvailable()) throw new Error("Open the desktop installer to load a package.");
+  if (!backendAvailable()) throw new Error("Open Revision Manager to load a package.");
   return invoke<PackageInfo>("prepare_package", {
     firmwareSha256,
     localDigest: localPackage?.digest ?? null,

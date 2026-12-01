@@ -231,7 +231,8 @@ static int stability_pill(const struct rv_gfx *g, int width, int y)
     const char *name = names[stability];
     if (!name)
         return y;
-    rv_color c = stability == 1 ? 0xffde894eu : 0xff0084dcu;
+    rv_color c = stability == 1 ? 0xffde894eu : g->color(RV_COLOR_HIGHLIGHT);
+    rv_color fg = stability == 1 ? 0xffffffffu : g->color(RV_COLOR_HIGHLIGHT_TEXT);
     int16_t w = (int16_t)(g->measure(RV_FONT_TEXT, name) + 12),
             h = (int16_t)(g->line_height(RV_FONT_TEXT) - 1);
     int16_t x = (int16_t)(width - LEFT - w), top = (int16_t)(y - 1);
@@ -239,7 +240,7 @@ static int stability_pill(const struct rv_gfx *g, int width, int y)
                    down = {(int16_t)(x + 1), top, (int16_t)(w - 2), h};
     g->fill(&across, c);
     g->fill(&down, c);
-    g->text(x + 6, y, RV_FONT_TEXT, 0xffffffffu, name);
+    g->text(x + 6, y, RV_FONT_TEXT, fg, name);
     return top + h;
 }
 

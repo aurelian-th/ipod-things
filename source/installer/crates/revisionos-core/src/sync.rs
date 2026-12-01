@@ -1,5 +1,5 @@
 use crate::{
-    catalog::{BundleItem, Catalog, ExtensionItem},
+    catalog::{BundleFile, BundleItem, Catalog, ExtensionItem, RepoSourceStatus},
     ipod_drive::{
         files_identical, scan_ipod_root, sha256_hex, DriveError, FirmwareLayout, IpodScan,
     },
@@ -54,15 +54,57 @@ pub enum StoreStatus {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum StoreAction {
-    InstallExtension { id: String },
-    UpdateExtension { id: String },
-    RemoveExtension { id: String },
-    InstallGame { id: String },
-    UpdateGame { id: String },
-    RemoveGame { id: String },
-    InstallApp { id: String },
-    UpdateApp { id: String },
-    RemoveApp { id: String },
+    InstallExtension {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    UpdateExtension {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    RemoveExtension {
+        id: String,
+    },
+    InstallGame {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    UpdateGame {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    RemoveGame {
+        id: String,
+    },
+    InstallApp {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    UpdateApp {
+        id: String,
+        #[serde(default)]
+        version: Option<String>,
+        #[serde(default)]
+        source_url: Option<String>,
+    },
+    RemoveApp {
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -224,6 +266,72 @@ where
     apply_store_actions_with_progress(root, catalog, actions, fetch, |_| {}, || false)
 }
 
+fn resolve_extension_target<'a>(
+    item: &'a ExtensionItem,
+    requested: Option<&str>,
+) -> Result<(&'a str, &'a str, u64, &'a str), SyncError> {
+    match requested.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok((&item.version, &item.url, item.bytes, &item.sha256)),
+        Some(req) if req == item.version => {
+            Ok((&item.version, &item.url, item.bytes, &item.sha256))
+        }
+        Some(req) => {
+            let found = item
+                .versions
+                .iter()
+                .find(|v| v.version == req)
+                .ok_or_else(|| SyncError::UnknownItem(format!("{}@{req}", item.id)))?;
+            Ok((&found.version, &found.url, found.bytes, &found.sha256))
+        }
+    }
+}
+
+fn resolve_bundle_target<'a>(
+    item: &'a BundleItem,
+    requested: Option<&str>,
+) -> Result<(&'a str, &'a [BundleFile]), SyncError> {
+    match requested.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok((&item.version, &item.files)),
+        Some(req) if req == item.version => Ok((&item.version, &item.files)),
+        Some(req) => {
+            let found = item
+                .versions
+                .iter()
+                .find(|v| v.version == req)
+                .ok_or_else(|| SyncError::UnknownItem(format!("{}@{req}", item.id)))?;
+            Ok((&found.version, &found.files))
+        }
+    }
+}
+
+fn find_catalog_item<'a, T, FId, FSrc, FLookup>(
+    primary: &'a [T],
+    sources: &'a [RepoSourceStatus],
+    id: &str,
+    source_url: Option<&str>,
+    get_id: FId,
+    get_source_url: FSrc,
+    get_source_items: FLookup,
+) -> Option<&'a T>
+where
+    FId: Fn(&T) -> &str,
+    FSrc: Fn(&T) -> Option<&str>,
+    FLookup: Fn(&RepoSourceStatus) -> &[T],
+{
+    if let Some(src) = source_url {
+        return sources
+            .iter()
+            .find(|s| s.url == src)
+            .and_then(|s| get_source_items(s).iter().find(|item| get_id(item) == id))
+            .or_else(|| {
+                primary
+                    .iter()
+                    .find(|item| get_id(item) == id && get_source_url(item) == Some(src))
+            });
+    }
+    primary.iter().find(|item| get_id(item) == id)
+}
+
 pub fn apply_store_actions_with_progress<F, P, C>(
     root: &Path,
     catalog: &Catalog,
@@ -247,28 +355,44 @@ where
         }
         let step_num = idx as u64;
         match action {
-            StoreAction::InstallExtension { id } | StoreAction::UpdateExtension { id } => {
-                let item = catalog
-                    .extensions
-                    .iter()
-                    .find(|e| &e.id == id)
-                    .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+            StoreAction::InstallExtension {
+                id,
+                version,
+                source_url,
+            }
+            | StoreAction::UpdateExtension {
+                id,
+                version,
+                source_url,
+            } => {
+                let item = find_catalog_item(
+                    &catalog.extensions,
+                    &catalog.sources,
+                    id,
+                    source_url.as_deref(),
+                    |e| &e.id,
+                    |e| e.source_url.as_deref(),
+                    |s| &s.extensions,
+                )
+                .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+                let (target_ver, target_url, target_bytes, target_sha256) =
+                    resolve_extension_target(item, version.as_deref())?;
                 on_progress(ProgressEvent {
                     step: "extension".into(),
-                    detail: format!("Downloading and writing {}.rvx", item.id),
+                    detail: format!("Downloading and writing {}.rvx (v{target_ver})", item.id),
                     completed: step_num,
                     total,
                 });
-                let bytes = fetch(&item.url)?;
-                if bytes.len() as u64 != item.bytes {
+                let bytes = fetch(target_url)?;
+                if bytes.len() as u64 != target_bytes {
                     return Err(SyncError::SizeMismatch {
                         name: item.id.clone(),
-                        expected: item.bytes,
+                        expected: target_bytes,
                         actual: bytes.len() as u64,
                     });
                 }
                 let dest = revola.join("Extensions").join(format!("{}.rvx", item.id));
-                atomic_write_verified(&dest, &bytes, Some(&item.sha256), &item.id)?;
+                atomic_write_verified(&dest, &bytes, Some(target_sha256), &item.id)?;
                 report.installed_extensions.push(item.id.clone());
             }
             StoreAction::RemoveExtension { id } => {
@@ -284,19 +408,40 @@ where
                     report.removed_extensions.push(id.clone());
                 }
             }
-            StoreAction::InstallGame { id } | StoreAction::UpdateGame { id } => {
-                let item = catalog
-                    .games
-                    .iter()
-                    .find(|g| &g.id == id)
-                    .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+            StoreAction::InstallGame {
+                id,
+                version,
+                source_url,
+            }
+            | StoreAction::UpdateGame {
+                id,
+                version,
+                source_url,
+            } => {
+                let item = find_catalog_item(
+                    &catalog.games,
+                    &catalog.sources,
+                    id,
+                    source_url.as_deref(),
+                    |g| &g.id,
+                    |g| g.source_url.as_deref(),
+                    |s| &s.games,
+                )
+                .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+                let (target_ver, target_files) = resolve_bundle_target(item, version.as_deref())?;
                 on_progress(ProgressEvent {
                     step: "game".into(),
-                    detail: format!("Installing game {}", item.name),
+                    detail: format!("Installing game {} (v{target_ver})", item.name),
                     completed: step_num,
                     total,
                 });
-                write_bundle(&revola.join("Games"), item, &fetch, &is_cancelled)?;
+                write_bundle(
+                    &revola.join("Games"),
+                    &item.folder,
+                    target_files,
+                    &fetch,
+                    &is_cancelled,
+                )?;
                 report.installed_games.push(item.id.clone());
             }
             StoreAction::RemoveGame { id } => {
@@ -318,19 +463,40 @@ where
                     report.removed_games.push(id.clone());
                 }
             }
-            StoreAction::InstallApp { id } | StoreAction::UpdateApp { id } => {
-                let item = catalog
-                    .apps
-                    .iter()
-                    .find(|a| &a.id == id)
-                    .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+            StoreAction::InstallApp {
+                id,
+                version,
+                source_url,
+            }
+            | StoreAction::UpdateApp {
+                id,
+                version,
+                source_url,
+            } => {
+                let item = find_catalog_item(
+                    &catalog.apps,
+                    &catalog.sources,
+                    id,
+                    source_url.as_deref(),
+                    |a| &a.id,
+                    |a| a.source_url.as_deref(),
+                    |s| &s.apps,
+                )
+                .ok_or_else(|| SyncError::UnknownItem(id.clone()))?;
+                let (target_ver, target_files) = resolve_bundle_target(item, version.as_deref())?;
                 on_progress(ProgressEvent {
                     step: "app".into(),
-                    detail: format!("Installing app {}", item.name),
+                    detail: format!("Installing app {} (v{target_ver})", item.name),
                     completed: step_num,
                     total,
                 });
-                write_bundle(&revola.join("Apps"), item, &fetch, &is_cancelled)?;
+                write_bundle(
+                    &revola.join("Apps"),
+                    &item.folder,
+                    target_files,
+                    &fetch,
+                    &is_cancelled,
+                )?;
                 report.installed_apps.push(item.id.clone());
             }
             StoreAction::RemoveApp { id } => {
@@ -365,7 +531,8 @@ where
 
 fn write_bundle<F, C>(
     base_dir: &Path,
-    item: &BundleItem,
+    folder: &str,
+    files: &[BundleFile],
     fetch: &F,
     is_cancelled: &C,
 ) -> Result<(), SyncError>
@@ -373,9 +540,9 @@ where
     F: Fn(&str) -> Result<Vec<u8>, SyncError>,
     C: Fn() -> bool,
 {
-    let dest_dir = base_dir.join(&item.folder);
+    let dest_dir = base_dir.join(folder);
     fs::create_dir_all(&dest_dir)?;
-    for file in &item.files {
+    for file in files {
         if is_cancelled() {
             return Err(SyncError::Cancelled);
         }
@@ -563,7 +730,11 @@ where
         let mut actions = Vec::new();
         for ext in &catalog.extensions {
             if matches!(extension_status(ext, &scan), StoreStatus::UpdateAvailable { .. }) {
-                actions.push(StoreAction::UpdateExtension { id: ext.id.clone() });
+                actions.push(StoreAction::UpdateExtension {
+                    id: ext.id.clone(),
+                    version: None,
+                    source_url: ext.source_url.clone(),
+                });
             }
         }
         let has_homebrew = scan.extensions.iter().any(|e| e.id == "homebrew");
@@ -573,6 +744,8 @@ where
         {
             actions.push(StoreAction::InstallExtension {
                 id: "homebrew".into(),
+                version: None,
+                source_url: None,
             });
             report.installed_homebrew = true;
         }
@@ -729,6 +902,8 @@ mod tests {
 </dict></plist>"#;
 
     fn make_synthetic_assets() -> (Catalog, BTreeMap<String, Vec<u8>>) {
+        use crate::catalog::{BundleVersion, ExtensionVersion};
+
         let mut blobs = BTreeMap::new();
         let hsc_bytes = build_test_rvx(
             "hold-standby-clock",
@@ -737,16 +912,75 @@ mod tests {
             "0xAu",
             2 | (2 << 2),
         );
+        let hsc_old_bytes = build_test_rvx(
+            "hold-standby-clock",
+            "Hold Standby Clock",
+            "0.9.0",
+            "0xAu",
+            2 | (2 << 2),
+        );
         let hb_bytes = build_test_rvx("homebrew", "Homebrew", "0.1.0", "RevolaOS", 2 | (4 << 2));
-        let dice_plist = b"<plist><dict><key>Name</key><string>Dice</string></dict></plist>".to_vec();
+        let dice_plist = b"<plist><dict><key>Name</key><string>Dice</string><key>Version</key><string>0.2.0</string></dict></plist>".to_vec();
+        let dice_old_plist = b"<plist><dict><key>Name</key><string>Dice</string><key>Version</key><string>0.1.0</string></dict></plist>".to_vec();
 
         blobs.insert("https://example.invalid/hsc.rvx".to_string(), hsc_bytes.clone());
+        blobs.insert(
+            "https://example.invalid/Archive/Extensions/hold-standby-clock/hold-standby-clock-0.9.0.rvx"
+                .to_string(),
+            hsc_old_bytes.clone(),
+        );
         blobs.insert("https://example.invalid/homebrew.rvx".to_string(), hb_bytes.clone());
         blobs.insert("https://example.invalid/dice/Manifest.plist".to_string(), dice_plist.clone());
+        blobs.insert(
+            "https://example.invalid/Archive/Apps/dice/0.1.0/Manifest.plist".to_string(),
+            dice_old_plist.clone(),
+        );
+
+        let hsc_latest = ExtensionVersion {
+            version: "1.0.0".into(),
+            date: "2026-11-25".into(),
+            changelog: "v1.0.0".into(),
+            api: "1.74".into(),
+            file: "Extensions/hold-standby-clock.rvx".into(),
+            bytes: hsc_bytes.len() as u64,
+            sha256: sha256_hex(&hsc_bytes),
+            url: "https://example.invalid/hsc.rvx".into(),
+        };
+        let hsc_archived = ExtensionVersion {
+            version: "0.9.0".into(),
+            date: "2026-11-20".into(),
+            changelog: "Initial beta".into(),
+            api: "1.74".into(),
+            file: "Archive/Extensions/hold-standby-clock/hold-standby-clock-0.9.0.rvx".into(),
+            bytes: hsc_old_bytes.len() as u64,
+            sha256: sha256_hex(&hsc_old_bytes),
+            url: "https://example.invalid/Archive/Extensions/hold-standby-clock/hold-standby-clock-0.9.0.rvx"
+                .into(),
+        };
+
+        let dice_latest_file = BundleFile {
+            name: "Manifest.plist".into(),
+            path: "Apps/dice/Manifest.plist".into(),
+            bytes: dice_plist.len() as u64,
+            sha256: sha256_hex(&dice_plist),
+            url: "https://example.invalid/dice/Manifest.plist".into(),
+        };
+        let dice_old_file = BundleFile {
+            name: "Manifest.plist".into(),
+            path: "Archive/Apps/dice/0.1.0/Manifest.plist".into(),
+            bytes: dice_old_plist.len() as u64,
+            sha256: sha256_hex(&dice_old_plist),
+            url: "https://example.invalid/Archive/Apps/dice/0.1.0/Manifest.plist".into(),
+        };
 
         let catalog = Catalog {
             schema: 1,
             repo: "aurelian-th/ipod-things".into(),
+            repo_name: Some("RevisionOS Official".into()),
+            repo_description: None,
+            repo_icon: None,
+            maintainer: Some("0xAu".into()),
+            website: None,
             branch: "main".into(),
             backbone_disclaimer: "Temporary RevolaOS backbone".into(),
             custom_build_notice: "Use RevisionOS revola.bin".into(),
@@ -773,6 +1007,7 @@ mod tests {
                     extension_type: ExtensionType::Customization,
                     version: "1.0.0".into(),
                     author: "0xAu".into(),
+                    note: String::new(),
                     stability: "beta".into(),
                     api: "1.74".into(),
                     default_enabled: false,
@@ -783,6 +1018,8 @@ mod tests {
                     bytes: hsc_bytes.len() as u64,
                     sha256: sha256_hex(&hsc_bytes),
                     url: "https://example.invalid/hsc.rvx".into(),
+                    icon: None,
+                    versions: vec![hsc_latest, hsc_archived],
                     source_repo: None,
                     source_url: None,
                 },
@@ -792,6 +1029,7 @@ mod tests {
                     extension_type: ExtensionType::Utility,
                     version: "0.1.0".into(),
                     author: "RevolaOS".into(),
+                    note: String::new(),
                     stability: "beta".into(),
                     api: "1.54".into(),
                     default_enabled: true,
@@ -802,6 +1040,8 @@ mod tests {
                     bytes: hb_bytes.len() as u64,
                     sha256: sha256_hex(&hb_bytes),
                     url: "https://example.invalid/homebrew.rvx".into(),
+                    icon: None,
+                    versions: vec![],
                     source_repo: None,
                     source_url: None,
                 },
@@ -814,16 +1054,28 @@ mod tests {
                 name: "Dice".into(),
                 version: "0.2.0".into(),
                 author: "RevolaOS".into(),
+                note: String::new(),
                 description: "Dice".into(),
                 changelog: "v0.2.0".into(),
+                icon: None,
                 total_bytes: dice_plist.len() as u64,
-                files: vec![BundleFile {
-                    name: "Manifest.plist".into(),
-                    path: "Apps/dice/Manifest.plist".into(),
-                    bytes: dice_plist.len() as u64,
-                    sha256: sha256_hex(&dice_plist),
-                    url: "https://example.invalid/dice/Manifest.plist".into(),
-                }],
+                files: vec![dice_latest_file.clone()],
+                versions: vec![
+                    BundleVersion {
+                        version: "0.2.0".into(),
+                        date: "2026-11-23".into(),
+                        changelog: "v0.2.0".into(),
+                        total_bytes: dice_plist.len() as u64,
+                        files: vec![dice_latest_file],
+                    },
+                    BundleVersion {
+                        version: "0.1.0".into(),
+                        date: "2026-11-20".into(),
+                        changelog: "v0.1.0".into(),
+                        total_bytes: dice_old_plist.len() as u64,
+                        files: vec![dice_old_file],
+                    },
+                ],
                 source_repo: None,
                 source_url: None,
             }],
@@ -852,8 +1104,14 @@ mod tests {
         let actions = vec![
             StoreAction::InstallExtension {
                 id: "hold-standby-clock".into(),
+                version: None,
+                source_url: None,
             },
-            StoreAction::InstallApp { id: "dice".into() },
+            StoreAction::InstallApp {
+                id: "dice".into(),
+                version: None,
+                source_url: None,
+            },
         ];
         let mut events = Vec::new();
         let report = apply_store_actions_with_progress(
@@ -874,6 +1132,55 @@ mod tests {
         assert_eq!(report.installed_apps, vec!["dice"]);
         assert_eq!(events.len(), 4);
 
+        // Downgrade to archived versions and verify disk scan picks up the older version.
+        let downgrade_actions = vec![
+            StoreAction::InstallExtension {
+                id: "hold-standby-clock".into(),
+                version: Some("0.9.0".into()),
+                source_url: None,
+            },
+            StoreAction::InstallApp {
+                id: "dice".into(),
+                version: Some("0.1.0".into()),
+                source_url: None,
+            },
+        ];
+        apply_store_actions(ipod, &catalog, &downgrade_actions, |url| {
+            blobs
+                .get(url)
+                .cloned()
+                .ok_or_else(|| SyncError::Download(url.into()))
+        })
+        .unwrap();
+
+        let scan = scan_ipod_root(ipod).unwrap();
+        assert_eq!(
+            extension_status(&catalog.extensions[0], &scan),
+            StoreStatus::UpdateAvailable {
+                installed: "0.9.0".into(),
+                latest: "1.0.0".into(),
+            }
+        );
+        assert_eq!(
+            bundle_status(&catalog.apps[0], &scan),
+            StoreStatus::UpdateAvailable {
+                installed: "0.1.0".into(),
+                latest: "0.2.0".into(),
+            }
+        );
+
+        let missing_ver = apply_store_actions(
+            ipod,
+            &catalog,
+            &[StoreAction::InstallExtension {
+                id: "hold-standby-clock".into(),
+                version: Some("9.9.9".into()),
+                source_url: None,
+            }],
+            |_| unreachable!(),
+        );
+        assert!(matches!(missing_ver, Err(SyncError::UnknownItem(_))));
+
         let cancelled = apply_store_actions_with_progress(
             ipod,
             &catalog,
@@ -887,6 +1194,81 @@ mod tests {
         let uninstall = disk_mode_uninstall(ipod, true).unwrap();
         assert!(uninstall.kept_user_data);
         assert!(ipod.join("Revola/Data/save.bin").is_file());
+    }
+
+    #[test]
+    fn installs_duplicate_package_from_requested_custom_source() {
+        let (mut catalog, mut blobs) = make_synthetic_assets();
+        let custom_url = "https://example.invalid/custom/catalog.json".to_string();
+        let custom_rvx_url = "https://example.invalid/custom/hsc.rvx".to_string();
+        let custom_bytes = build_test_rvx(
+            "hold-standby-clock",
+            "Hold Standby Clock (Fork)",
+            "1.0.5",
+            "community",
+            2 | (2 << 2),
+        );
+        blobs.insert(custom_rvx_url.clone(), custom_bytes.clone());
+
+        let mut custom_ext = catalog.extensions[0].clone();
+        custom_ext.version = "1.0.5".into();
+        custom_ext.author = "community".into();
+        custom_ext.bytes = custom_bytes.len() as u64;
+        custom_ext.sha256 = sha256_hex(&custom_bytes);
+        custom_ext.url = custom_rvx_url;
+        custom_ext.versions = vec![];
+        custom_ext.source_repo = Some("community/custom-repo".into());
+        custom_ext.source_url = Some(custom_url.clone());
+
+        catalog.sources.push(RepoSourceStatus {
+            repo: "community/custom-repo".into(),
+            name: Some("Custom Repo".into()),
+            description: None,
+            icon: None,
+            maintainer: None,
+            website: None,
+            url: custom_url.clone(),
+            official: false,
+            ok: true,
+            error: None,
+            added_extensions: 0,
+            added_games: 0,
+            added_apps: 0,
+            total_extensions: 1,
+            total_games: 0,
+            total_apps: 0,
+            skipped_duplicates: 1,
+            skipped_incompatible: 0,
+            extensions: vec![custom_ext],
+            games: vec![],
+            apps: vec![],
+        });
+
+        let ipod_dir = tempdir().unwrap();
+        let ipod = ipod_dir.path();
+        fs::create_dir_all(ipod.join("iPod_Control")).unwrap();
+
+        let report = apply_store_actions(
+            ipod,
+            &catalog,
+            &[StoreAction::InstallExtension {
+                id: "hold-standby-clock".into(),
+                version: None,
+                source_url: Some(custom_url),
+            }],
+            |url| {
+                blobs
+                    .get(url)
+                    .cloned()
+                    .ok_or_else(|| SyncError::Download(url.into()))
+            },
+        )
+        .unwrap();
+        assert_eq!(report.installed_extensions, vec!["hold-standby-clock"]);
+        assert_eq!(
+            fs::read(ipod.join("Revola/Extensions/hold-standby-clock.rvx")).unwrap(),
+            custom_bytes
+        );
     }
 
     #[test]

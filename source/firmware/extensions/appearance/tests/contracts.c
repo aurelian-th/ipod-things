@@ -42,6 +42,7 @@ uint8_t Palette_White[4] = {255, 255, 255, 255};
 #include "../catalog.c"
 #include "../crc.c"
 #include "../flat_cover.c"
+#include "../accent_picker.c"
 #include "../assets.c"
 #include "../latch.c"
 #include "../look.c"
@@ -89,7 +90,7 @@ static int firmware_open(rv_extension_handle s, struct rv_file **file)
 
 /* The selection bar's RAM words and cached bitmap, and the Now Playing
  * service lookup, which finds nothing here. */
-uint8_t SelectionBar_RamGradient[2][4], SelectionBar_RamHighlight[4], SelectionGradient_Bitmap[0xa8];
+uint8_t SelectionBar_RamGradient[2][4], SelectionGradient_Bitmap[0xa8];
 void *UI_FindServiceById(uint32_t service_id)
 {
     (void)service_id;
@@ -162,19 +163,36 @@ static uint32_t hook_next(const void *next, uint32_t a, uint32_t b, uint32_t c, 
     return next_result;
 }
 static int binds, bind_failures_at; /* hooks bound now; the bind that fails (1-based), 0 for none */
+static int bar_branch_bound, bar_highlight_bound, reject_bar_highlight;
+static const uint8_t *bar_highlight_ptr;
 static int hook_bind(rv_extension_handle s, const struct rv_hook *hook)
 {
     (void)s;
-    (void)hook;
     if (bind_failures_at && binds + 1 == bind_failures_at)
         return RV_NO_MEMORY;
+    if (hook->site == RV_SITE_SelectionBar_Highlight_literal) {
+        if (reject_bar_highlight)
+            return RV_BAD_SITE;
+        bar_highlight_bound++;
+        bar_highlight_ptr = (const uint8_t *)hook->handler;
+    } else if (hook->site == RV_SITE_SelectionBar_StyleBranch_word) {
+        assert(hook->word == 0xea000138);
+        bar_branch_bound++;
+    }
     binds++;
     return RV_OK;
 }
 static int hook_unbind(rv_extension_handle s, const struct rv_hook *hook)
 {
     (void)s;
-    (void)hook;
+    if (hook->site == RV_SITE_SelectionBar_Highlight_literal) {
+        assert(bar_highlight_bound > 0);
+        bar_highlight_bound--;
+        bar_highlight_ptr = NULL;
+    } else if (hook->site == RV_SITE_SelectionBar_StyleBranch_word) {
+        assert(bar_branch_bound > 0);
+        bar_branch_bound--;
+    }
     assert(binds > 0);
     binds--;
     return RV_OK;
@@ -306,12 +324,22 @@ static int asset_open(rv_extension_handle s, const char *name, struct rv_file **
     return RV_OK;
 }
 static const rv_color *canvas_colors;
-static int redraws;
+static int redraws, invalidates, pane_refreshes;
 static int ui_set_colors(rv_extension_handle s, const rv_color *colors)
 {
     (void)s;
     canvas_colors = colors;
     return RV_OK;
+}
+static void ui_invalidate(rv_extension_handle s)
+{
+    (void)s;
+    invalidates++;
+}
+static void pane_refresh(rv_extension_handle s)
+{
+    (void)s;
+    pane_refreshes++;
 }
 static void ui_refresh(rv_extension_handle s, const char *screen)
 {
@@ -384,6 +412,8 @@ static struct rv_api fake = {
     .asset_open = asset_open,
     .ui_set_colors = ui_set_colors,
     .ui_refresh = ui_refresh,
+    .ui_invalidate = ui_invalidate,
+    .pane_refresh = pane_refresh,
     .ui_redraw = ui_redraw,
     .asset_set_provider = asset_set_provider,
     .firmware_open = firmware_open,
@@ -1090,7 +1120,8 @@ static void reader_contracts(void)
     reset_bank();
 
     /* A derived record on a bitmap the active look changed fetches stock first;
-     * one the look left alone is derived in place. */
+     * one the look left alone is derived in place; modified RAM whose bit is
+     * clear is caught by stock_resident_matches and still re-fetched cleanly. */
     uint32_t current[BITMAP_WORDS] = {0};
     bit_set(current, SECOND);
     memset(catalog_data(SECOND) + at_data(SECOND), 0x55, 8);
@@ -1100,6 +1131,23 @@ static void reader_contracts(void)
     assert(!memcmp(catalog_data(SECOND) + at_data(SECOND), WHITE, 4));
     reset_bank();
     memset(current, 0, sizeof current);
+
+    memset(catalog_data(SECOND) + at_data(SECOND), 0x55, 8);
+    opens = 0;
+    build(&b, &invert, 1, NULL);
+    assert(apply_from(&b, assets, current) && opens == 1);
+    assert(!memcmp(catalog_data(SECOND) + at_data(SECOND), WHITE, 4));
+    reset_bank();
+
+    /* switch_restore_all keeps s->assets intact when firmware_open fails. */
+    memset(&look_state, 0, sizeof look_state);
+    bit_set(look_state.assets, SECOND);
+    firmware_missing = 1;
+    switch_restore_all();
+    assert(bit_test(look_state.assets, SECOND));
+    firmware_missing = 0;
+    switch_restore_all();
+    assert(!bit_test(look_state.assets, SECOND));
 
     /* A tint on a derived record is refused. */
     tint[SECOND] = RVT_TINT_ROLE + RVT_ROLE_ICON_TINT;
@@ -1468,10 +1516,10 @@ static void assets_contracts(void)
     bad[2].tint = RVT_TINT_ROLE + RVT_ROLES;
     with_assets(bad, 4, &b);
     assert(!apply(&b, assets));
-    bad[2].tint = RVT_TINT_ROLE + RVT_ROLE_TEXT | RVT_TINT_DARKNESS;
+    bad[2].tint = (RVT_TINT_ROLE + RVT_ROLE_TEXT) | RVT_TINT_DARKNESS;
     with_assets(bad, 4, &b);
     assert(!apply(&b, assets));
-    bad[2].tint = RVT_TINT_ROLE + RVT_ROLE_TEXT | RVT_TINT_SOLID;
+    bad[2].tint = (RVT_TINT_ROLE + RVT_ROLE_TEXT) | RVT_TINT_SOLID;
     with_assets(bad, 4, &b);
     assert(!apply(&b, assets));
     memcpy(bad, four, sizeof bad);
@@ -2272,6 +2320,100 @@ static void bind_contracts(void)
     assert(render_bind(0) && binds == 0);
 }
 
+/* Selection bar: custom accents keep SelectionBar_RamGradient[0] brighter than
+ * [1] (light-to-dark top-to-bottom) and point SelectionBar_Highlight_literal at
+ * a separate RGBA buffer rather than clobbering RamGradient[1]. */
+static void selection_bar_contracts(void)
+{
+    static const uint8_t stock0[4] = {88, 152, 232, 255};
+    static const uint8_t stock1[4] = {40, 100, 208, 255};
+    memcpy(SelectionBar_RamGradient[0], stock0, 4);
+    memcpy(SelectionBar_RamGradient[1], stock1, 4);
+
+    /* Classic Light + Theme and Classic Dark + Blue keep the stock bar. */
+    style_reset();
+    style_set_dark(0);
+    style_set_accent(ACCENT_DEFAULT);
+    selection_bar_apply();
+    assert(!bar_branch_bound && !bar_highlight_bound && !binds);
+    assert(!memcmp(SelectionBar_RamGradient[0], stock0, 4) &&
+           !memcmp(SelectionBar_RamGradient[1], stock1, 4));
+
+    style_set_dark(1);
+    style_set_accent(ACCENT_FIRST); /* Blue */
+    selection_bar_apply();
+    assert(!bar_branch_bound && !bar_highlight_bound && !binds);
+
+    /* Classic Dark + Red and Classic Light + Pink: top stop is lighter than
+     * bottom stop across all RGB channels, and highlight is lighter still. */
+    const struct {
+        int dark;
+        unsigned accent;
+    } cases[] = {
+        {1, ACCENT_FIRST + 5}, /* Red */
+        {0, ACCENT_FIRST + 6}, /* Pink */
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        style_set_dark(cases[i].dark);
+        style_set_accent(cases[i].accent);
+        memset(SelectionGradient_Bitmap + Bitmap_bounds, 0x55, 16);
+        selection_bar_apply();
+        assert(bar_branch_bound == 1 && bar_highlight_bound == 1 && binds == 2);
+        assert(bar_highlight_ptr && bar_highlight_ptr != SelectionBar_RamGradient[1]);
+        const uint8_t *base = style_color(RVT_ROLE_SELECTION);
+        assert(!memcmp(SelectionBar_RamGradient[1], base, 4));
+        assert(color_brightness(SelectionBar_RamGradient[0]) >
+               color_brightness(SelectionBar_RamGradient[1]));
+        assert(color_brightness(bar_highlight_ptr) >
+               color_brightness(SelectionBar_RamGradient[0]));
+        for (unsigned ch = 0; ch < 3; ch++) {
+            assert(SelectionBar_RamGradient[0][ch] >= SelectionBar_RamGradient[1][ch]);
+            assert(bar_highlight_ptr[ch] >= SelectionBar_RamGradient[0][ch]);
+        }
+        int32_t *bounds = (int32_t *)(SelectionGradient_Bitmap + Bitmap_bounds);
+        for (unsigned k = 0; k < 4; k++)
+            assert(bounds[k] == 0);
+    }
+
+    /* Flat selection theme sets all three stops to the selection colour. */
+    uint8_t prefix[RVT_STYLE_BYTES];
+    static const uint8_t roles[RVT_ROLES][3] = {
+        [RVT_ROLE_SELECTION] = {180, 40, 90},
+    };
+    prefix_custom(prefix, roles, RVT_FLAG_FLAT_SELECTION, 0, NULL);
+    style_set(prefix);
+    style_set_accent(ACCENT_DEFAULT);
+    selection_bar_apply();
+    assert(bar_branch_bound == 1 && bar_highlight_bound == 1 && binds == 2);
+    assert(!memcmp(SelectionBar_RamGradient[0], roles[RVT_ROLE_SELECTION], 3));
+    assert(!memcmp(SelectionBar_RamGradient[1], roles[RVT_ROLE_SELECTION], 3));
+    assert(!memcmp(bar_highlight_ptr, roles[RVT_ROLE_SELECTION], 3));
+
+    /* Restore puts stock RAM gradient back and unbinds both hooks. */
+    selection_bar_restore();
+    assert(!bar_branch_bound && !bar_highlight_bound && !binds);
+    assert(!memcmp(SelectionBar_RamGradient[0], stock0, 4) &&
+           !memcmp(SelectionBar_RamGradient[1], stock1, 4));
+
+    /* Older-core fallback: when SelectionBar_Highlight_literal is absent,
+     * the gradient stops still stay light-to-dark without clobbering [1]. */
+    style_reset();
+    style_set_dark(1);
+    style_set_accent(ACCENT_FIRST + 5);
+    reject_bar_highlight = 1;
+    selection_bar_apply();
+    assert(bar_branch_bound == 1 && !bar_highlight_bound && binds == 1);
+    assert(color_brightness(SelectionBar_RamGradient[0]) >
+           color_brightness(SelectionBar_RamGradient[1]));
+    selection_bar_restore();
+    reject_bar_highlight = 0;
+    assert(!bar_branch_bound && !bar_highlight_bound && !binds);
+    assert(!memcmp(SelectionBar_RamGradient[0], stock0, 4) &&
+           !memcmp(SelectionBar_RamGradient[1], stock1, 4));
+    style_set_dark(0);
+    style_set_accent(ACCENT_DEFAULT);
+}
+
 /* The whole of a switch from main's side: a saved theme whose file is gone
  * falls back to Classic in the saved appearance, the settings keep the
  * appearance and drop the id, the draw hooks and the latch bind, and unload
@@ -2401,6 +2543,119 @@ static void look_contracts(void)
     provided = NULL;
 }
 
+static rv_color fake_gfx_color(uint8_t role)
+{
+    static const rv_color cols[] = {0xffffffffu, 0xff202020u, 0xff236cc5u, 0xffffffffu,
+                                    0xff707070u, 0xff404040u, 0xff3185d0u};
+    return role < sizeof cols / sizeof cols[0] ? cols[role] : 0xff202020u;
+}
+static int fake_fills, fake_bmaps, fake_texts;
+static void fake_gfx_fill(const struct rv_rect *r, rv_color c)
+{
+    (void)r;
+    (void)c;
+    fake_fills++;
+}
+static int fake_gfx_line_height(uint8_t font) { (void)font; return 14; }
+static rv_color fake_gfx_mix(rv_color from, rv_color to, uint8_t weight)
+{
+    uint8_t out[4];
+    uint8_t f[4] = {(uint8_t)(from >> 16), (uint8_t)(from >> 8), (uint8_t)from, 255};
+    uint8_t t[4] = {(uint8_t)(to >> 16), (uint8_t)(to >> 8), (uint8_t)to, 255};
+    color_mix(out, f, t, weight);
+    return RV_RGB(out[0], out[1], out[2]);
+}
+static void fake_gfx_bmap(int x, int y, const void *bmap)
+{
+    (void)x;
+    (void)y;
+    assert(bmap != NULL);
+    fake_bmaps++;
+}
+static void fake_gfx_text_in(const struct rv_rect *r, uint8_t font, rv_color c, const char *utf8,
+                             int8_t align)
+{
+    (void)r;
+    (void)font;
+    (void)c;
+    (void)utf8;
+    (void)align;
+    fake_texts++;
+}
+
+static void accent_picker_contracts(void)
+{
+    style_reset();
+    style_set_dark(0);
+    style_set_accent(ACCENT_DEFAULT);
+
+    /* Accent labels vs RVT palette order: Blue=1, Red=6 -> accents[3]={208,32,40}. */
+    const uint8_t *def_sw = style_accent_swatch(ACCENT_DEFAULT);
+    assert(def_sw[0] == 35 && def_sw[1] == 108 && def_sw[2] == 197);
+    const uint8_t *red_sw = style_accent_swatch(6);
+    assert(red_sw[0] == 208 && red_sw[1] == 32 && red_sw[2] == 40);
+    assert(style_accent_on_swatch(6)[0] == 255);
+
+    /* Bright yellow theme swatch chooses dark text; deep swatch keeps white. */
+    uint8_t bright_prefix[RVT_STYLE_BYTES];
+    static const uint8_t roles[RVT_ROLES][3] = {
+        [RVT_ROLE_BACKGROUND] = {24, 24, 24},
+        [RVT_ROLE_TEXT] = {240, 240, 240},
+        [RVT_ROLE_ACCENT_FILL] = {245, 216, 0},
+        [RVT_ROLE_ACCENT_TEXT] = {245, 216, 0},
+        [RVT_ROLE_ON_ACCENT] = {24, 24, 24},
+        [RVT_ROLE_SELECTION] = {245, 216, 0},
+    };
+    prefix_custom(bright_prefix, roles, 0, 0, NULL);
+    style_set(bright_prefix);
+    assert(style_accent_on_swatch(ACCENT_DEFAULT)[0] == 24);
+    style_reset();
+
+    int base_allocs = allocations;
+    int prev_inv = invalidates, prev_pane = pane_refreshes;
+    accent_opened(NULL);
+    assert(allocations == base_allocs + 1 && cursor == 0 && scroll == 0);
+
+    /* Scroll 6 steps forward to Red (index 6): 5-circle viewport slides to [2..6]. */
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_WHEEL, .delta = 6}) == 1);
+    assert(cursor == 6 && scroll == 2 && invalidates == prev_inv + 1);
+
+    /* Draw renders preview bar gradient, 5 circles, arrows, dots, and footer. */
+    struct rv_gfx g = {
+        .size = sizeof g,
+        .color = fake_gfx_color,
+        .fill = fake_gfx_fill,
+        .line_height = fake_gfx_line_height,
+        .bmap = fake_gfx_bmap,
+        .text_in = fake_gfx_text_in,
+        .mix = fake_gfx_mix,
+    };
+    fake_fills = fake_bmaps = fake_texts = 0;
+    accent_draw(NULL, &g, 320, 216);
+    assert(fake_bmaps == VISIBLE_CIRCLES && fake_fills > 50 && fake_texts == 3);
+
+    /* Center press & release applies and persists the chosen accent. */
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_PRESS, .button = RV_BUTTON_CENTER}) == 1);
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_RELEASE, .button = RV_BUTTON_CENTER}) == 1);
+    assert(style_accent() == 6 && (unsigned)setting_ints[KEY_ACCENT] == 6);
+    assert(pane_refreshes == prev_pane + 1 && invalidates == prev_inv + 2);
+
+    /* Previous / Next buttons step one swatch; Menu & Hold pass through. */
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_PRESS, .button = RV_BUTTON_PREVIOUS}) == 1);
+    assert(cursor == 5);
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_PRESS, .button = RV_BUTTON_NEXT}) == 1);
+    assert(cursor == 6);
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_PRESS, .button = RV_BUTTON_MENU}) == 0);
+    assert(accent_input(NULL, &(struct rv_input){.kind = RV_INPUT_HOLD, .delta = 1}) == 0);
+
+    accent_closed(NULL);
+    assert(allocations == base_allocs && !circle_bmap);
+
+    setting_ints[KEY_ACCENT] = ACCENT_DEFAULT;
+    look_unload();
+    assert(allocations == base_allocs);
+}
+
 int main(void)
 {
     rv_module_entry(&fake, NULL);
@@ -2425,8 +2680,11 @@ int main(void)
     latch_contracts();
     picker_contracts();
     bind_contracts();
+    selection_bar_contracts();
     puts("PASS: tinted art, flat cover, latch, theme list, hook binding");
     look_contracts();
     puts("PASS: look fallback and unload");
+    accent_picker_contracts();
+    puts("PASS: accent palette canvas picker");
     return 0;
 }

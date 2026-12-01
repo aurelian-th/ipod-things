@@ -16,7 +16,7 @@ const ChoiceButton: React.FC<IChoiceButtonProps> = ({
 }) => {
   return (
     <Button.Root
-      className={cn("h-auto min-h-24 w-full justify-start rounded-xl py-5 text-left", className)}
+      className={cn("h-full min-h-24 w-full items-start justify-start rounded-xl py-5 text-left", className)}
       {...props}
     >
       <Button.Label>

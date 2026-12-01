@@ -16,7 +16,7 @@ root = Path(__file__).resolve().parent
 sdk = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix="appearance-tests-") as name:
     work = Path(name)
-    for header in ("rv_api.h", "rv_libc.h", "rv_ui.h", "rv_sites.h", "osos-2.0.5.h"):
+    for header in ("rv_api.h", "rv_canvas.h", "rv_libc.h", "rv_ui.h", "rv_sites.h", "osos-2.0.5.h"):
         (work / header).write_text((sdk / header).read_text())
     executable = work / "contracts"
     subprocess.run(
@@ -38,6 +38,7 @@ with tempfile.TemporaryDirectory(prefix="appearance-tests-") as name:
             "-I",
             str(root.parent),
             str(root / "contracts.c"),
+            str(sdk / "rv_canvas.c"),
             "-o",
             str(executable),
         ],

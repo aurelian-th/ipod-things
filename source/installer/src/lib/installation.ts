@@ -13,7 +13,7 @@ export interface FirmwareInfo {
 export async function chooseFirmware(
   onSelected: (filename: string) => void,
 ): Promise<FirmwareInfo | null> {
-  if (!backendAvailable()) return Promise.reject("Open the desktop installer to select firmware.");
+  if (!backendAvailable()) return Promise.reject("Open Revision Manager to select firmware.");
   const channel = createChannel<string>();
   channel.onmessage = onSelected;
   try {
@@ -115,7 +115,7 @@ export function startInstallation(
   const jobId = ++nextJobId;
   let lastDetail = "";
   const run = async () => {
-    if (!backendAvailable()) throw new Error("Open the desktop installer to install RevisionOS.");
+    if (!backendAvailable()) throw new Error("Open Revision Manager to install RevisionOS.");
     const channel = createChannel<InstallEvent>();
     channel.onmessage = (event) => {
       if (!state.running || jobId !== nextJobId) return;

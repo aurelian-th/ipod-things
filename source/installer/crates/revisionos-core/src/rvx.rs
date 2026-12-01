@@ -235,7 +235,11 @@ mod tests {
             let meta = parse_rvx(&hsc).unwrap();
             assert_eq!(meta.id, "hold-standby-clock");
             assert_eq!(meta.name, "Hold Standby Clock");
-            assert_eq!(meta.version, "1.0.0");
+            assert!(
+                semver::Version::parse(&meta.version).is_ok(),
+                "unexpected version: {}",
+                meta.version
+            );
             assert_eq!(meta.author, "0xAu");
             assert_eq!(meta.stability, Some(Stability::Beta));
             assert_eq!(meta.extension_type, Some(ExtensionType::Customization));

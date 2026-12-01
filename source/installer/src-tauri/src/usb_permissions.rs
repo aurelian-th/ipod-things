@@ -1,4 +1,4 @@
-// Only the helper needs an additional Linux access rule.
+// Both Apple BootROM DFU (05ac:1223) and the transfer helper (f055:180d) need Linux udev access.
 #[cfg(target_os = "linux")]
 const RULE: &str = include_str!("../linux/70-repriseos.rules");
 
@@ -60,7 +60,10 @@ pub async fn enable_usb_access(app: tauri::AppHandle) -> Result<(), String> {
                 "set -eu\ninstall -d -m 755 /etc/udev/rules.d\n\
                  umask 022\ncat > /etc/udev/rules.d/70-repriseos.rules <<'REPRISE_RULE'\n\
                  {RULE}REPRISE_RULE\nchmod 644 /etc/udev/rules.d/70-repriseos.rules\n\
-                 udevadm control --reload-rules\n"
+                 udevadm control --reload-rules\n\
+                 udevadm trigger --subsystem-match=usb --attr-match=idVendor=05ac --attr-match=idProduct=1223 || true\n\
+                 udevadm trigger --subsystem-match=usb --attr-match=idVendor=f055 --attr-match=idProduct=180d || true\n\
+                 udevadm settle --timeout=3 || true\n"
             );
             let status = std::process::Command::new("pkexec")
                 // A GUI app cannot handle pkexec's fallback terminal prompt.
@@ -98,10 +101,22 @@ mod tests {
 
     #[test]
     fn verifies_active_rules_without_requiring_comment_identity() {
-        let active = RULE.lines().find(|line| !line.starts_with('#')).unwrap();
-        assert!(rules_match(&format!("# Local comment\n\n{active}\n"), RULE));
+        let active: Vec<&str> = RULE
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        assert_eq!(active.len(), 2);
+        let active_joined = active.join("\n");
+        assert!(rules_match(
+            &format!("# Local comment\n\n{active_joined}\n"),
+            RULE
+        ));
         assert!(!rules_match("", RULE));
+        assert!(!rules_match(active[0], RULE));
+        assert!(!rules_match(active[1], RULE));
         assert!(!rules_match(&RULE.replace("180d", "180e"), RULE));
+        assert!(!rules_match(&RULE.replace("1223", "1224"), RULE));
         assert!(!rules_match(
             &format!("{RULE}SUBSYSTEM==\"usb\", MODE=\"0000\"\n"),
             RULE

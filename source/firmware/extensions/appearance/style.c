@@ -181,3 +181,22 @@ int style_selection_bar(uint8_t out[3][4])
         color_mix(out[stop], base, white, flat ? 0 : bar_lift[stop]);
     return 1;
 }
+
+const uint8_t *style_accent_swatch(unsigned candidate)
+{
+    if (candidate >= ACCENTS)
+        candidate = ACCENT_DEFAULT;
+    if (candidate == ACCENT_DEFAULT)
+        return from_theme ? pack.colors[RVT_ROLE_SELECTION] : classic[dark][RVT_ROLE_SELECTION];
+    unsigned p = palette_of[candidate - ACCENT_FIRST];
+    return from_theme ? pack.accents[p][RVT_SLOT_SELECTION] : accents[p][dark][0];
+}
+
+const uint8_t *style_accent_on_swatch(unsigned candidate)
+{
+    static const uint8_t black[4] = {24, 24, 24, 255};
+    static const uint8_t white[4] = {255, 255, 255, 255};
+    const uint8_t *c = style_accent_swatch(candidate);
+    int luma = 77 * c[0] + 150 * c[1] + 29 * c[2];
+    return luma > 170 * 256 ? black : white;
+}

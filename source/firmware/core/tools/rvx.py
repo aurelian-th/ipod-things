@@ -262,6 +262,19 @@ def relocations(prefix, elf):
     return abs32_offsets(run([prefix + "readelf", "-rW", elf]), absolute)
 
 
+def check_veneers(values, image, offsets):
+    """Refuse unrelocated non-PIC GNU ld ARM-to-Thumb interworking veneers."""
+    offset_set = set(offsets)
+    for name, addr in values.items():
+        if name.endswith("_from_arm") and addr % 4 == 0 and addr + 12 <= len(image):
+            w0, w1 = struct.unpack_from("<II", image, addr)
+            if (w0, w1) == (0xE59FC000, 0xE12FFF1C) and (addr + 8) not in offset_set:
+                raise ValueError(
+                    f"non-PIC linker veneer {name} at {addr:#x}; "
+                    "link with -Wl,--pic-veneer"
+                )
+
+
 def module_image(values, image, offsets):
     """The payload of one module: struct rvx_module, text and data, then the
     relocation table. `values` are its symbols, `image` the raw binary from
@@ -282,6 +295,7 @@ def module_image(values, image, offsets):
     for offset in offsets:
         if offset % 4 or offset > data_end - 4:
             raise ValueError(f"relocation outside image: {offset:#x}")
+    check_veneers(values, image, offsets)
     body = bytes(image).ljust(data_end, b"\0")[:data_end]
     fields = (
         data_start,

@@ -8,6 +8,7 @@
  * the appearance and the accent; whatever cannot be put on the screen is
  * written back as what is. */
 
+#include "accent_picker.h"
 #include "catalog.h"
 #include "crc.h"
 #include "ext.h"
@@ -110,7 +111,7 @@ static const char *covers_caption(const struct rv_context *ctx)
 static const struct rv_row rows[] = {
     RV_ROW_PUSH("Theme", "theme"),
     RV_ROW_SETTING("Dark Mode", KEY_DARK),
-    RV_ROW_SETTING("Accent Color", KEY_ACCENT),
+    RV_ROW_PUSH("Accent Color", "accent"),
     RV_ROW_SETTING("Menu Covers", KEY_MENU_COVERS),
 };
 static const struct rv_pane panes[] = {
@@ -122,6 +123,7 @@ static const struct rv_pane panes[] = {
 static const struct rv_screen screens[] = {
     RV_SCREEN_LIST_PANES("appearance", "Appearance", rows, panes),
     THEME_PICKER_SCREEN,
+    ACCENT_PICKER_SCREEN,
 };
 
 static const struct rv_menu_entry entries[] = {
@@ -146,6 +148,7 @@ static const struct rv_hook hooks[] = {
 
 static void unload(void)
 {
+    accent_picker_unload();
     look_unload();
 }
 

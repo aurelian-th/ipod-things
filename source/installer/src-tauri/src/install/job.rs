@@ -95,7 +95,7 @@ impl<'a> Job<'a> {
                     "UPDATE: bootloader matches package; updating disk files only"
                 }
                 BootloaderAction::Install => {
-                    "INSTALL: Apple bootloader detected; installing RepriseOS and dual boot"
+                    "INSTALL: Apple bootloader detected; installing RevisionOS and dual boot"
                 }
                 BootloaderAction::Upgrade => {
                     "UPDATE: bootloader differs from package; installing new bootloader after a fresh NOR backup"

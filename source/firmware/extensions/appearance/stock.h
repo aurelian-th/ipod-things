@@ -14,6 +14,8 @@
 /* The file opens and its last bitmap carries the catalog's checksum, so it is
  * the booted image. */
 int stock_file_matches(void);
+/* Nonzero when resident RAM for `index` already matches stock checksum. */
+int stock_resident_matches(uint32_t index);
 /* Keeps the file open across one switch, so each fetch is a seek and a read;
  * stock_fetch and stock_restore open it for themselves when it is not. */
 int stock_open(void);

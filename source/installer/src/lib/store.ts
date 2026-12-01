@@ -60,7 +60,7 @@ export async function fetchRevisionCatalog(
   extraCatalogUrls?: string[],
 ): Promise<Catalog> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to fetch the catalog.");
+    throw new Error("Open Revision Manager to fetch the catalog.");
   }
   return invoke<Catalog>("fetch_revision_catalog", {
     catalogUrl: catalogUrl ?? null,
@@ -75,14 +75,14 @@ export async function detectIpodDrives(): Promise<IpodDriveSummary[]> {
 
 export async function pickIpodDrive(): Promise<IpodDriveSummary | null> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to select an iPod drive.");
+    throw new Error("Open Revision Manager to select an iPod drive.");
   }
   return invoke<IpodDriveSummary | null>("pick_ipod_drive");
 }
 
 export async function scanIpodDrive(root: string): Promise<IpodScan> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to inspect your iPod.");
+    throw new Error("Open Revision Manager to inspect your iPod.");
   }
   return invoke<IpodScan>("scan_ipod_drive", { root });
 }
@@ -105,7 +105,7 @@ export async function applyStoreChanges(
   extraCatalogUrls?: string[],
 ): Promise<ApplyReport> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to modify iPod files.");
+    throw new Error("Open Revision Manager to modify iPod files.");
   }
   const onEvent = createChannel<ProgressEvent>();
   onEvent.onmessage = (event) => onProgress?.(event);
@@ -120,13 +120,26 @@ export async function applyStoreChanges(
 
 export async function diskModeUpgradeFirmware(
   root: string,
+  onProgress?: (event: ProgressEvent) => void,
   catalogUrl?: string,
 ): Promise<void> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to upgrade core firmware.");
+    throw new Error("Open Revision Manager to upgrade core firmware.");
   }
+  const onEvent = createChannel<ProgressEvent>();
+  onEvent.onmessage = (event) => onProgress?.(event);
   return invoke<void>("disk_mode_upgrade_firmware", {
     root,
+    catalogUrl: catalogUrl ?? null,
+    onEvent,
+  });
+}
+
+export async function importDecryptedOsos(catalogUrl?: string): Promise<CachedFirmwareStatus> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to import firmware.");
+  }
+  return invoke<CachedFirmwareStatus>("import_decrypted_osos", {
     catalogUrl: catalogUrl ?? null,
   });
 }
@@ -136,12 +149,19 @@ export async function diskModeUninstall(
   keepUserData: boolean,
 ): Promise<UninstallReport> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to remove RevisionOS files.");
+    throw new Error("Open Revision Manager to remove RevisionOS files.");
   }
   return invoke<UninstallReport>("disk_mode_uninstall", {
     root,
     keepUserData,
   });
+}
+
+export async function ejectIpodDrive(root: string): Promise<string> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to eject your iPod.");
+  }
+  return invoke<string>("eject_ipod_drive", { root });
 }
 
 export async function listNorBackups(): Promise<NorBackupEntry[]> {
@@ -151,7 +171,7 @@ export async function listNorBackups(): Promise<NorBackupEntry[]> {
 
 export async function openBackupsFolder(): Promise<void> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to open backups.");
+    throw new Error("Open Revision Manager to open backups.");
   }
   return invoke<void>("open_backups_folder");
 }
@@ -164,7 +184,7 @@ export async function migrateIpodDrive(
   extraCatalogUrls?: string[],
 ): Promise<MigrationReport> {
   if (!backendAvailable()) {
-    throw new Error("Open the desktop installer to migrate your iPod.");
+    throw new Error("Open Revision Manager to migrate your iPod.");
   }
   const onEvent = createChannel<ProgressEvent>();
   onEvent.onmessage = (event) => onProgress?.(event);

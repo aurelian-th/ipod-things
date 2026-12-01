@@ -32,6 +32,178 @@ static size_t append_str(char *dst, size_t at, size_t cap, const char *src)
     return at;
 }
 
+static size_t utf8_cp_bytes(uint32_t cp)
+{
+    if (cp < 0x80U)
+        return 1U;
+    if (cp < 0x800U)
+        return 2U;
+    return 3U;
+}
+
+static void write_utf8_cp(uint32_t cp, char *out)
+{
+    if (cp < 0x80U) {
+        out[0] = (char)cp;
+    } else if (cp < 0x800U) {
+        out[0] = (char)(0xC0U | (cp >> 6));
+        out[1] = (char)(0x80U | (cp & 0x3FU));
+    } else {
+        out[0] = (char)(0xE0U | (cp >> 12));
+        out[1] = (char)(0x80U | ((cp >> 6) & 0x3FU));
+        out[2] = (char)(0x80U | (cp & 0x3FU));
+    }
+}
+
+static int next_utf8_cp(const uint8_t *s, size_t len, size_t *pos, uint32_t *out_cp)
+{
+    size_t i = *pos;
+    uint8_t b0 = s[i];
+
+    if (b0 < 0x80U) {
+        *pos = i + 1U;
+        *out_cp = b0;
+        return 1;
+    }
+    if (b0 >= 0xC2U && b0 <= 0xDFU) {
+        if (i + 2U <= len && (s[i + 1U] & 0xC0U) == 0x80U) {
+            *pos = i + 2U;
+            *out_cp = ((uint32_t)(b0 & 0x1FU) << 6) | (uint32_t)(s[i + 1U] & 0x3FU);
+            return 1;
+        }
+    } else if (b0 >= 0xE0U && b0 <= 0xEFU) {
+        if (i + 3U <= len && (s[i + 1U] & 0xC0U) == 0x80U &&
+            (s[i + 2U] & 0xC0U) == 0x80U) {
+            uint32_t cp = ((uint32_t)(b0 & 0x0FU) << 12) |
+                          ((uint32_t)(s[i + 1U] & 0x3FU) << 6) |
+                          (uint32_t)(s[i + 2U] & 0x3FU);
+            if (cp >= 0x800U && (cp < 0xD800U || cp > 0xDFFFU)) {
+                *pos = i + 3U;
+                *out_cp = cp;
+                return 1;
+            }
+        }
+    } else if (b0 >= 0xF0U && b0 <= 0xF4U) {
+        if (i + 4U <= len && (s[i + 1U] & 0xC0U) == 0x80U &&
+            (s[i + 2U] & 0xC0U) == 0x80U && (s[i + 3U] & 0xC0U) == 0x80U) {
+            uint32_t cp = ((uint32_t)(b0 & 0x07U) << 18) |
+                          ((uint32_t)(s[i + 1U] & 0x3FU) << 12) |
+                          ((uint32_t)(s[i + 2U] & 0x3FU) << 6) |
+                          (uint32_t)(s[i + 3U] & 0x3FU);
+            if (cp >= 0x10000U && cp <= 0x10FFFFU) {
+                *pos = i + 4U;
+                *out_cp = cp;
+                return 1;
+            }
+        }
+    }
+
+    *pos = i + 1U;
+    return 0;
+}
+
+static uint32_t compose_nfd(uint32_t base, uint32_t comb)
+{
+    static const struct {
+        uint16_t base;
+        uint16_t comb;
+        uint16_t precomposed;
+    } nfd_map[] = {
+        {'A', 0x0300U, 0x00C0U}, {'E', 0x0300U, 0x00C8U}, {'I', 0x0300U, 0x00CCU},
+        {'O', 0x0300U, 0x00D2U}, {'U', 0x0300U, 0x00D9U}, {'a', 0x0300U, 0x00E0U},
+        {'e', 0x0300U, 0x00E8U}, {'i', 0x0300U, 0x00ECU}, {'o', 0x0300U, 0x00F2U},
+        {'u', 0x0300U, 0x00F9U},
+        {'A', 0x0301U, 0x00C1U}, {'E', 0x0301U, 0x00C9U}, {'I', 0x0301U, 0x00CDU},
+        {'O', 0x0301U, 0x00D3U}, {'U', 0x0301U, 0x00DAU}, {'Y', 0x0301U, 0x00DDU},
+        {'a', 0x0301U, 0x00E1U}, {'e', 0x0301U, 0x00E9U}, {'i', 0x0301U, 0x00EDU},
+        {'o', 0x0301U, 0x00F3U}, {'u', 0x0301U, 0x00FAU}, {'y', 0x0301U, 0x00FDU},
+        {'A', 0x0302U, 0x00C2U}, {'E', 0x0302U, 0x00CAU}, {'I', 0x0302U, 0x00CEU},
+        {'O', 0x0302U, 0x00D4U}, {'U', 0x0302U, 0x00DBU}, {'a', 0x0302U, 0x00E2U},
+        {'e', 0x0302U, 0x00EAU}, {'i', 0x0302U, 0x00EEU}, {'o', 0x0302U, 0x00F4U},
+        {'u', 0x0302U, 0x00FBU},
+        {'A', 0x0303U, 0x00C3U}, {'N', 0x0303U, 0x00D1U}, {'O', 0x0303U, 0x00D5U},
+        {'a', 0x0303U, 0x00E3U}, {'n', 0x0303U, 0x00F1U}, {'o', 0x0303U, 0x00F5U},
+        {'A', 0x0306U, 0x0102U}, {'a', 0x0306U, 0x0103U},
+        {0x0418U, 0x0306U, 0x0419U}, {0x0438U, 0x0306U, 0x0439U},
+        {'A', 0x0308U, 0x00C4U}, {'E', 0x0308U, 0x00CBU}, {'I', 0x0308U, 0x00CFU},
+        {'O', 0x0308U, 0x00D6U}, {'U', 0x0308U, 0x00DCU}, {'Y', 0x0308U, 0x0178U},
+        {'a', 0x0308U, 0x00E4U}, {'e', 0x0308U, 0x00EBU}, {'i', 0x0308U, 0x00EFU},
+        {'o', 0x0308U, 0x00F6U}, {'u', 0x0308U, 0x00FCU}, {'y', 0x0308U, 0x00FFU},
+        {0x0415U, 0x0308U, 0x0401U}, {0x0435U, 0x0308U, 0x0451U},
+        {'A', 0x030AU, 0x00C5U}, {'a', 0x030AU, 0x00E5U},
+        {'S', 0x0326U, 0x0218U}, {'s', 0x0326U, 0x0219U},
+        {'T', 0x0326U, 0x021AU}, {'t', 0x0326U, 0x021BU},
+        {'C', 0x0327U, 0x00C7U}, {'c', 0x0327U, 0x00E7U},
+        {'S', 0x0327U, 0x015EU}, {'s', 0x0327U, 0x015FU},
+        {'T', 0x0327U, 0x0162U}, {'t', 0x0327U, 0x0163U},
+    };
+
+    if (base == 0U || comb < 0x0300U || comb > 0x0327U)
+        return 0U;
+    for (size_t i = 0U; i < sizeof(nfd_map) / sizeof(nfd_map[0]); i++) {
+        if (nfd_map[i].base == base && nfd_map[i].comb == comb)
+            return nfd_map[i].precomposed;
+    }
+    return 0U;
+}
+
+/* RetailOS UI text decodes BMP UTF-8 without GPOS combining marks and stops on
+ * 4-byte sequences, so normalize NFD pairs to NFC and drop BOMs/non-BMP cps. */
+size_t lrc_sanitize_utf8(char *dst, size_t dst_cap, const char *src, size_t src_len)
+{
+    size_t pos = 0U;
+    size_t at = 0U;
+    size_t prev_at = 0U;
+    uint32_t prev_cp = 0U;
+    const uint8_t *s = (const uint8_t *)src;
+
+    if (!dst || dst_cap == 0U)
+        return 0U;
+    if (!s || src_len == 0U) {
+        dst[0] = '\0';
+        return 0U;
+    }
+
+    while (pos < src_len && s[pos] != 0U) {
+        uint32_t cp = 0U;
+        if (!next_utf8_cp(s, src_len, &pos, &cp)) {
+            prev_cp = 0U;
+            continue;
+        }
+        if (cp == 0xFEFFU)
+            continue;
+        /* RetailOS's UTF-8 decoder returns 0 on 4-byte sequences, truncating lines. */
+        if (cp > 0xFFFFU) {
+            prev_cp = 0U;
+            continue;
+        }
+        uint32_t composed = compose_nfd(prev_cp, cp);
+        if (composed != 0U) {
+            size_t need = utf8_cp_bytes(composed);
+            if (prev_at + need < dst_cap) {
+                write_utf8_cp(composed, dst + prev_at);
+                at = prev_at + need;
+                prev_cp = composed;
+            }
+            continue;
+        }
+        if (cp >= 0x0300U && cp <= 0x036FU) {
+            prev_cp = 0U;
+            continue;
+        }
+        size_t need = utf8_cp_bytes(cp);
+        if (at + need >= dst_cap)
+            break;
+        prev_at = at;
+        prev_cp = cp;
+        write_utf8_cp(cp, dst + at);
+        at += need;
+    }
+
+    dst[at] = '\0';
+    return at;
+}
+
 void lrc_state_reset(struct lrc_state *st)
 {
     if (!st)
@@ -262,6 +434,11 @@ uint32_t lrc_parse(struct lrc_state *st, const char *content, uint32_t length)
     const char *p = content;
     const char *end = content + length;
 
+    if (length >= 3U && (uint8_t)p[0] == 0xEFU && (uint8_t)p[1] == 0xBBU &&
+        (uint8_t)p[2] == 0xBFU) {
+        p += 3;
+    }
+
     while (p < end && st->line_count < LRC_MAX_LINES) {
         while (p < end && (*p == ' ' || *p == '\t'))
             p++;
@@ -327,8 +504,6 @@ uint32_t lrc_parse(struct lrc_state *st, const char *content, uint32_t length)
             text_end--;
 
         size_t text_len = (size_t)(text_end - text_start);
-        if (text_len >= LRC_MAX_LINE_LEN)
-            text_len = LRC_MAX_LINE_LEN - 1U;
 
         if (ts_count > 0U) {
             st->has_synced_timestamps = 1;
@@ -336,15 +511,12 @@ uint32_t lrc_parse(struct lrc_state *st, const char *content, uint32_t length)
                 struct lrc_line *line = &st->lines[st->line_count++];
                 int64_t adjusted = (int64_t)timestamps[t] + (int64_t)global_offset_ms;
                 line->timestamp_ms = adjusted > 0 ? (uint32_t)adjusted : 0U;
-                if (text_len > 0U)
-                    memcpy(line->text, text_start, text_len);
-                line->text[text_len] = '\0';
+                lrc_sanitize_utf8(line->text, LRC_MAX_LINE_LEN, text_start, text_len);
             }
         } else if (text_len > 0U) {
             struct lrc_line *line = &st->lines[st->line_count++];
             line->timestamp_ms = 0U;
-            memcpy(line->text, text_start, text_len);
-            line->text[text_len] = '\0';
+            lrc_sanitize_utf8(line->text, LRC_MAX_LINE_LEN, text_start, text_len);
         }
     }
 

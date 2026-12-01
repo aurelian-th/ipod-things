@@ -4,6 +4,7 @@ import { errorDetail } from "../lib/errors";
 import {
   cancelStoreTask,
   detectIpodDrives,
+  ejectIpodDrive,
   fetchRevisionCatalog,
   getCachedFirmwareStatus,
   migrateIpodDrive,
@@ -48,9 +49,12 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
   });
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
+  const [ejecting, setEjecting] = React.useState(false);
+  const [showLogModal, setShowLogModal] = React.useState(false);
   const [progress, setProgress] = React.useState<ProgressEvent | null>(null);
   const [logLines, setLogLines] = React.useState<string[]>([]);
   const [report, setReport] = React.useState<MigrationReport | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState("");
   const [error, setError] = React.useState("");
 
   const appendLog = React.useCallback((line: string) => {
@@ -113,7 +117,9 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
       return;
     }
     setBusy(true);
+    setShowLogModal(true);
     setError("");
+    setStatusMessage("");
     setReport(null);
     setLogLines([]);
     setProgress({ step: "start", detail: "Starting migration", completed: 0, total: 5 });
@@ -132,6 +138,24 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
       appendLog(`Error: ${msg}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleEject = async () => {
+    if (!selectedRoot) return;
+    setEjecting(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const message = await ejectIpodDrive(selectedRoot);
+      setStatusMessage(message);
+      setSelectedRoot("");
+      setScan(null);
+      setDrives((prev) => prev.filter((d) => d.root !== selectedRoot));
+    } catch (err) {
+      setError(errorDetail(err));
+    } finally {
+      setEjecting(false);
     }
   };
 
@@ -187,26 +211,67 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
                 ))}
               </select>
             )}
-            <Button.Root size="compact" disabled={busy || loading} onClick={() => void refresh()}>
+            <Button.Root
+              size="compact"
+              disabled={busy || loading || ejecting}
+              onClick={() => void refresh()}
+            >
               <Button.Label>Refresh</Button.Label>
             </Button.Root>
             <Button.Root
               size="compact"
-              disabled={busy || loading}
+              disabled={busy || loading || ejecting}
               onClick={() => void handlePickDrive()}
             >
               <Button.Label>Choose iPod folder…</Button.Label>
             </Button.Root>
+            <Button.Root
+              size="compact"
+              disabled={busy || loading || ejecting || !selectedRoot}
+              onClick={() => void handleEject()}
+            >
+              <Button.Label>{ejecting ? "Ejecting…" : "Eject iPod"}</Button.Label>
+            </Button.Root>
+            {logLines.length > 0 && !busy && (
+              <Button.Root size="compact" onClick={() => setShowLogModal(true)}>
+                <Button.Label>Migration log</Button.Label>
+              </Button.Root>
+            )}
           </div>
         </div>
 
-        {error && (
-          <p
-            role="alert"
-            className="rounded-lg border border-[#aa3e36]/40 bg-[#fbeeed] px-4 py-2.5 text-[13px] text-[#aa3e36]"
+        {statusMessage && (
+          <div
+            role="status"
+            className="flex items-start justify-between gap-3 rounded-lg border border-[#3e7d47]/40 bg-[#eef7ef] px-4 py-2.5 text-[13px] text-[#225129]"
           >
-            {error}
-          </p>
+            <span>{statusMessage}</span>
+            <button
+              type="button"
+              aria-label="Dismiss status message"
+              onClick={() => setStatusMessage("")}
+              className="shrink-0 cursor-pointer px-1 text-[15px] leading-none font-bold opacity-70 hover:opacity-100"
+            >
+              &times;
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-lg border border-[#aa3e36]/40 bg-[#fbeeed] px-4 py-2.5 text-[13px] text-[#aa3e36]"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setError("")}
+              className="shrink-0 cursor-pointer px-1 text-[15px] leading-none font-bold opacity-70 hover:opacity-100"
+            >
+              &times;
+            </button>
+          </div>
         )}
 
         {scan && layoutInfo && (
@@ -327,31 +392,63 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
           </div>
         )}
 
-        {(busy || logLines.length > 0) && (
-          <section className="installer-well space-y-2 rounded-xl p-4 text-[12px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-ink">
-                {progress ? progress.detail : "Migration log"}
-              </span>
-              {progress && <span className="tabular-nums text-muted">{pct}%</span>}
-            </div>
-            {progress && (
-              <div className="h-2 overflow-hidden rounded-full bg-[#dad6cf]">
-                <div
-                  className="h-full bg-[#aa7435] transition-all duration-200"
-                  style={{ width: `${pct}%` }}
-                />
+        {(busy || showLogModal) && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Migration progress and log"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
+          >
+            <div className="w-full max-w-xl space-y-3 rounded-xl border border-[#4a4843] bg-[#1e1d1b] p-4 text-[12px] text-[#eae6df] shadow-2xl">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold">
+                  {progress ? progress.detail : "Migration log"}
+                </span>
+                <div className="flex items-center gap-2">
+                  {progress && <span className="tabular-nums text-[#b9b4ab]">{pct}%</span>}
+                  {busy ? (
+                    <Button.Root
+                      size="compact"
+                      intent="danger"
+                      onClick={() => void cancelStoreTask()}
+                    >
+                      <Button.Label>Cancel</Button.Label>
+                    </Button.Root>
+                  ) : (
+                    <Button.Root size="compact" onClick={() => setShowLogModal(false)}>
+                      <Button.Label>Close</Button.Label>
+                    </Button.Root>
+                  )}
+                </div>
               </div>
-            )}
-            <pre className="max-h-36 overflow-y-auto rounded-lg border border-[#dedbd5] bg-[#1e1d1b] p-3 font-mono text-[11px] leading-5 text-[#eae6df]">
-              {logLines.join("\n")}
-            </pre>
-          </section>
+              {progress && (
+                <div className="h-2 overflow-hidden rounded-full bg-[#35332f]">
+                  <div
+                    className="h-full bg-[#c98b42] transition-all duration-200"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              )}
+              <pre className="max-h-64 overflow-y-auto rounded-lg border border-[#3a3833] bg-[#141312] p-3 font-mono text-[11px] leading-5 text-[#eae6df]">
+                {logLines.join("\n")}
+              </pre>
+            </div>
+          </div>
         )}
 
         {report && (
           <section className="rounded-xl border border-[#3e7d47]/40 bg-[#eef7ef] p-4 text-[12px] leading-5 text-[#225129]">
-            <h2 className="text-[13px] font-bold">Migration complete</h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-[13px] font-bold">Migration complete</h2>
+              <button
+                type="button"
+                aria-label="Dismiss migration report"
+                onClick={() => setReport(null)}
+                className="shrink-0 cursor-pointer px-1 text-[15px] leading-none font-bold opacity-70 hover:opacity-100"
+              >
+                &times;
+              </button>
+            </div>
             <ul className="mt-1.5 space-y-1">
               <li>
                 Copied homebrew games:{" "}

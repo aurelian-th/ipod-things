@@ -24,6 +24,15 @@ static int crc_matches(uint32_t crc, uint32_t index)
     return (uint16_t)~crc == main_module->catalog_crc(index);
 }
 
+int stock_resident_matches(uint32_t index)
+{
+    if (index >= main_module->catalog_count())
+        return 0;
+    uint32_t crc = main_module->crc32_update(0xffffffffu, main_module->catalog_data(index),
+                                            main_module->catalog_size(index));
+    return crc_matches(crc, index);
+}
+
 /* Read in pieces through the stack. */
 int stock_file_matches(void)
 {

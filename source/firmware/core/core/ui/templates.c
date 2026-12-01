@@ -68,8 +68,11 @@ int16_t core_templates_enter_style(uint32_t template, uint32_t kind)
 
 /* Stock firmware gives the Brightness template enter and leave styles only for
  * a split list (the window slides in from the right and back out); template
- * `id`'s copy gets them for every list kind a core screen opens from. The
- * bank's copy is changed in place, before the template is built from it. */
+ * `id`'s copy clears any stock enter/leave/shared styles (such as
+ * FullScreenImage's FullScreen leave style 14, which leaves the canvas
+ * unhidden over NowPlaying_Idle) before taking Brightness's slide styles for
+ * every list kind a core screen opens from. The bank's copy is changed in
+ * place, before the template is built from it. */
 static void slide_like_brightness(uint32_t id)
 {
     static const uint8_t kinds[] = {LayoutKind_Menu, LayoutKind_SplitList, LayoutKind_List};
@@ -80,6 +83,16 @@ static void slide_like_brightness(uint32_t id)
     struct core_block block;
     if (!from || !copy || !core_block_at(copy, 0, &block))
         return;
+    for (uint32_t kind = 0; kind <= LayoutKind_System; kind++) {
+        uint8_t *to = style_record(copy, kind);
+        if (!to)
+            return;
+        for (uint32_t b = 0; b < 2; b++) {
+            to[TemplateStyle_enter + b] = 0xff;
+            to[TemplateStyle_leave + b] = 0xff;
+            to[TemplateStyle_shared + b] = 0xff;
+        }
+    }
     for (uint32_t i = 0; i < sizeof kinds; i++) {
         uint8_t *to = style_record(copy, kinds[i]);
         if (!to)

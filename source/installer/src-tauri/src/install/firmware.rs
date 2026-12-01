@@ -102,7 +102,7 @@ pub(super) fn assemble(
     };
     job.emit("Validating Apple firmware", None);
     let prepared = PreparedInputs::from_plaintext(ipsw, &osos, &aupd)?;
-    job.stage("assemble", "Preparing RepriseOS")?;
+    job.stage("assemble", "Preparing RevisionOS")?;
     let artifacts = assembly::assemble_with_hardware_policy(
         bundle,
         &prepared.apple_inputs()?,

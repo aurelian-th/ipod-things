@@ -12,7 +12,13 @@ import {
 
 globalThis.window = { crypto: globalThis.crypto };
 globalThis.isTauri = true;
-const available = { current_version: "0.1.1", version: "0.1.2", mode: "automatic" };
+const available = {
+  current_version: "0.3.1",
+  version: "0.3.2",
+  mode: "automatic",
+  release_url: "https://github.com/aurelian-th/ipod-things/releases",
+  release_notes: "Classic desktop Store UI",
+};
 
 test("automatic updates serialize requests, report progress and recover from failure", async () => {
   let finishCheck;

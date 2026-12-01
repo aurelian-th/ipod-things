@@ -37,12 +37,24 @@ export interface FirmwareCatalog {
   files: Record<string, FirmwareFile>;
 }
 
+export interface ExtensionVersion {
+  version: string;
+  date?: string;
+  changelog?: string;
+  api: string;
+  file: string;
+  bytes: number;
+  sha256: string;
+  url: string;
+}
+
 export interface ExtensionItem {
   id: string;
   name: string;
   type: ExtensionType;
   version: string;
   author: string;
+  note?: string;
   stability: string;
   api: string;
   default_enabled: boolean;
@@ -53,6 +65,8 @@ export interface ExtensionItem {
   bytes: number;
   sha256: string;
   url: string;
+  icon?: string | null;
+  versions?: ExtensionVersion[];
   source_repo?: string | null;
   source_url?: string | null;
 }
@@ -65,6 +79,14 @@ export interface BundleFile {
   url: string;
 }
 
+export interface BundleVersion {
+  version: string;
+  date?: string;
+  changelog?: string;
+  total_bytes: number;
+  files: BundleFile[];
+}
+
 export interface BundleItem {
   id: string;
   folder: string;
@@ -72,27 +94,49 @@ export interface BundleItem {
   name: string;
   version: string;
   author: string;
+  note?: string;
   description: string;
   changelog: string;
+  icon?: string | null;
   total_bytes: number;
   files: BundleFile[];
+  versions?: BundleVersion[];
   source_repo?: string | null;
   source_url?: string | null;
 }
 
 export interface RepoSourceStatus {
   repo: string;
+  name?: string | null;
+  description?: string | null;
+  icon?: string | null;
+  maintainer?: string | null;
+  website?: string | null;
   url: string;
+  official?: boolean;
   ok: boolean;
   error?: string | null;
   added_extensions: number;
   added_games: number;
   added_apps: number;
+  total_extensions?: number;
+  total_games?: number;
+  total_apps?: number;
+  skipped_duplicates?: number;
+  skipped_incompatible?: number;
+  extensions?: ExtensionItem[];
+  games?: BundleItem[];
+  apps?: BundleItem[];
 }
 
 export interface Catalog {
   schema: number;
   repo: string;
+  repo_name?: string | null;
+  repo_description?: string | null;
+  repo_icon?: string | null;
+  maintainer?: string | null;
+  website?: string | null;
   branch: string;
   backbone_disclaimer: string;
   custom_build_notice: string;
@@ -107,21 +151,53 @@ export interface Catalog {
 
 export const CUSTOM_REPOS_STORAGE_KEY = "revisionos.custom_repos.v1";
 
+const VALID_REPO_SEGMENT = /^[A-Za-z0-9_.-]+$/;
+
 export function normalizeRepoInput(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) {
-    throw new Error("Enter a repository (owner/repo[@branch]) or HTTPS catalog.json URL.");
-  }
-  if (trimmed.startsWith("https://")) {
-    if (!trimmed.endsWith(".json")) {
-      throw new Error("Custom HTTPS URL must point to a .json catalog file.");
-    }
-    return trimmed;
+    throw new Error(
+      "Enter a repository (owner/repo[@branch]), GitHub URL, or HTTPS catalog.json URL.",
+    );
   }
   if (trimmed.startsWith("http://")) {
     throw new Error("Only HTTPS catalog URLs are allowed.");
   }
-  const clean = trimmed.replace(/^https:\/\/github\.com\//, "").replace(/\/+$/, "");
+  if (trimmed.startsWith("https://")) {
+    if (trimmed.endsWith(".json")) {
+      return trimmed;
+    }
+    if (trimmed.startsWith("https://github.com/")) {
+      const ghParts = trimmed
+        .slice("https://github.com/".length)
+        .replace(/\/+$/, "")
+        .split("/")
+        .filter(Boolean);
+      let owner = "";
+      let repo = "";
+      let branch = "main";
+      if (ghParts.length === 2) {
+        [owner, repo] = ghParts;
+      } else if (ghParts.length === 4 && ghParts[2] === "tree") {
+        owner = ghParts[0];
+        repo = ghParts[1];
+        branch = ghParts[3];
+      } else {
+        throw new Error(`Unsupported GitHub repository URL: ${trimmed}`);
+      }
+      repo = repo.replace(/\.git$/, "");
+      if (
+        !VALID_REPO_SEGMENT.test(owner) ||
+        !VALID_REPO_SEGMENT.test(repo) ||
+        !VALID_REPO_SEGMENT.test(branch)
+      ) {
+        throw new Error("Repository name or branch contains invalid characters.");
+      }
+      return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/catalog.json`;
+    }
+    throw new Error("Custom HTTPS URL must point to a .json catalog file.");
+  }
+  const clean = trimmed.replace(/\/+$/, "");
   const atIdx = clean.indexOf("@");
   const repoPart = atIdx >= 0 ? clean.slice(0, atIdx) : clean;
   const branch = atIdx >= 0 ? clean.slice(atIdx + 1).trim() : "main";
@@ -130,13 +206,20 @@ export function normalizeRepoInput(raw: string): string {
   }
   const segments = repoPart.split("/");
   if (segments.length !== 2 || !segments[0] || !segments[1]) {
-    throw new Error("Use owner/repo, owner/repo@branch, or https://.../catalog.json.");
+    throw new Error(
+      "Use owner/repo, owner/repo@branch, https://github.com/owner/repo, or https://.../catalog.json.",
+    );
   }
-  const validSegment = /^[A-Za-z0-9_.-]+$/;
-  if (!validSegment.test(segments[0]) || !validSegment.test(segments[1]) || !validSegment.test(branch)) {
+  const owner = segments[0];
+  const repo = segments[1].replace(/\.git$/, "");
+  if (
+    !VALID_REPO_SEGMENT.test(owner) ||
+    !VALID_REPO_SEGMENT.test(repo) ||
+    !VALID_REPO_SEGMENT.test(branch)
+  ) {
     throw new Error("Repository name or branch contains invalid characters.");
   }
-  return `https://raw.githubusercontent.com/${segments[0]}/${segments[1]}/${branch}/catalog.json`;
+  return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/catalog.json`;
 }
 
 export function isApiCompatible(itemApi: string, coreApi: string): boolean {
@@ -250,20 +333,32 @@ export interface MigrationReport {
 }
 
 export type StoreAction =
-  | { action: "install_extension"; id: string }
-  | { action: "update_extension"; id: string }
+  | { action: "install_extension"; id: string; version?: string; source_url?: string }
+  | { action: "update_extension"; id: string; version?: string; source_url?: string }
   | { action: "remove_extension"; id: string }
-  | { action: "install_game"; id: string }
-  | { action: "update_game"; id: string }
+  | { action: "install_game"; id: string; version?: string; source_url?: string }
+  | { action: "update_game"; id: string; version?: string; source_url?: string }
   | { action: "remove_game"; id: string }
-  | { action: "install_app"; id: string }
-  | { action: "update_app"; id: string }
+  | { action: "install_app"; id: string; version?: string; source_url?: string }
+  | { action: "update_app"; id: string; version?: string; source_url?: string }
   | { action: "remove_app"; id: string };
 
 export type ItemStatus =
   | { status: "up_to_date"; installed: string }
   | { status: "update_available"; installed: string; latest: string }
   | { status: "not_installed" };
+
+export type VersionActionKind =
+  | "installed"
+  | "update"
+  | "downgrade"
+  | "reinstall"
+  | "install";
+
+export type StorePackageRef =
+  | { kind: "extension"; item: ExtensionItem }
+  | { kind: "game"; item: BundleItem }
+  | { kind: "app"; item: BundleItem };
 
 export interface UpdateCandidate {
   kind: "extension" | "game" | "app";
@@ -272,12 +367,145 @@ export interface UpdateCandidate {
   installedVersion: string;
   latestVersion: string;
   changelog: string;
+  sourceUrl?: string | null;
 }
 
 export interface ContentSelection {
   extensions: string[];
   games: string[];
   apps: string[];
+}
+
+export function getExtensionVersions(item: ExtensionItem): ExtensionVersion[] {
+  if (item.versions && item.versions.length > 0) {
+    return item.versions;
+  }
+  return [
+    {
+      version: item.version,
+      date: "",
+      changelog: item.changelog,
+      api: item.api,
+      file: item.file,
+      bytes: item.bytes,
+      sha256: item.sha256,
+      url: item.url,
+    },
+  ];
+}
+
+export function getBundleVersions(item: BundleItem): BundleVersion[] {
+  if (item.versions && item.versions.length > 0) {
+    return item.versions;
+  }
+  return [
+    {
+      version: item.version,
+      date: "",
+      changelog: item.changelog,
+      total_bytes: item.total_bytes,
+      files: item.files,
+    },
+  ];
+}
+
+export function classifyVersionAction(
+  installedVersion: string | null,
+  installedSha256: string | null,
+  targetVersion: string,
+  targetSha256?: string | null,
+): VersionActionKind {
+  if (!installedVersion) return "install";
+  const cmp = compareVersions(installedVersion, targetVersion);
+  if (cmp < 0) return "update";
+  if (cmp > 0) return "downgrade";
+  if (targetSha256 && installedSha256 && installedSha256 !== targetSha256) {
+    return "reinstall";
+  }
+  return "installed";
+}
+
+export function getCatalogPackagesForSource(
+  catalog: Catalog,
+  sourceRepoFilter?: string | null,
+): { extensions: ExtensionItem[]; games: BundleItem[]; apps: BundleItem[] } {
+  if (!sourceRepoFilter) {
+    return {
+      extensions: catalog.extensions,
+      games: catalog.games,
+      apps: catalog.apps,
+    };
+  }
+  const src = catalog.sources?.find(
+    (s) => s.repo === sourceRepoFilter || s.url === sourceRepoFilter,
+  );
+  if (src && !src.official) {
+    const srcExts = src.extensions ?? [];
+    const srcGames = src.games ?? [];
+    const srcApps = src.apps ?? [];
+    const hasEmbedded = srcExts.length > 0 || srcGames.length > 0 || srcApps.length > 0;
+    const isEmptySource =
+      (src.total_extensions ?? 0) === 0 &&
+      (src.total_games ?? 0) === 0 &&
+      (src.total_apps ?? 0) === 0 &&
+      src.added_extensions === 0 &&
+      src.added_games === 0 &&
+      src.added_apps === 0;
+    if (hasEmbedded || isEmptySource) {
+      return {
+        extensions: srcExts,
+        games: srcGames,
+        apps: srcApps,
+      };
+    }
+  }
+  const targetRepo = src?.repo ?? sourceRepoFilter;
+  return {
+    extensions: catalog.extensions.filter(
+      (item) => (item.source_repo ?? catalog.repo) === targetRepo,
+    ),
+    games: catalog.games.filter(
+      (item) => (item.source_repo ?? catalog.repo) === targetRepo,
+    ),
+    apps: catalog.apps.filter(
+      (item) => (item.source_repo ?? catalog.repo) === targetRepo,
+    ),
+  };
+}
+
+export function searchStorePackages(
+  catalog: Catalog,
+  query: string,
+  sourceRepoFilter?: string | null,
+): StorePackageRef[] {
+  const q = query.trim().toLowerCase();
+  const scoped = getCatalogPackagesForSource(catalog, sourceRepoFilter);
+  const matchesText = (fields: (string | undefined | null)[]) =>
+    !q || fields.some((f) => (f ?? "").toLowerCase().includes(q));
+
+  const out: StorePackageRef[] = [];
+  for (const item of scoped.extensions) {
+    if (
+      matchesText([item.name, item.id, item.author, item.description, item.note, item.type, item.source_repo])
+    ) {
+      out.push({ kind: "extension", item });
+    }
+  }
+  for (const item of scoped.games) {
+    if (
+      matchesText([item.name, item.id, item.author, item.description, item.note, "games", item.source_repo])
+    ) {
+      out.push({ kind: "game", item });
+    }
+  }
+  for (const item of scoped.apps) {
+    if (
+      matchesText([item.name, item.id, item.author, item.description, item.note, "apps", item.source_repo])
+    ) {
+      out.push({ kind: "app", item });
+    }
+  }
+  return out;
 }
 
 export function compareVersions(a: string, b: string): number {
@@ -341,6 +569,7 @@ export function computeUpdatesAvailable(catalog: Catalog, scan: IpodScan | null)
         installedVersion: st.installed,
         latestVersion: st.latest,
         changelog: ext.changelog,
+        ...(ext.source_url ? { sourceUrl: ext.source_url } : {}),
       });
     }
   }
@@ -354,6 +583,7 @@ export function computeUpdatesAvailable(catalog: Catalog, scan: IpodScan | null)
         installedVersion: st.installed,
         latestVersion: st.latest,
         changelog: game.changelog,
+        ...(game.source_url ? { sourceUrl: game.source_url } : {}),
       });
     }
   }
@@ -367,6 +597,7 @@ export function computeUpdatesAvailable(catalog: Catalog, scan: IpodScan | null)
         installedVersion: st.installed,
         latestVersion: st.latest,
         changelog: app.changelog,
+        ...(app.source_url ? { sourceUrl: app.source_url } : {}),
       });
     }
   }
@@ -375,9 +606,10 @@ export function computeUpdatesAvailable(catalog: Catalog, scan: IpodScan | null)
 
 export function buildUpdateAllActions(catalog: Catalog, scan: IpodScan): StoreAction[] {
   return computeUpdatesAvailable(catalog, scan).map((u) => {
-    if (u.kind === "extension") return { action: "update_extension", id: u.id };
-    if (u.kind === "game") return { action: "update_game", id: u.id };
-    return { action: "update_app", id: u.id };
+    const src = u.sourceUrl ? { source_url: u.sourceUrl } : {};
+    if (u.kind === "extension") return { action: "update_extension", id: u.id, ...src };
+    if (u.kind === "game") return { action: "update_game", id: u.id, ...src };
+    return { action: "update_app", id: u.id, ...src };
   });
 }
 

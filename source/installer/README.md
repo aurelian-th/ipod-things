@@ -1,10 +1,11 @@
-# RevisionOS Installer
+# Revision Manager
 
-Desktop installer and mini app store for RevisionOS on the iPod Classic 7th Generation (`MC297LL/A`, RetailOS 2.0.5).
+Desktop manager, installer, and music sync app for RevisionOS on the iPod Classic 7th Generation (`MC297LL/A`, RetailOS 2.0.5).
 
 ## Features
 
-- **Install or reapply RevisionOS:** Guides users through Apple 2.0.5 IPSW verification, custom `revola.bin` and `loader.bin` assembly, NOR backup, extension/homebrew selection, and DFU installation.
+- **Install or update RevisionOS:** Guides users through Apple 2.0.5 IPSW verification, custom `revola.bin` and `loader.bin` assembly, NOR backup, extension/homebrew selection, and DFU installation.
+- **Music sync:** Drag and drop or browse `.flac`, `.m4a`, `.mp3`, `.wav`, and `.aiff` files or folders to copy audio onto `/iPod_Control/Music/F00..F49`, generate Classic RGB565 cover thumbnails (`ArtworkDB`), update `iTunesDB` with sorted browse tables, and sign `hash58` without iTunes.
 - **Migrate from RepriseOS or RevolaOS:** Automatically detects existing RepriseOS (`/osos-cfw.bin`, `/iPod_Control/Games_RO/`) or legacy root RevolaOS (`/revola.bin`, `/loader.bin`) layouts, copies games into `/Revola/Games/`, installs/updates extensions (including `homebrew.rvx`), and imports existing selections into the DFU installer.
 - **Extension and homebrew selection:** Filter extensions by category (`Audio`, `Customization`, `Media`, `Utility`, `Connectivity`, `Developer`), choose presets (`Recommended`, `Minimal`, `Select all`), import from a connected iPod, and bundle games (`Doodle Jump`, `2048`) and apps (`Dice`) with automatic `homebrew.rvx` inclusion.
 - **Store and updates:** Fetches `catalog.json` from `aurelian-th/ipod-things`, highlights what is new and version bumps on a connected Disk Mode iPod, and installs, updates, or removes extensions, games, apps, and `revola.bin` in place.

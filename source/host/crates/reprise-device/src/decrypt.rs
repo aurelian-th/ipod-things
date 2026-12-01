@@ -142,9 +142,43 @@ impl<T: Transport> Dfu<T> {
                 } else {
                     &tail_code
                 };
-                let output = self
-                    .aes_exchange(block, &iv, code)
-                    .map_err(|e| invalid(format!("AES at input offset {offset:#x}: {e}")))?;
+                let mut output = None;
+                let mut last_error = None;
+                for attempt in 0..3u8 {
+                    match self.aes_exchange(block, &iv, code) {
+                        Ok(bytes) => {
+                            output = Some(bytes);
+                            break;
+                        }
+                        Err(err) if crate::dfu::is_retryable_dfu_error(&err) => {
+                            last_error = Some(err);
+                            if attempt < 2 {
+                                match self.recover_after_usb_error(attempt) {
+                                    Ok(()) => {}
+                                    Err(rec_err)
+                                        if crate::dfu::is_retryable_dfu_error(&rec_err) => {}
+                                    Err(rec_err) => {
+                                        return Err(invalid(format!(
+                                            "AES at input offset {offset:#x}: {rec_err}"
+                                        )));
+                                    }
+                                }
+                            }
+                        }
+                        Err(err) => {
+                            return Err(invalid(format!("AES at input offset {offset:#x}: {err}")));
+                        }
+                    }
+                }
+                let output = match output {
+                    Some(bytes) => bytes,
+                    None => {
+                        return Err(invalid(format!(
+                            "AES at input offset {offset:#x}: {}",
+                            last_error.expect("retry loop records timeout or pipe error")
+                        )));
+                    }
+                };
                 if reference.is_some_and(|r| output != r[offset..offset + block.len()]) {
                     return Err(invalid(format!(
                         "Plaintext reference mismatch at input offset {offset:#x}"
@@ -177,7 +211,14 @@ impl<T: Transport> Dfu<T> {
             };
             Ok(Decrypted { plaintext, report })
         })();
-        match (operation, self.idle()) {
+        let cleanup = match self.idle() {
+            Ok(()) => Ok(()),
+            Err(err) if crate::dfu::is_retryable_dfu_error(&err) => {
+                self.recover_rom_clean_after_usb_error(0)
+            }
+            Err(err) => Err(err),
+        };
+        match (operation, cleanup) {
             (Ok(mut output), Ok(())) => {
                 output.report.cleanup = Cleanup::Idle;
                 Ok(output)
