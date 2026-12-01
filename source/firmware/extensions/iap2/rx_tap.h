@@ -12,6 +12,11 @@
 #define IAP2_HID_FS_MAX_REPORT_LEN 64U
 #define IAP2_RX_TAP_REASM_CAPACITY IAP2_LINK_MAX_RX_PACKET
 
+#define IAP2_MAL_STAGE_NONE  0U
+#define IAP2_MAL_STAGE_REASM 1U
+#define IAP2_MAL_STAGE_LINK  2U
+#define IAP2_MAL_SAMPLE_MAX  24U
+
 /*
  * Apple iPod HID report table row (8 bytes, little-endian in Apple DRAM).
  * Terminated by body_size == 0.
@@ -42,6 +47,10 @@ struct iap2_rx_stats {
     uint32_t rx_bad_checksum;
     uint32_t rx_malformed;
     uint32_t tx_queued_events;
+    uint8_t last_mal_stage;
+    uint8_t last_mal_status;
+    uint16_t last_mal_len;
+    uint8_t last_mal_bytes[IAP2_MAL_SAMPLE_MAX];
 };
 
 struct iap2_link_summary {

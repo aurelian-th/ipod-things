@@ -21,6 +21,11 @@ static void clear_rx_stats(struct iap2_rx_stats *stats)
     stats->rx_bad_checksum = 0;
     stats->rx_malformed = 0;
     stats->tx_queued_events = 0;
+    stats->last_mal_stage = IAP2_MAL_STAGE_NONE;
+    stats->last_mal_status = 0;
+    stats->last_mal_len = 0;
+    for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++)
+        stats->last_mal_bytes[i] = 0;
 }
 
 static void clear_link_summary(struct iap2_link_summary *summary)
@@ -354,7 +359,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.0\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.1\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_connected,
@@ -447,6 +452,19 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
                     (unsigned)snap->bad_bytes[5],
                     (unsigned)snap->bad_bytes[6],
                     (unsigned)snap->bad_bytes[7]);
+    }
+
+    if (rx->last_mal_stage != IAP2_MAL_STAGE_NONE) {
+        size_t n = rx->last_mal_len;
+        if (n > IAP2_MAL_SAMPLE_MAX)
+            n = IAP2_MAL_SAMPLE_MAX;
+        APPEND_DIAG(buf, pos, cap, "LastMal: st=%u/%u len=%u b=",
+                    (unsigned)rx->last_mal_stage,
+                    (unsigned)rx->last_mal_status,
+                    (unsigned)rx->last_mal_len);
+        for (size_t i = 0; i < n; i++)
+            APPEND_DIAG(buf, pos, cap, "%02x", (unsigned)rx->last_mal_bytes[i]);
+        APPEND_DIAG(buf, pos, cap, "\r\n");
     }
 
     return pos;

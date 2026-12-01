@@ -1797,6 +1797,69 @@ static void test_retransmit_ack_bounds_and_deferred_cleanup(void)
     printf("PASS: test_retransmit_ack_bounds_and_deferred_cleanup\n");
 }
 
+static void test_multi_ea_syn_large_session_list_and_rst_ack(void)
+{
+    /* 1. Multi-EA SYN with duplicate type 2 (External Accessory) + RST|ACK */
+    struct iap2_link link;
+    assert(iap2_link_init(&link, 8192) == IAP2_STATUS_OK);
+    iap2_link_handle_probe(&link);
+    const uint8_t *tx_buf = NULL;
+    size_t tx_sz = 0;
+    assert(iap2_link_peek_tx(&link, &tx_buf, &tx_sz) == IAP2_STATUS_OK);
+    assert(iap2_link_finish_tx(&link, true) == IAP2_STATUS_OK);
+
+    const uint8_t syn_multi_ea[] = {
+        1, 4, 0x04, 0x00, 0x03, 0xE8, 0x00, 0x64, 30, 3,
+        10, 0, 1, /* session 10: control (type 0) */
+        11, 1, 1, /* session 11: file transfer (type 1) */
+        12, 2, 1, /* session 12: external accessory #1 (type 2) */
+        13, 2, 1  /* session 13: external accessory #2 (type 2) */
+    };
+    uint8_t wire[160];
+    size_t wire_len = 0;
+    struct iap2_link_rx_result rx;
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN, 0x30, 0, 0,
+                      syn_multi_ea, sizeof(syn_multi_ea), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(rx.packet_handled && link.synced);
+    assert(link.control_session == 10 && link.file_session == 11);
+
+    assert(iap2_link_peek_tx(&link, &tx_buf, &tx_sz) == IAP2_STATUS_OK);
+    struct iap2_packet_view syn_ack;
+    assert(iap2_decode_packet(tx_buf, tx_sz, &syn_ack) == IAP2_STATUS_OK);
+    assert(syn_ack.payload_len == 16); /* control + file transfer only */
+    assert(syn_ack.payload[10] == 10 && syn_ack.payload[11] == 0);
+    assert(syn_ack.payload[13] == 11 && syn_ack.payload[14] == 1);
+    assert(iap2_link_finish_tx(&link, true) == IAP2_STATUS_OK);
+
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_ACK, 0x31, 1, 0, NULL, 0, &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(iap2_link_is_up(&link));
+
+    /* RST|ACK on session 0 resets link cleanly */
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_RST | IAP2_CTL_ACK, 0x32, 1, 0,
+                      NULL, 0, &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(rx.packet_handled);
+    assert(!iap2_link_is_up(&link));
+    assert(link.state == IAP2_LINK_STATE_DOWN);
+
+    /* 2. Large SYN > 48 bytes (16 sessions: 10 + 16*3 = 58 bytes) */
+    uint8_t syn_large[58] = {1, 4, 0x04, 0x00, 0x03, 0xE8, 0x00, 0x64, 5, 2};
+    for (uint8_t i = 0; i < 16; i++) {
+        size_t off = 10 + (size_t)i * 3U;
+        syn_large[off] = (uint8_t)(0x10U + i);
+        syn_large[off + 1] = (i < 2U) ? i : 2U;
+        syn_large[off + 2] = 1U;
+    }
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN, 0x40, 0, 0,
+                      syn_large, sizeof(syn_large), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(rx.packet_handled && link.control_session == 0x10U && link.file_session == 0x11U);
+
+    printf("PASS: test_multi_ea_syn_large_session_list_and_rst_ack\n");
+}
+
 int main(void)
 {
     test_probe_lifecycle();
@@ -1841,7 +1904,8 @@ int main(void)
     test_cack_borrow_timing_and_zero_timestamp();
 
     test_retransmit_ack_bounds_and_deferred_cleanup();
+    test_multi_ea_syn_large_session_list_and_rst_ack();
 
-    printf("\nALL IAP2 LINK TESTS PASSED (36 SUITES).\n");
+    printf("\nALL IAP2 LINK TESTS PASSED (37 SUITES).\n");
     return 0;
 }

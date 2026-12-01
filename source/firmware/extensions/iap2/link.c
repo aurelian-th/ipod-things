@@ -196,7 +196,7 @@ static iap2_status_t take_syn(struct iap2_link *link,
                               const uint8_t *payload,
                               size_t payload_len)
 {
-    if (payload_len < IAP2_LINK_SYN_FIXED_LEN || payload_len > IAP2_LINK_SYN_ACK_MAX) {
+    if (payload_len < IAP2_LINK_SYN_FIXED_LEN || payload_len > IAP2_LINK_SYN_MAX) {
         return IAP2_STATUS_MALFORMED;
     }
     if ((payload_len - IAP2_LINK_SYN_FIXED_LEN) % 3 != 0) {
@@ -222,8 +222,8 @@ static iap2_status_t take_syn(struct iap2_link *link,
     bool has_ctrl = false;
     uint8_t ctrl_id = 0;
     uint8_t file_id = 0;
-    uint8_t seen_ids[16];
-    uint8_t seen_types[16];
+    uint8_t seen_ids[32];
+    uint8_t seen_types[32];
 
     for (size_t s = 0; s < num_sessions; s++) {
         size_t off = IAP2_LINK_SYN_FIXED_LEN + s * 3;
@@ -234,7 +234,10 @@ static iap2_status_t take_syn(struct iap2_link *link,
             return IAP2_STATUS_MALFORMED;
         }
         for (size_t k = 0; k < s; k++) {
-            if (seen_ids[k] == s_id || seen_types[k] == s_type) {
+            if (seen_ids[k] == s_id) {
+                return IAP2_STATUS_MALFORMED;
+            }
+            if ((s_type == 0 || s_type == 1) && seen_types[k] == s_type) {
                 return IAP2_STATUS_MALFORMED;
             }
         }
@@ -417,7 +420,8 @@ iap2_status_t iap2_link_receive_packet(struct iap2_link *link,
     }
 
     if (control & IAP2_CTL_RST) {
-        if (control != IAP2_CTL_RST || session != 0 || view.payload_len != 0) {
+        if ((control != IAP2_CTL_RST && control != (IAP2_CTL_RST | IAP2_CTL_ACK)) ||
+            session != 0 || view.payload_len != 0) {
             return IAP2_STATUS_MALFORMED;
         }
         iap2_link_reset(link);

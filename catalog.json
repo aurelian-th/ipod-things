@@ -35,9 +35,9 @@
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.2.0",
-      "summary": "Handled iAP2 vendor EP0 0x53 reads, accepted short or unpadded HID Output reports and wValue low byte 0x00, logged vendor requests and LastBad HID diagnostics, and updated stereo compatibility notes.",
-      "version": "1.2.0"
+      "title": "Car Audio 1.2.1",
+      "summary": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
+      "version": "1.2.1"
     },
     {
       "id": "lyrics",
@@ -696,29 +696,39 @@
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
       "api": "1.74",
       "default_enabled": true,
       "requires_custom_core": true,
-      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3 and UConnect 4; testing in progress on Honda, Alpine, Suzuki, and Mercedes-Benz systems.",
-      "changelog": "Handled iAP2 vendor EP0 0x53 reads, accepted short or unpadded HID Output reports and wValue low byte 0x00, logged vendor requests and LastBad HID diagnostics, and updated stereo compatibility notes.",
+      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; testing in progress on Subaru, Alpine, Suzuki, and Mercedes-Benz systems.",
+      "changelog": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 52204,
-      "sha256": "24d3f4ae21790bff4aeaafad0261b6d8b1c44035d4886e2ac262f3a57bef70ec",
+      "bytes": 52596,
+      "sha256": "dce3c5c8d60bd287aee09fa5d28dfb237743a767ec855bf3aceecdaeb621b862",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
+        {
+          "version": "1.2.1",
+          "date": "2026-12-01",
+          "changelog": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
+          "api": "1.74",
+          "file": "Extensions/iap2.rvx",
+          "bytes": 52596,
+          "sha256": "dce3c5c8d60bd287aee09fa5d28dfb237743a767ec855bf3aceecdaeb621b862",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
+        },
         {
           "version": "1.2.0",
           "date": "2026-11-26",
           "changelog": "Handled iAP2 vendor EP0 0x53 reads, accepted short or unpadded HID Output reports and wValue low byte 0x00, logged vendor requests and LastBad HID diagnostics, and updated stereo compatibility notes.",
           "api": "1.74",
-          "file": "Extensions/iap2.rvx",
+          "file": "Archive/Extensions/iap2/iap2-1.2.0.rvx",
           "bytes": 52204,
           "sha256": "24d3f4ae21790bff4aeaafad0261b6d8b1c44035d4886e2ac262f3a57bef70ec",
-          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Archive/Extensions/iap2/iap2-1.2.0.rvx"
         },
         {
           "version": "1.1.0",

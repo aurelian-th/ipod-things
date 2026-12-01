@@ -139,6 +139,20 @@ bool iap2_hid_lookup_report_len(const struct iap2_hid_report_row *table,
     return false;
 }
 
+static void record_malformed(struct iap2_rx_tap *tap,
+                             uint8_t stage,
+                             iap2_status_t st,
+                             const uint8_t *data,
+                             size_t len)
+{
+    tap->stats.last_mal_stage = stage;
+    tap->stats.last_mal_status = (uint8_t)st;
+    tap->stats.last_mal_len = (len > 0xFFFFU) ? 0xFFFFU : (uint16_t)len;
+    for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++) {
+        tap->stats.last_mal_bytes[i] = (data != NULL && i < len) ? data[i] : 0U;
+    }
+}
+
 static iap2_tap_action_t handle_assembled_packet(
     struct iap2_rx_tap *tap,
     const struct iap2_assembled_packet *pkt)
@@ -146,6 +160,7 @@ static iap2_tap_action_t handle_assembled_packet(
     if (pkt->type == IAP2_PACKET_TYPE_PROBE) {
         iap2_status_t st = iap2_link_handle_probe(&tap->link);
         if (st != IAP2_STATUS_OK) {
+            record_malformed(tap, IAP2_MAL_STAGE_LINK, st, pkt->data, pkt->len);
             tap->stats.rx_malformed++;
             iap2_rx_tap_sync_summary(&tap->link, &tap->summary);
             return IAP2_TAP_DROP_ERROR;
@@ -173,6 +188,7 @@ static iap2_tap_action_t handle_assembled_packet(
             return IAP2_TAP_DROP_ERROR;
         }
         if (st != IAP2_STATUS_OK) {
+            record_malformed(tap, IAP2_MAL_STAGE_LINK, st, pkt->data, pkt->len);
             tap->stats.rx_malformed++;
             iap2_rx_tap_sync_summary(&tap->link, &tap->summary);
             return IAP2_TAP_DROP_ERROR;
@@ -204,6 +220,8 @@ static iap2_tap_action_t handle_assembled_packet(
         return IAP2_TAP_CLAIMED_ACK;
     }
 
+    record_malformed(tap, IAP2_MAL_STAGE_LINK, IAP2_STATUS_MALFORMED,
+                     pkt->data, pkt->len);
     tap->stats.rx_malformed++;
     iap2_rx_tap_sync_summary(&tap->link, &tap->summary);
     return IAP2_TAP_DROP_ERROR;
@@ -300,6 +318,7 @@ iap2_tap_action_t iap2_rx_tap_process_report(
     case IAP2_STATUS_BUFFER_TOO_SMALL:
     case IAP2_STATUS_INVALID_ARG:
     default:
+        record_malformed(tap, IAP2_MAL_STAGE_REASM, st, report, report_len);
         iap2_reassembler_reset(&tap->reasm);
         tap->stats.rx_malformed++;
         return IAP2_TAP_DROP_ERROR;

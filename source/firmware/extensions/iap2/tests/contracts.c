@@ -779,7 +779,7 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.2.0") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.2.1") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
     assert(strstr(report, "Vendor:") != NULL);
@@ -889,14 +889,20 @@ static void test_ep0_vendor_and_uconnect_quirks(void)
 
     struct iap2_diag_snapshot snap;
     read_ui_snapshot(&snap);
+    snap.rx_stats.last_mal_stage = IAP2_MAL_STAGE_LINK;
+    snap.rx_stats.last_mal_status = IAP2_STATUS_MALFORMED;
+    snap.rx_stats.last_mal_len = 28U;
+    for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++)
+        snap.rx_stats.last_mal_bytes[i] = (uint8_t)i;
     char report[1024];
     size_t rlen = iap2_format_diag_report(&snap, report, sizeof(report));
     assert(rlen > 0U && rlen < sizeof(report));
     assert(strstr(report, "Vendor: 53=2 51=1") != NULL);
     assert(strstr(report, "LastBad: r=2 hs=1 wv=0201 len=8/64 b=0200ff550200ee10") != NULL);
+    assert(strstr(report, "LastMal: st=2/4 len=28 b=00010203") != NULL);
 
     assert(hid_deact(hid, NULL) == 0U);
-    puts("  [PASS] EP0 vendor 0x53/0x51 hooks, wValue=0x00, & LastBad diag verified");
+    puts("  [PASS] EP0 vendor 0x53/0x51 hooks, wValue=0x00, & LastBad/LastMal diag verified");
 }
 
 int main(void)

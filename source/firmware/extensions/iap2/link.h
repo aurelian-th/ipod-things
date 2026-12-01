@@ -17,6 +17,7 @@
 #define IAP2_LINK_MAX_SLOTS      4
 #define IAP2_LINK_MAX_PACKET     1024
 #define IAP2_LINK_SYN_ACK_MAX    48
+#define IAP2_LINK_SYN_MAX        96
 #define IAP2_LINK_MAX_RX_PACKET  8192
 #define IAP2_LINK_SYN_FIXED_LEN  10
 #define IAP2_LINK_MIN_RX_PACKET  (IAP2_HEADER_LEN + IAP2_LINK_SYN_ACK_MAX + 1)
@@ -131,7 +132,7 @@ struct iap2_link {
     uint8_t syn_ack_payload[IAP2_LINK_SYN_ACK_MAX];
     size_t syn_ack_len;
 
-    uint8_t last_syn_payload[IAP2_LINK_SYN_ACK_MAX];
+    uint8_t last_syn_payload[IAP2_LINK_SYN_MAX];
     size_t last_syn_len;
     uint8_t last_syn_seq;
 

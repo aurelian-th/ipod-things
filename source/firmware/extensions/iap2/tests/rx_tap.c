@@ -521,6 +521,52 @@ static void test_short_unpadded_and_unlisted_reports(void)
     assert_zero_tx_in_flight(&tap);
 }
 
+static void test_last_malformed_capture_and_persistence(void)
+{
+    struct iap2_rx_tap tap;
+    uint8_t report[64];
+    uint8_t pkt[32];
+    size_t pkt_len = 0;
+
+    assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
+
+    /* 1. Link-layer rejection (e.g., SYN missing control session) captures IAP2_MAL_STAGE_LINK */
+    static const uint8_t bad_syn[] = {
+        1, 4, 0x04, 0x00, 0x00, 0x64, 0x00, 0x32, 2, 3,
+        1, 1, 1 /* File Transfer only, no Control session */
+    };
+    assert(iap2_encode_packet(pkt, sizeof(pkt), IAP2_CTL_SYN, 0x10, 0, 0,
+                              bad_syn, sizeof(bad_syn), &pkt_len) == IAP2_STATUS_OK);
+    wrap_single_report(report, 2U + pkt_len, 0x13, 0x00, pkt, pkt_len);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10,
+                                      IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 2U + pkt_len) == IAP2_TAP_DROP_ERROR);
+    assert(tap.stats.rx_malformed == 1U);
+    assert(tap.stats.last_mal_stage == IAP2_MAL_STAGE_LINK);
+    assert(tap.stats.last_mal_status == IAP2_STATUS_MALFORMED);
+    assert(tap.stats.last_mal_len == pkt_len);
+    assert(memcmp(tap.stats.last_mal_bytes, pkt,
+                  pkt_len < IAP2_MAL_SAMPLE_MAX ? pkt_len : IAP2_MAL_SAMPLE_MAX) == 0);
+
+    /* Persists across disconnect so post-unplug diagnostics retain LastMal */
+    iap2_rx_tap_disconnect(&tap);
+    assert(tap.stats.last_mal_stage == IAP2_MAL_STAGE_LINK);
+    assert(tap.stats.last_mal_len == pkt_len);
+
+    /* 2. Reassembler rejection captures IAP2_MAL_STAGE_REASM and raw HID report bytes */
+    assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
+    static const uint8_t probe_bytes[6] = { 0xFF, 0x55, 0x02, 0x00, 0xEE, 0x10 };
+    wrap_single_report(report, 20, 0x12, 0x00, probe_bytes, sizeof(probe_bytes));
+    report[10] = 0xAA;
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10,
+                                      IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 20) == IAP2_TAP_DROP_ERROR);
+    assert(tap.stats.last_mal_stage == IAP2_MAL_STAGE_REASM);
+    assert(tap.stats.last_mal_status == IAP2_STATUS_MALFORMED);
+    assert(tap.stats.last_mal_len == 20U);
+    assert(tap.stats.last_mal_bytes[0] == 0x12 && tap.stats.last_mal_bytes[10] == 0xAA);
+}
+
 int main(void)
 {
     test_table_lookup_and_validation();
@@ -530,6 +576,7 @@ int main(void)
     test_iap1_passthrough_single_and_fragmented();
     test_multi_report_iap2_reassembly();
     test_malformed_errors();
+    test_last_malformed_capture_and_persistence();
     printf("rx_tap tests passed\n");
     return 0;
 }
