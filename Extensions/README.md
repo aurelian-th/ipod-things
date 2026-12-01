@@ -2,7 +2,7 @@
 
 Compiled `.rvx` modules for RevisionOS (API 1.75). Copy any extension file into `/Revola/Extensions/` on your iPod, safely eject, and toggle it on or off under **Settings > Extensions**. Disabled extensions are not loaded and use zero RAM.
 
-Current release versions are tracked in [catalog.json](../catalog.json) and shown directly in RevisionOS Installer and **Settings > Extensions**. Verify all extension checksums with `sha256sum -c SHA256SUMS.txt`.
+Current release versions are tracked in [catalog.json](../catalog.json) and shown directly in Revision Manager and **Settings > Extensions**. Verify all extension checksums with `sha256sum -c SHA256SUMS.txt`.
 
 ## Bundled extensions
 

@@ -7,13 +7,13 @@ This directory contains the GPL-3.0 corresponding source code for the RevisionOS
 | Folder | Contents |
 |---|---|
 | `firmware/core/` | RevisionOS core firmware, extension loader, UI runtime, settings store, SDK, and recipe generator |
-| `firmware/extensions/` | Loadable `.rvx` modules (`iap2`, `lyrics`, `appearance`, `playback-queue`, `hold-standby-clock`, `silent-remote-volume`, and upstream extensions) |
+| `firmware/extensions/` | Loadable `.rvx` modules (`iap2`, `lyrics`, `appearance`, `flac`, `playback-queue`, `hold-standby-clock`, `silent-remote-volume`, and upstream extensions) |
 | `firmware/themes/` | `.rvt` theme compiler and Classic dark theme rules |
 | `games/eapp-sdk/` | Native `.eapp` SDK and packaging tools |
 | `games/homebrew/` | Native `.eapp` homebrew games and apps (`2048`, `dice`) |
 | `games/doodle-jump/` | Native `.eapp` Doodle Jump port source (requires your own extracted J2ME assets) |
 | `host/` | Rust host crates (`reprise-cli` recipe assembler, `reprise-bundle`, and `reprise-device`) |
-| `installer/` | Cross-platform RevisionOS Installer (Tauri 2, Rust `revisionos-core`, and React/TypeScript UI) |
+| `installer/` | Cross-platform Revision Manager desktop app (Tauri 2, Rust `revisionos-core`, and React/TypeScript UI) |
 
 ## Prerequisites
 

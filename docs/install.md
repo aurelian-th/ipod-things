@@ -4,7 +4,7 @@ RevisionOS runs on the iPod Classic 6G, 6.5G, and 7G with FAT32 storage and Appl
 
 ## Requirements
 
-- iPod Classic 6G, 6.5G, or 7G formatted as **FAT32** (Windows-formatted iPod; HFS+ is not supported)
+- iPod Classic 6G, 6.5G, or 7G formatted as **FAT32** (Windows-formatted iPod is supported; Mac-formatted HFS+ is not supported)
 - Direct 30-pin USB cable (avoid USB hubs during DFU flashing)
 - Your own copy of Apple's `iPod_38.2.0.5.ipsw`
 - A backup of your music library and iPod data
@@ -19,21 +19,21 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
 
 ---
 
-## Option 1: Fresh install with RevisionOS Installer (recommended)
+## Option 1: Fresh install with Revision Manager (recommended)
 
-1. Download **RevisionOS Installer** for macOS (Universal), Windows, or Linux from [GitHub Releases](https://github.com/aurelian-th/ipod-things/releases).
-2. Open the installer and choose your `iPod_38.2.0.5.ipsw` file.
+1. Download **Revision Manager** for macOS (Universal), Windows, or Linux from [Releases](https://github.com/aurelian-th/ipod/releases).
+2. Open **Revision Manager** and choose your `iPod_38.2.0.5.ipsw` file.
 3. Select the extensions, games, and apps you want to bundle (or start with the recommended preset).
 4. Put your iPod into **DFU mode**: unlock the Hold switch, then hold **Menu + Select (Center)** for about 12 seconds through the Apple logo until the screen goes completely black with the backlight off.
-5. Follow the on-screen DFU steps. The installer automatically backs up your NOR flash first, assembles `revola.bin` and `loader.bin` locally from your IPSW, and installs RevisionOS onto your iPod.
+5. Follow the on-screen DFU steps. Revision Manager automatically backs up your NOR flash first, assembles `revola.bin` and `loader.bin` locally from your IPSW, and installs RevisionOS onto your iPod.
 6. Safely eject and reboot normally.
 
 ---
 
 ## Option 2: Migrating from RepriseOS or RevolaOS
 
-1. Connect your iPod in **USB Disk Mode** and open **RevisionOS Installer**.
-2. Open **Migrate**. The installer automatically detects:
+1. Connect your iPod in **USB Disk Mode** and open **Revision Manager**.
+2. Open **Migrate**. Revision Manager automatically detects:
    - RepriseOS (`/osos-cfw.bin`, `/iPod_Control/Games_RO/`)
    - Legacy root RevolaOS (`/revola.bin`, `/loader.bin`)
    - Existing `/Revola/` installations
@@ -41,9 +41,10 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
 
 ---
 
-## Option 3: Updating extensions, games, and firmware later
+## Option 3: Updating extensions, music, games, and firmware later
 
-- **Using the Store:** Connect your iPod in USB Disk Mode, open **RevisionOS Installer -> Store**, and install, update, or remove extensions, games, apps, or `revola.bin` in place.
+- **Using the Store:** Connect your iPod in USB Disk Mode, open **Revision Manager -> Store and updates**, and install, update, or remove extensions, games, apps, or `revola.bin` in place.
+- **Syncing FLAC and music without iTunes:** Connect your iPod in USB Disk Mode, open **Revision Manager -> Music sync**, drag and drop `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` files or album folders with cover art, and click **Sync to iPod** (enable **FLAC Playback** under **Settings > Extensions** on your iPod to play `.flac` tracks).
 - **Manual copy:** Copy `.rvx` files from `Extensions/` into `/Revola/Extensions/`, `.eapp` folders from `Games/` and `Apps/` into `/Revola/Games/` and `/Revola/Apps/`, and `.lrc` lyrics files into `/Lyrics/` on the drive root, then safely eject.
 
 ## Advanced: Manual CLI assembly

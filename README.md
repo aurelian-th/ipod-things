@@ -10,29 +10,37 @@
   Plug-and-play custom firmware distribution, extensions, and native games for the Apple iPod Classic (6G, 6.5G, and 7G on firmware 2.0.5, FAT32 storage).
 </p>
 
+<p align="center">
+  <a href="https://ko-fi.com/aurelianth"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
+  <a href="https://github.com/aurelian-th/ipod-things/releases"><img src="https://img.shields.io/github/v/release/aurelian-th/ipod-things?label=Catalog" alt="Releases"></a>
+  <a href="COPYING"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0 license"></a>
+</p>
+
 ---
 
-RevisionOS builds on the modular **RevolaOS** extension architecture and **RepriseOS** groundwork to add loadable `.rvx` tweaks, native `.eapp` games, and wired USB car integration while keeping Apple's stock firmware intact on the device. Extensions disabled in Settings are not loaded and use zero RAM.
+RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, and 7G). It adds loadable `.rvx` extensions, native `.flac` playback, synced lyrics, Dark Mode and `.rvt` themes, native `.eapp` games, and wired USB car integration while keeping Apple's stock 2.0.5 firmware intact. Disabled extensions stay unloaded and use zero RAM, and holding **Menu** at startup boots straight into stock Apple firmware.
 
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/settings-revisionos-info.png" width="220" alt="RevisionOS Settings info row">
-  <img src="assets/screenshots/revisionos-info-page.png" width="220" alt="RevisionOS Info screen">
-  <img src="assets/screenshots/dark-mode.png" width="220" alt="Dark Mode">
+  <img src="assets/screenshots/now-playing-dark.png" width="220" alt="Now Playing in Dark Mode">
+  <img src="assets/screenshots/flac-96khz.png" width="220" alt="Native 24-bit 96 kHz FLAC Playback">
   <img src="assets/screenshots/lyrics-now-playing.png" width="220" alt="Synced lyrics viewer">
-  <img src="assets/screenshots/settings-car-audio.png" width="220" alt="Car Audio Settings row">
   <img src="assets/screenshots/car-audio-iap2.png" width="220" alt="Car Audio iAP1/iAP2 switch">
+  <img src="assets/screenshots/dark-mode.png" width="220" alt="Appearance Dark Mode">
+  <img src="assets/screenshots/accent-color-picker.png" width="220" alt="Accent Color picker">
+  <img src="assets/screenshots/album-artists.png" width="220" alt="Album Artists browser">
+  <img src="assets/screenshots/game-2048.png" width="220" alt="Native 2048 game">
 </p>
 
 ## What is included
 
-- Car Audio (`iap2.rvx`) adds a wired USB `iAP1 / iAP2` switch under **Settings > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, connect auto-play guard, and opt-in diagnostics logging. Tested and working on MIB3 and UConnect 4. See [CarModeCompatibility.md](CarModeCompatibility.md) for verified vehicles, systems in testing, and diagnostics logging instructions.
-- FLAC Playback (`flac.rvx`) adds native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation above 48 kHz and selectable noise-shaped or flat TPDF 24-bit dithering.
-- Synced and embedded lyrics (`lyrics.rvx`) adds an embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer to Song and Now Playing context menus with smooth auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
-- Twenty-five modular `.rvx` extensions covering Dark Mode, Accent Color, and `.rvt` themes (`appearance.rvx`), Night Shift, Album Artists, FLAC Playback, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew app/game loading.
-- Prebuilt `.eapp` games and apps ready to copy straight onto the iPod under `/Revola/Games/` and `/Revola/Apps/`.
-- Previous package builds archived under `Archive/` for one-click downgrades and version history in RevisionOS Installer.
+- **FLAC Playback (`flac.rvx`):** Native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation above 48 kHz and selectable noise-shaped or flat TPDF 24-bit dithering.
+- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, connect auto-play guard, and opt-in diagnostics logging. See [CarModeCompatibility.md](CarModeCompatibility.md) for tested vehicles and logging instructions.
+- **Synced and embedded lyrics (`lyrics.rvx`):** Embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer in Song and Now Playing context menus with auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
+- **Twenty-five modular `.rvx` extensions:** Dark Mode, scrollable 5-circle Accent Color picker, and `.rvt` themes (`appearance.rvx`), Night Shift, Album Artists (`TPE2`), FLAC Playback, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
+- **Native `.eapp` games and apps:** Prebuilt games (`Doodle Jump`, `2048`) and apps (`Dice`) ready to copy onto the iPod under `/Revola/Games/` and `/Revola/Apps/`.
+- **Archive and desktop management:** Previous package builds are archived under `Archive/` for downgrades via **Revision Manager**, which also provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC/ALAC/MP3/WAV/AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
 
 ## Repository contents
 
@@ -49,11 +57,15 @@ RevisionOS builds on the modular **RevolaOS** extension architecture and **Repri
 
 ## Quick start
 
-1. Install or upgrade RevisionOS using the non-distributive recipes in [`Firmware/`](Firmware/) and your own copy of `iPod_38.2.0.5.ipsw` (supports fresh installs, RepriseOS migrations without touching NOR, and drop-in RevolaOS upgrades). See [docs/install.md](docs/install.md).
-2. Copy `.rvx` files from [`Extensions/`](Extensions/) into `/Revola/Extensions/` on your iPod.
-3. Copy game and app folders from [`Games/`](Games/) and [`Apps/`](Apps/) into `/Revola/Games/` and `/Revola/Apps/` (with `homebrew.rvx` enabled).
-4. Place `.lrc` files under `/Lyrics/` on the drive root (see [docs/lyrics.md](docs/lyrics.md)).
+1. Install RevisionOS with **Revision Manager** (recommended) or the non-distributive recipes in [`Firmware/`](Firmware/) using your own copy of `iPod_38.2.0.5.ipsw`. See [docs/install.md](docs/install.md).
+2. Copy `.rvx` files from [`Extensions/`](Extensions/) into `/Revola/Extensions/` on your iPod, or install them directly from **Revision Manager -> Store**.
+3. Sync `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` music and cover art using **Revision Manager -> Music sync**, and place any external `.lrc` files under `/Lyrics/` (see [docs/lyrics.md](docs/lyrics.md)).
+4. Copy game and app folders from [`Games/`](Games/) and [`Apps/`](Apps/) into `/Revola/Games/` and `/Revola/Apps/` (with `homebrew.rvx` enabled).
 5. Safely eject, unplug, and configure features under **Settings > Extensions**.
+
+## Support
+
+If RevisionOS is useful on your iPod Classic, you can support ongoing development on [Ko-fi](https://ko-fi.com/aurelianth).
 
 ## License and open-source credits
 
