@@ -340,14 +340,15 @@ static void render_line(const struct panic_frame *frame)
             text(12, 76, 1, "CENTER WILL RESTART WITHOUT");
             text(12, 90, 1, "THIS EXTENSION.");
         } else {
-            text(12, 60, 1, "CENTER WILL RESTART REVOLAOS.");
+            text(12, 60, 1, "CENTER WILL RESTART REVISIONOS.");
         }
         char path[32];
         core_recovery_path(path, CORE_CRASH_RECORD->report_id);
         text(12, 116, 1, "REPORT WILL BE SAVED AFTER RESTART:");
         text(12, 130, 1, path);
         text(12, 158, 1, "OPEN AN ISSUE AND ATTACH THE REPORT:");
-        text(12, 172, 1, "GITHUB.COM/REVOLAOS/REVOLA/ISSUES");
+        text(12, 172, 1, "GITHUB.COM/AURELIAN-TH/");
+        text(12, 184, 1, "IPOD-THINGS/ISSUES");
         text(12, 210, 2, "CENTER TO RESTART");
         return;
     }

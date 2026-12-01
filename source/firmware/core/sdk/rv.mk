@@ -25,6 +25,7 @@ CFLAGS := -mcpu=arm926ej-s -mthumb -mthumb-interwork -mlong-calls -Os -std=c11 \
     -I$(SDK) $(EXTRA_CFLAGS)
 ARM_CFLAGS := $(filter-out -mthumb,$(CFLAGS)) -marm -fno-optimize-sibling-calls
 LDFLAGS := -nostdlib -Wl,-T,$(SDK)/rvx.lds -Wl,--emit-relocs -Wl,--gc-sections \
+    -Wl,--pic-veneer -Wl,--use-blx \
     -Wl,--just-symbols=$(SDK)/$(RV_FIRMWARE_LD) -lgcc
 
 # One object per source, with the headers it includes as dependencies.

@@ -829,3 +829,52 @@ SITE(WAVReader_Open_Parse_call, SITE_WAVReader_Open_Parse_call, CALL, ADDR_WAVRe
  * with stream desc in r5 and codec manager in r4. COPY(0, 5) | COPY(1, 4) passes (desc, codec_mgr). */
 SITE(PCMDecoder_Get_veneer, SITE_PCMDecoder_Get_veneer, VTABLE, ADDR_PCMDecoder_Get,
      ADDR_PCMDecoder_Get, 0, 1, 2, COPY(0, 5) | COPY(1, 4))
+
+/* Library_LoadDatabases callers: boot (MediaBrowser_CreateRoot) and post-USB reload
+ * (TMusicLoadingTask): (a0, a1, a2, a3). */
+SITE(MediaBrowser_LoadDatabases_boot_call, SITE_MediaBrowser_LoadDatabases_boot_call, CALL,
+     ADDR_Library_LoadDatabases,
+     BL(SITE_MediaBrowser_LoadDatabases_boot_call, ADDR_Library_LoadDatabases), 0, 1, 4, 0)
+SITE(MusicLoadingTask_LoadDatabases_call, SITE_MusicLoadingTask_LoadDatabases_call, CALL,
+     ADDR_Library_LoadDatabases,
+     BL(SITE_MusicLoadingTask_LoadDatabases_call, ADDR_Library_LoadDatabases), 0, 1, 4, 0)
+
+/* ArtworkDB loader guards: allow an empty ArtworkDatabase when /iPod_Control/Artwork/ArtworkDB
+ * is absent so extensions can synthesize lazy album art on devices without iTunes artwork. */
+SITE(ArtworkLoad_DirStatBranch_word, SITE_ArtworkLoad_DirStatBranch_word, WORD, 0,
+     0x1a00001d, 0, 0, 0, 0)
+SITE(ArtworkLoad_DbStatBranch_word, SITE_ArtworkLoad_DbStatBranch_word, WORD, 0,
+     0x1a00000d, 0, 0, 0, 0)
+SITE(ArtworkLoad_NotFoundBranch_word, SITE_ArtworkLoad_NotFoundBranch_word, WORD, 0,
+     0x0a000004, 0, 0, 0, 0)
+
+/* Track location helpers: extend 35-byte inline locations to 255-byte heap FLPT records and fix
+ * UTF-16 unit-count truncation on non-ASCII paths. */
+SITE(TrackLocation_SetFromDb_entry, SITE_TrackLocation_SetFromDb_entry, ENTRY,
+     REPLAY(TrackLocation_SetFromDb_entry), 0xe92d41f0, 0xe1b04000, 1, 3, 0)
+SITE(TrackLocation_SetFromPath_entry, SITE_TrackLocation_SetFromPath_entry, ENTRY,
+     REPLAY(TrackLocation_SetFromPath_entry), 0xe92d4070, 0xe1b04000, 1, 3, 0)
+SITE(TrackLocation_ToPath_entry, SITE_TrackLocation_ToPath_entry, ENTRY,
+     REPLAY(TrackLocation_ToPath_entry), 0xe92d4038, 0xe1b04001, 1, 2, 0)
+
+/* FAT32 long-filename sector-straddle decoder: (ctx, state, dst). */
+SITE(FAT_LfnBatch_entry, SITE_FAT_LfnBatch_entry, ENTRY,
+     REPLAY(FAT_LfnBatch_entry), 0xe92d41f0, 0xe1a08000, 1, 3, 0)
+
+/* Lazy album art synthesis and virtual RGB565 stream serving:
+ * - ArtworkDatabase_FindById(db, id), FindImageForTrack(db, track), ArtworkThumb_Load(view, alloc)
+ * - Artwork_GetThumbLocation(db, id, fmt, out_path, out_off, out_size)
+ * - File_SeekLegacyHandle64(handle, pad, off_lo, off_hi, whence)
+ * - FileHandle_Read(handle, len, buf, out_read, flags) */
+SITE(ArtworkDatabase_FindById_entry, SITE_ArtworkDatabase_FindById_entry, ENTRY,
+     REPLAY(ArtworkDatabase_FindById_entry), 0xe92d41f0, 0xe1a05000, 1, 2, 0)
+SITE(FindImageForTrack_entry, SITE_FindImageForTrack_entry, ENTRY,
+     REPLAY(FindImageForTrack_entry), 0xe92d4038, 0xe1a05000, 1, 2, 0)
+SITE(ArtworkThumb_Load_entry, SITE_ArtworkThumb_Load_entry, ENTRY,
+     REPLAY(ArtworkThumb_Load_entry), 0xe92d40f0, 0xe1a04000, 1, 2, 0)
+SITE(Artwork_GetThumbLocation_entry, SITE_Artwork_GetThumbLocation_entry, ENTRY,
+     REPLAY(Artwork_GetThumbLocation_entry), 0xe92d47f0, 0xe24dde31, 1, 4 | STACK(2), 0)
+SITE(File_SeekLegacyHandle64_entry, SITE_File_SeekLegacyHandle64_entry, ENTRY,
+     REPLAY(File_SeekLegacyHandle64_entry), 0xe92d43f8, 0xe1a04000, 1, 4 | STACK(1), 0)
+SITE(FileHandle_Read_entry, SITE_FileHandle_Read_entry, ENTRY,
+     REPLAY(FileHandle_Read_entry), 0xe92d47f0, 0xe24dd020, 1, 4 | STACK(1), 0)

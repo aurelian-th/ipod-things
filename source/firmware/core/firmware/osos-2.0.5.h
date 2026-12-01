@@ -30,6 +30,17 @@ int ArtworkDatabase_ReadImageThumbs(void *reader, void *image, uint32_t count, u
 void *ArtworkDatabase_FindById(void *database, uint32_t artwork_id);
 void ArtworkThumb_Destroy(void *thumb);
 void *ArtworkThumb_GetNameCache(void *thumb);
+void *FindImageForTrack(void *database, void *track);
+void ArtworkThumb_Load(void *thumb_view, void *alloc);
+int Artwork_GetThumbLocation(void *database, uint32_t artwork_id, int16_t format, void *out_path, uint32_t *out_offset, uint32_t *out_size);
+uint8_t *ArtworkImage_New(void *database, uint32_t artwork_id);
+uint8_t *ArtworkThumb_New(void *image, int format, int flags);
+uint8_t *ArtworkThumb_Iter(void *image, void *current, int format);
+void ArtworkGeo_Init(void *geo_ctx, int a, int b);
+void ArtworkGeo_Get(void *out_geo, void *geo_ctx, int format);
+void ArtworkGeo_Free(void *geo_ctx);
+void *ArtworkAlloc_A(void *alloc, int bytes, int a2, int a3);
+void *ArtworkAlloc_B(int bytes, int a1);
 void EQ_LoadPresetCoefficients(struct ThreeBandEQ *eq);
 void EQ_ResetAllBiquadStates(struct ThreeBandEQ *eq);
 void EQ_ResetBiquadState(struct ThreeBandEQ *eq, uint32_t stage);
@@ -840,6 +851,9 @@ void *LibraryModelRef_Assign(void *destination, void *source);
 void LibraryModelRef_Release(void *reference);
 void *LibraryModelRef_Get(void *reference);
 uint32_t MediaPlayer_GetReadAheadBytes(void *player);
+int TrackLocation_SetFromDb(char *track, const char *path, int length);
+int TrackLocation_SetFromPath(void *file_ref, char *location, int flag);
+int TrackLocation_ToPath(const char *location, void *dst_file_ref);
 int FixedPool_Create(uint32_t slot_bytes, uint32_t argument, void **out_pool);
 uint32_t Heap_GetTotalBytes(void);
 void *BlockCache_Get(void);
@@ -950,6 +964,7 @@ int File_SeekLegacyHandle64(void *handle, int64_t offset, int whence);
 int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 void Preferences_LoadFile(void *preferences);
+const uint8_t *Platform_GetImportedSysInfo(void);
 void Preferences_FlushIfDirty(void *preferences);
 void Preferences_MarkDirty(void *preferences);
 void Preferences_SetClickerRoute(void *browser, uint32_t route);
@@ -986,6 +1001,21 @@ void App_StoreBrightness(void *app, int value);
 void Runtime_OperatorDelete(void *ptr);
 char *C_strncpy(char *dst, const char *src, uint32_t n);
 void *File_Construct(void *mem, const char *path, int buf_bytes, int mode);
+int File_Create(void *file);
+int File_Write(void *file, const void *buf, uint32_t *io_len);
+void NativePath_InitUtf8(void *path, const char *cstr);
+void FsVolume_Lock(void *lock, int flags);
+void **FsVolume_Get(void *lock, int flags);
+void FsVolume_Unlock(void *lock);
+void FsVolume_FatPath(void *vol, void *path_str);
+int FsVolume_Mount(int index);
+int FAT_FindFirst(void *rec, const char *pattern);
+int FAT_FindNext(void *rec);
+void FAT_FindClose(void *rec);
+char *FAT_LfnBatch(void *ctx, const uint32_t *state, char *dst);
+uint8_t *FAT_SectorGet(void *ctx, uint32_t sector);
+char *FAT_LfnConv(char *dst, int cap, const uint8_t *entries, int count);
+void FAT_SectorPut(uint8_t *sector, int dirty);
 int Settings_HandleAction(void *controller, const char *action, uint32_t argument);
 void *SettingsModel_GetInstance(void);
 void SettingsModel_ToggleClicker(void *model);
@@ -1024,6 +1054,7 @@ struct NativeString *NativeString_Destroy(struct NativeString *string);
 char *NativeString_GetUtf8(struct NativeString *string);
 struct NativeString *NativeString_InitUtf8(struct NativeString *string, const char *utf8);
 void NativeString_AssignUtf8(struct NativeString *string, const char *text);
+void NativeString_AssignUtf8Len(void *string, const char *text, int len);
 void NativeString_AssignUtf16(struct NativeString *string, const uint16_t *text, int characters);
 int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units);
 int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes);
@@ -1329,6 +1360,17 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_ArtworkDatabase_FindByDbid 0x08045668
 #define ADDR_ArtworkThumb_Destroy 0x0803e16c
 #define ADDR_ArtworkThumb_GetNameCache 0x080475cc
+#define ADDR_FindImageForTrack 0x080457d8
+#define ADDR_ArtworkThumb_Load 0x080f33a4
+#define ADDR_Artwork_GetThumbLocation 0x08133ec4
+#define ADDR_ArtworkImage_New 0x080531bc
+#define ADDR_ArtworkThumb_New 0x08053234
+#define ADDR_ArtworkThumb_Iter 0x08048c5c
+#define ADDR_ArtworkGeo_Init 0x08134058
+#define ADDR_ArtworkGeo_Get 0x08133fc4
+#define ADDR_ArtworkGeo_Free 0x082509b4
+#define ADDR_ArtworkAlloc_A 0x0826610c
+#define ADDR_ArtworkAlloc_B 0x080e085c
 #define ADDR_EQ_LoadPresetCoefficients 0x082734c0
 #define ADDR_EQ_ResetAllBiquadStates 0x08273630
 #define ADDR_EQ_ResetBiquadState 0x08273594
@@ -2174,6 +2216,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_LibraryModelRef_Get 0x083ccd1c
 #define ADDR_Library_LoadDatabases 0x0805d6c8
 #define ADDR_MediaPlayer_GetReadAheadBytes 0x0822c92c
+#define ADDR_TrackLocation_SetFromDb 0x080dc4c8
+#define ADDR_TrackLocation_SetFromPath 0x0804fe08
+#define ADDR_TrackLocation_ToPath 0x0806066c
 #define ADDR_FixedPool_Create 0x08053074
 #define ADDR_Heap_GetTotalBytes 0x0809cc58
 #define ADDR_BlockCache_Get 0x08180830
@@ -2343,6 +2388,21 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_Runtime_OperatorDelete 0x082a1730
 #define ADDR_C_strncpy 0x080261fc
 #define ADDR_File_Construct 0x081eb37c
+#define ADDR_File_Create 0x081eb0b4
+#define ADDR_File_Write 0x081eb330
+#define ADDR_NativePath_InitUtf8 0x0826fc7c
+#define ADDR_FsVolume_Lock 0x081fcf5c
+#define ADDR_FsVolume_Get 0x0817faa4
+#define ADDR_FsVolume_Unlock 0x081fcf88
+#define ADDR_FsVolume_FatPath 0x081b3464
+#define ADDR_FsVolume_Mount 0x080e4694
+#define ADDR_FAT_FindFirst 0x082d8cb8
+#define ADDR_FAT_FindNext 0x082d8de4
+#define ADDR_FAT_FindClose 0x082d8704
+#define ADDR_FAT_LfnBatch 0x082daee8
+#define ADDR_FAT_SectorGet 0x082da9cc
+#define ADDR_FAT_LfnConv 0x082ce484
+#define ADDR_FAT_SectorPut 0x082d82f0
 #define ADDR_Settings_HandleAction 0x0821daf4
 #define ADDR_Settings_CollectPropertyResources 0x08295174
 #define ADDR_SettingsModel_GetInstance 0x081e0ff4
@@ -2387,6 +2447,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_NativeString_GetUtf8 0x0829bac0
 #define ADDR_NativeString_InitUtf8 0x0826dcfc
 #define ADDR_NativeString_AssignUtf8 0x0826cd94
+#define ADDR_NativeString_AssignUtf8Len 0x0826cdf8
 #define ADDR_NativeString_AssignUtf16 0x0826cfa0
 #define ADDR_SongText_CompareUtf16 0x0803a574
 #define ADDR_StringCache_ReadToken 0x080a94ec
@@ -2730,6 +2791,13 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_ArtworkDatabase_FindById_PhotoAlbum_call 0x08074d44
 #define SITE_ArtworkDatabase_FindByDbid_0804581c_call 0x0804581c
 #define SITE_ArtworkDatabase_FindByDbid_08046494_call 0x08046494
+#define SITE_ArtworkLoad_DirStatBranch_word 0x0804d3fc
+#define SITE_ArtworkLoad_DbStatBranch_word 0x0804d43c
+#define SITE_ArtworkLoad_NotFoundBranch_word 0x0804d460
+#define SITE_ArtworkDatabase_FindById_entry 0x08045534
+#define SITE_FindImageForTrack_entry 0x080457d8
+#define SITE_ArtworkThumb_Load_entry 0x080f33a4
+#define SITE_Artwork_GetThumbLocation_entry 0x08133ec4
 #define SITE_AudioOutputQueue_SilenceFill_call 0x22006e80
 #define SITE_AudioOutputQueue_Get_call 0x0818cd7c
 #define SITE_EQ_Process_slot 0x089ae0e0
@@ -2815,6 +2883,11 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_MediaPlayer_ReadAheadMinSet_word 0x0822c948
 #define SITE_MediaList_GetEntryOrderIndex_entry 0x080497ac
 #define SITE_TrackData_ArtworkId_word 0x0808a868
+#define SITE_MediaBrowser_LoadDatabases_boot_call 0x0804d7f0
+#define SITE_MusicLoadingTask_LoadDatabases_call 0x081aec20
+#define SITE_TrackLocation_SetFromDb_entry 0x080dc4c8
+#define SITE_TrackLocation_SetFromPath_entry 0x0804fe08
+#define SITE_TrackLocation_ToPath_entry 0x0806066c
 #define SITE_FixedPool_SlotRoundAdd_word 0x080530b4
 #define SITE_FixedPool_SlotRoundMask_word 0x080530b8
 #define SITE_EAppBlocks_Acquire_call 0x0819d6d0
@@ -2848,6 +2921,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_IRQ_Dispatch_entry 0x22008150
 #define SITE_HoldSwitch_GetLogicalState_entry 0x0807c010
+#define SITE_FAT_LfnBatch_entry 0x082daee8
+#define SITE_File_SeekLegacyHandle64_entry 0x0826f1b0
+#define SITE_FileHandle_Read_entry 0x0826eecc
 #define SITE_Settings_Action_slot 0x089a3bf4
 #define SITE_Settings_SecondaryAction_slot 0x089a7c3c
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4

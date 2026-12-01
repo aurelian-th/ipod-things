@@ -28,6 +28,12 @@
       "version": "0.1.0"
     },
     {
+      "id": "foldersync",
+      "title": "Folder Sync 0.1.0",
+      "summary": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
+      "version": "0.1.0"
+    },
+    {
       "id": "hold-standby-clock",
       "title": "Hold Standby Clock 1.0.2",
       "summary": "Fixed Now Playing volume slider staying stuck after Hold lock/unlock or inline remote volume changes, and used an instant standby clock transition over full-screen canvas views like Synced Lyrics.",
@@ -61,7 +67,7 @@
       "id": "extension-categories",
       "title": "Extension categories",
       "summary": "Every .rvx extension now encodes its category (Audio, Customization, Media, Utility, Connectivity, Developer) in RVMF.",
-      "version": "1.75.0"
+      "version": "1.76.0"
     }
   ],
   "categories": [
@@ -98,23 +104,23 @@
   ],
   "firmware": {
     "name": "RevisionOS Core",
-    "version": "1.75.0",
-    "api": "1.75",
+    "version": "1.76.0",
+    "api": "1.76",
     "target": "classic7g",
-    "checks": 263,
+    "checks": 278,
     "output_bytes": 10728704,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 19981,
-        "sha256": "212c55b9c252059d497f4a96407f5b9f9fce052ecb6c13bb2e49bf2bb6439cc3",
+        "bytes": 20801,
+        "sha256": "8c626ea29a4064fa9b77e45bb5982b0801254db106eacefb3f637ed66a39523d",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 83661,
-        "sha256": "bd81de2bd4117f200e3f9b0a4c42593191a6eb2488bcb396eda255576ccb6404",
+        "bytes": 84685,
+        "sha256": "51d2cf520f07c4036d3c50e03fdc24bc292fa42fc05930c5b1e550e9e72397ee",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -579,6 +585,36 @@
           "bytes": 20944,
           "sha256": "3c3c69049ff937c21fe5420b6e46c9715f425500bbc54efd5ef7b0684b4faf85",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx"
+        }
+      ]
+    },
+    {
+      "id": "foldersync",
+      "name": "Folder Sync",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Adapted from IpodOS-Research",
+      "stability": "beta",
+      "api": "1.76",
+      "default_enabled": false,
+      "requires_custom_core": true,
+      "description": "On-device drag-and-drop sync for FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music and .m3u playlists under /Playlists, with 255-byte long paths, FAT32 Unicode LFN fix, and cached RGB565 album art; requires RevisionOS core API 1.76 revola.bin.",
+      "changelog": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
+      "file": "Extensions/foldersync.rvx",
+      "bytes": 111752,
+      "sha256": "6e543d4bf2fcf8c8b1089c4d57b4b09b2039c391df007b9c61b58cab9fb54651",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-01",
+          "changelog": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
+          "api": "1.76",
+          "file": "Extensions/foldersync.rvx",
+          "bytes": 111752,
+          "sha256": "6e543d4bf2fcf8c8b1089c4d57b4b09b2039c391df007b9c61b58cab9fb54651",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx"
         }
       ]
     },
