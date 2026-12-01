@@ -1,6 +1,6 @@
 # Extensions
 
-Compiled `.rvx` modules for RevisionOS (API 1.75). Copy any extension file into `/Revola/Extensions/` on your iPod, safely eject, and toggle it on or off under **Settings > Extensions**. Disabled extensions are not loaded and use zero RAM.
+Compiled `.rvx` modules for RevisionOS (API 1.76). Copy any extension file into `/Revola/Extensions/` on your iPod, safely eject, and toggle it on or off under **Settings > Extensions**. Disabled extensions are not loaded and use zero RAM.
 
 Current release versions are tracked in [catalog.json](../catalog.json) and shown directly in Revision Manager and **Settings > Extensions**. Verify all extension checksums with `sha256sum -c SHA256SUMS.txt`.
 
@@ -26,6 +26,7 @@ Current release versions are tracked in [catalog.json](../catalog.json) and show
 | `fast-seek.rvx` | Fast Seek | Media | RevolaOS | On | Jumps directly to seek targets in long AAC and ALAC files instead of stepping frame by frame |
 | `file-info.rvx` | File Info | Media | RevolaOS | On | Shows tags, codec details, and file properties from a track context menu |
 | `flac.rvx` | FLAC Playback | Audio | 0xAu | Off | Native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation and selectable noise-shaped or flat TPDF dithering (requires core API 1.75 `revola.bin`) |
+| `foldersync.rvx` | Folder Sync | Media | 0xAu | Off | On-device drag-and-drop sync for FLAC, ALAC/AAC (`.m4a`/`.m4b`/`.mp4`), MP3, WAV, and AIFF under `/Music/` plus `/Playlists/*.m3u` with cached RGB565 album art (requires core API 1.76 `revola.bin`) |
 | `hold-standby-clock.rvx` | Hold Standby Clock | Customization | 0xAu | Off | Jumps straight to Apple's standby clock when Hold is locked while keeping the Backlight Timer; requires this custom RevisionOS `revola.bin` build |
 | `homebrew.rvx` | Homebrew | Utility | RevolaOS | On | Lists and launches unsigned `.eapp` apps and games from `/Revola/Apps/` and `/Revola/Games/` under Extras |
 | `long-audio-fix.rvx` | Long Audio Fix | Media | RevolaOS | On | Fixes playback stopping early on AAC and ALAC files longer than 13.5 hours |

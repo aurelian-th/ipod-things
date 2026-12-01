@@ -36,6 +36,7 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 ## What is included
 
 - **FLAC Playback (`flac.rvx`):** Native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation above 48 kHz and selectable noise-shaped or flat TPDF 24-bit dithering.
+- **Folder Sync (`foldersync.rvx`):** On-device drag-and-drop sync for FLAC, ALAC/AAC (`.m4a`/`.m4b`/`.mp4`), MP3, WAV, and AIFF under `/Music/` plus `/Playlists/*.m3u`, with 255-byte paths and cached RGB565 album art.
 - **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, connect auto-play guard, and opt-in diagnostics logging. See [CarModeCompatibility.md](CarModeCompatibility.md) for tested vehicles and logging instructions.
 - **Synced and embedded lyrics (`lyrics.rvx`):** Embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer in Song and Now Playing context menus with auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
 - **Twenty-five modular `.rvx` extensions:** Dark Mode, scrollable 5-circle Accent Color picker, and `.rvt` themes (`appearance.rvx`), Night Shift, Album Artists (`TPE2`), FLAC Playback, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
@@ -47,7 +48,7 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 | Folder | Contents | Guide |
 |---|---|---|
 | [`Firmware/`](Firmware/) | Non-distributive RevisionOS core and companion recipes (no Apple firmware bytes) | [Installation guide](docs/install.md) |
-| [`Extensions/`](Extensions/) | 25 precompiled `.rvx` modules ready to copy to `/Revola/Extensions/` | [Extensions guide](docs/extensions.md) |
+| [`Extensions/`](Extensions/) | 26 precompiled `.rvx` modules ready to copy to `/Revola/Extensions/` | [Extensions guide](docs/extensions.md) |
 | [`Games/`](Games/) | Prebuilt `.eapp` games (`doodlejump/`, `2048/`) and game credits | [Games README](Games/README.md) |
 | [`Apps/`](Apps/) | Prebuilt `.eapp` apps (`dice/`) and app credits | [Apps README](Apps/README.md) |
 | [`Archive/`](Archive/) | Previous versions of extensions and games indexed in `catalog.json` | [Catalog](catalog.json) |
