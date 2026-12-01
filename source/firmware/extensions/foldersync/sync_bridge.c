@@ -572,7 +572,11 @@ static void sync_library(void)
 {
     static struct ls_opts o;
     static struct ls_result r;
-    static const uint32_t sizes[3] = { 6u << 20, 4u << 20, 2u << 20 };
+    static const uint32_t sizes[13] = {
+        16u << 20, 15u << 20, 14u << 20, 13u << 20, 12u << 20, 11u << 20,
+        10u << 20,  9u << 20,  8u << 20,  7u << 20,  6u << 20,  5u << 20,
+         4u << 20
+    };
     uint32_t memsz = 0;
     void *mem = NULL;
     const uint8_t *si = Platform_GetImportedSysInfo();
@@ -581,7 +585,7 @@ static void sync_library(void)
 
     Directory_CreateWithParents(FS_DATA_DIR_UNIX, FileVolume_Disk);
 
-    for (i = 0; i < 3 && !mem; i++) {
+    for (i = 0; i < 13 && !mem; i++) {
         memsz = sizes[i];
         mem = fs_malloc(memsz);
     }
@@ -634,8 +638,9 @@ static uint32_t run_libload(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
     /* Ensure the FAT32 music volume (0) is mounted (no-op at boot; required after USB). */
     FsVolume_Mount(0);
     sync_library();
-    rc = fs_api->hook_next(next, a0, a1, a2, a3, 0, 0);
+    /* Build/load covers.db before Apple's Library_LoadDatabases allocates the library heap. */
     fs_artdb_update();
+    rc = fs_api->hook_next(next, a0, a1, a2, a3, 0, 0);
     return rc;
 }
 

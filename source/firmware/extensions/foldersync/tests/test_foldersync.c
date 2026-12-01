@@ -652,11 +652,221 @@ static void test_jpeg_decoders(void)
     printf("PASS test_jpeg_decoders\n");
 }
 
+/* Build a large signed N-track iTunesDB (~6 MiB for 5075 tracks) and verify that
+ * streaming build_db() succeeds when scratch RAM is much smaller than 2 * db_size. */
+static void test_streaming_tight_ram(void)
+{
+    const uint32_t N = 5075;
+    char root[] = "/tmp/foldersync-large-XXXXXX";
+    char p[512], dbp[512], flac_p[512];
+    uint8_t fwid[8] = { 0x00, 0x0a, 0x27, 0x00, 0x99, 0x88, 0x77, 0x66 };
+    struct ls_opts o;
+    struct ls_result r;
+
+    assert(mkdtemp(root) != NULL);
+    snprintf(p, sizeof p, "%s/iPod_Control", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/iPod_Control/iTunes", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revola", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revola/Data", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revola/Data/Extensions", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revola/Data/Extensions/foldersync", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Music", root); mkdir(p, 0755);
+
+    /* Allocate generous host buffer to synthesize a realistic 5,075-track signed iTunesDB. */
+    size_t cap = 10u << 20;
+    uint8_t *db = calloc(1, cap);
+    assert(db != NULL);
+    size_t pos = 0;
+
+    memcpy(db, "mhbd", 4);
+    put32(db + 4, 0xf4);
+    put32(db + 12, 1);
+    put32(db + 16, 0x19);
+    put32(db + 20, 4); /* mhsd 1, 4, 2, 3 */
+    put32(db + 0x24, 0x11223344u);
+    put32(db + 0x28, 0x55667788u);
+    put16(db + 0x30, 1);
+    pos = 0xf4;
+
+    /* mhsd 1: N stock tracks */
+    size_t s1 = pos;
+    memcpy(db + pos, "mhsd", 4);
+    put32(db + pos + 4, 0x60);
+    put32(db + pos + 12, 1);
+    pos += 0x60;
+    memcpy(db + pos, "mhlt", 4);
+    put32(db + pos + 4, 92);
+    put32(db + pos + 8, N);
+    pos += 92;
+    for (uint32_t k = 0; k < N; k++) {
+        char title[48], artist[48], album[48], loc[64];
+        size_t trk = pos;
+        uint32_t tid = 100u + k;
+        uint32_t aid = 1u + (k % 200u);
+        snprintf(title, sizeof title, "Stock Track %04u", (unsigned)k);
+        snprintf(artist, sizeof artist, "Artist %03u", (unsigned)(k % 100u));
+        snprintf(album, sizeof album, "Album %03u", (unsigned)(k % 200u));
+        snprintf(loc, sizeof loc, ":iPod_Control:Music:F%02u:T%04u.m4a",
+                 (unsigned)(k % 50u), (unsigned)k);
+        memcpy(db + pos, "mhit", 4);
+        put32(db + pos + 4, 0x270);
+        put32(db + pos + 12, 4);
+        put32(db + pos + 16, tid);
+        put32(db + pos + 20, 1);
+        put32(db + pos + 24, 0x4d344120u); /* 'M4A ' */
+        put32(db + pos + 0x70, 0xaa000000u + k + 1u);
+        put32(db + pos + 0x120, aid);
+        pos += 0x270;
+        pos += append_mhod_utf16(db + pos, 1, title);
+        pos += append_mhod_utf16(db + pos, 4, artist);
+        pos += append_mhod_utf16(db + pos, 3, album);
+        pos += append_mhod_utf16(db + pos, 2, loc);
+        put32(db + trk + 8, (uint32_t)(pos - trk));
+    }
+    put32(db + s1 + 8, (uint32_t)(pos - s1));
+
+    /* mhsd 4: 200 albums */
+    size_t s4 = pos;
+    memcpy(db + pos, "mhsd", 4);
+    put32(db + pos + 4, 0x60);
+    put32(db + pos + 12, 4);
+    pos += 0x60;
+    memcpy(db + pos, "mhla", 4);
+    put32(db + pos + 4, 0x5c);
+    put32(db + pos + 8, 200);
+    pos += 0x5c;
+    for (uint32_t a = 0; a < 200; a++) {
+        char album[48];
+        size_t mhia = pos;
+        snprintf(album, sizeof album, "Album %03u", (unsigned)a);
+        memcpy(db + pos, "mhia", 4);
+        put32(db + pos + 4, 88);
+        put32(db + pos + 12, 1);
+        put32(db + pos + 16, a + 1u);
+        put32(db + pos + 20, 0xbb000000u + a + 1u);
+        put32(db + pos + 28, 2);
+        pos += 88;
+        pos += append_mhod_utf16(db + pos, 200, album);
+        put32(db + mhia + 8, (uint32_t)(pos - mhia));
+    }
+    put32(db + s4 + 8, (uint32_t)(pos - s4));
+
+    /* mhsd 2 and 3: master playlist referencing all N tracks */
+    for (uint32_t stype = 2; stype <= 3; stype++) {
+        size_t sp = pos;
+        memcpy(db + pos, "mhsd", 4);
+        put32(db + pos + 4, 0x60);
+        put32(db + pos + 12, stype);
+        pos += 0x60;
+        memcpy(db + pos, "mhlp", 4);
+        put32(db + pos + 4, 92);
+        put32(db + pos + 8, 1);
+        pos += 92;
+        size_t mhyp = pos;
+        memcpy(db + pos, "mhyp", 4);
+        put32(db + pos + 4, 108);
+        put32(db + pos + 12, 1);
+        put32(db + pos + 16, N);
+        db[pos + 20] = 1;
+        put32(db + pos + 0x1c, 0x1000u + stype);
+        pos += 108;
+        pos += append_mhod_utf16(db + pos, 1, "iPod");
+        for (uint32_t k = 0; k < N; k++) {
+            size_t mhip = pos;
+            uint32_t iid = 10000u + k;
+            memcpy(db + pos, "mhip", 4);
+            put32(db + pos + 4, 76);
+            put32(db + pos + 12, 1);
+            put32(db + pos + 20, iid);
+            put32(db + pos + 24, 100u + k);
+            pos += 76;
+            memcpy(db + pos, "mhod", 4);
+            put32(db + pos + 4, 24);
+            put32(db + pos + 8, 44);
+            put32(db + pos + 12, 100);
+            put32(db + pos + 24, iid);
+            pos += 44;
+            put32(db + mhip + 8, (uint32_t)(pos - mhip));
+        }
+        put32(db + mhyp + 8, (uint32_t)(pos - mhyp));
+        put32(db + sp + 8, (uint32_t)(pos - sp));
+    }
+
+    assert(pos < cap);
+    put32(db + 8, (uint32_t)pos);
+    ls_hash58(fwid, db, (uint32_t)pos, db + 0x58);
+
+    snprintf(dbp, sizeof dbp, "%s/iPod_Control/iTunes/iTunesDB", root);
+    write_file_bytes(dbp, db, pos);
+    free(db);
+
+    /* Add 1 FLAC under /Music (reproducing the exact 5075 + 1 hardware scenario). */
+    snprintf(flac_p, sizeof flac_p, "%s/Music/New Drag Track.flac", root);
+    const char *tags[] = {
+        "TITLE=New Drag Track",
+        "ARTIST=Hardware Artist",
+        "ALBUM=Hardware Album",
+        "TRACKNUMBER=1/1",
+    };
+    write_flac_with_tags(flac_p, 44100, 44100 * 30, tags, 4);
+
+    /* Give ls_sync ONLY db_size + 1.5 MiB (impossible to hold both DB and O in RAM). */
+    size_t tight_mem = pos + (1536u << 10);
+    void *mem = malloc(tight_mem);
+    assert(mem != NULL);
+
+    memset(&o, 0, sizeof o);
+    o.root = root;
+    memcpy(o.fwid, fwid, 8);
+    o.now = 1700000100u;
+    memcpy(o.seed, fwid, 8);
+
+    int rc = ls_sync(&o, mem, tight_mem, &r);
+    if (rc != 0) {
+        fprintf(stderr, "tight-RAM sync failed rc=%d msg='%s' (db=%zu mem=%zu)\n",
+                rc, r.msg, pos, tight_mem);
+        assert(rc == 0);
+    }
+    assert(r.wrote == 1 && r.verified == 1 && r.added == 1 && r.flacs == 1 && r.tracks == (int)(N + 1));
+    free(mem);
+
+    /* Read the streamed iTunesDB back from disk and run full schema + hash58 ls_verify(). */
+    FILE *dbf = fopen(dbp, "rb");
+    assert(dbf != NULL);
+    fseek(dbf, 0, SEEK_END);
+    long out_sz = ftell(dbf);
+    fseek(dbf, 0, SEEK_SET);
+    uint8_t *out_db = malloc((size_t)out_sz);
+    assert(out_db != NULL);
+    assert(fread(out_db, 1, (size_t)out_sz, dbf) == (size_t)out_sz);
+    fclose(dbf);
+
+    size_t vsz = 2u << 20;
+    void *vmem_buf = malloc(vsz);
+    char vmsg[128] = { 0 };
+    assert(vmem_buf != NULL);
+    int vrc = ls_verify(out_db, (uint32_t)out_sz, fwid, 1, 0, 0, vmem_buf, vsz, vmsg, sizeof vmsg);
+    if (vrc != 0) {
+        fprintf(stderr, "ls_verify failed on streamed 5076-track DB: '%s'\n", vmsg);
+        assert(vrc == 0);
+    }
+    assert(find_mhod_ascii(out_db, (size_t)out_sz, 1, "New Drag Track") == 1);
+    free(vmem_buf);
+    free(out_db);
+
+    char cmd[600];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    assert(system(cmd) == 0);
+    printf("PASS test_streaming_tight_ram (input=%zu B, output=%ld B, mem=%zu B)\n",
+           pos, out_sz, tight_mem);
+}
+
 int main(void)
 {
     test_loc_len_utf8();
     test_libsync_lifecycle(1);
     test_libsync_lifecycle(0);
+    test_streaming_tight_ram();
     test_jpeg_decoders();
     printf("ALL FOLDERSYNC HOST TESTS PASSED\n");
     return 0;

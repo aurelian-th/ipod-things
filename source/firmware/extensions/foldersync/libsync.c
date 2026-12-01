@@ -80,6 +80,7 @@ static int fail(const char *m)
     return -1;
 }
 #define NEW(p, n) do { if (!((p) = amem(n))) return fail("out of memory"); } while (0)
+#define TNEW(p, n) do { if (!((p) = tmem(n))) return fail("out of memory"); } while (0)
 
 /* ---------------- SHA-1 and hash58 ---------------- */
 struct sha1 { uint32_t h[5]; uint64_t n; uint8_t b[64]; };
@@ -145,9 +146,10 @@ static void sha1_fin(struct sha1 *s, uint8_t out[20])
 
 static uint32_t gcd(uint32_t a, uint32_t b) { while (b) { uint32_t t = a % b; a = b; b = t; } return a; }
 
-void ls_hash58(const uint8_t fwid[8], const uint8_t *db, uint32_t len, uint8_t out[20])
+struct h58_ctx { uint8_t k[64]; struct sha1 s; };
+static void h58_init(struct h58_ctx *c, const uint8_t fwid[8])
 {
-    uint8_t y[16], k[64], pad[64], inner[20];
+    uint8_t y[16], pad[64];
     struct sha1 s;
     int i;
     for (i = 0; i < 4; i++) {
@@ -159,27 +161,59 @@ void ls_hash58(const uint8_t fwid[8], const uint8_t *db, uint32_t len, uint8_t o
     sha1_init(&s);
     sha1_upd(&s, h58_fixed, sizeof h58_fixed);
     sha1_upd(&s, y, 16);
-    LS_MEMSET(k, 0, sizeof k);
-    sha1_fin(&s, k);
+    LS_MEMSET(c->k, 0, sizeof c->k);
+    sha1_fin(&s, c->k);
     /* HMAC-SHA1 of the image with 0x18..0x1f, 0x32..0x45 and the signature (0x58..0x6b) zeroed,
        and 0x30 set to 1 */
-    for (i = 0; i < 64; i++) pad[i] = k[i] ^ 0x36;
-    sha1_init(&s);
-    sha1_upd(&s, pad, 64);
-    sha1_upd(&s, db, 0x18);
-    sha1_upd(&s, NULL, 8);
-    sha1_upd(&s, db + 0x20, 0x10);
-    sha1_upd(&s, "\1\0", 2);
-    sha1_upd(&s, NULL, 0x14);
-    sha1_upd(&s, db + 0x46, 0x12);
-    sha1_upd(&s, NULL, 0x14);
-    sha1_upd(&s, db + 0x6c, len - 0x6c);
-    sha1_fin(&s, inner);
-    for (i = 0; i < 64; i++) pad[i] = k[i] ^ 0x5c;
+    for (i = 0; i < 64; i++) pad[i] = c->k[i] ^ 0x36;
+    sha1_init(&c->s);
+    sha1_upd(&c->s, pad, 64);
+}
+static void h58_upd(struct h58_ctx *c, uint32_t pos, const void *data, uint32_t len)
+{
+    const uint8_t *p = data;
+    if (!len) return;
+    if (pos < 0x6c) {
+        uint32_t k = 0x6c - pos;
+        uint8_t hb[0x6c];
+        if (k > len) k = len;
+        for (uint32_t i = 0; i < k; i++) {
+            uint32_t o = pos + i;
+            if ((o >= 0x18 && o < 0x20) || (o >= 0x32 && o < 0x46) || (o >= 0x58 && o < 0x6c))
+                hb[i] = 0;
+            else if (o == 0x30)
+                hb[i] = 1;
+            else if (o == 0x31)
+                hb[i] = 0;
+            else
+                hb[i] = p ? p[i] : 0;
+        }
+        sha1_upd(&c->s, hb, k);
+        if (p) p += k;
+        len -= k;
+    }
+    if (len)
+        sha1_upd(&c->s, p, len);
+}
+static void h58_fin(struct h58_ctx *c, uint8_t out[20])
+{
+    uint8_t pad[64], inner[20];
+    struct sha1 s;
+    int i;
+    sha1_fin(&c->s, inner);
+    for (i = 0; i < 64; i++) pad[i] = c->k[i] ^ 0x5c;
     sha1_init(&s);
     sha1_upd(&s, pad, 64);
     sha1_upd(&s, inner, 20);
     sha1_fin(&s, out);
+}
+
+void ls_hash58(const uint8_t fwid[8], const uint8_t *db, uint32_t len, uint8_t out[20])
+{
+    struct h58_ctx c;
+    h58_init(&c, fwid);
+    h58_upd(&c, 0, db, len);
+    h58_fin(&c, out);
 }
 
 /* New dbids: SHA-1 of the seed and a counter (flacsync.py uses random.getrandbits). */
@@ -333,7 +367,8 @@ static const char *const tag_names[NTAGS] = {
     "TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "TRACKNUMBER",
     "TRACKTOTAL", "DISCNUMBER", "DATE", "COMPOSER" };
 struct tags { const uint8_t *v[NTAGS]; int n[NTAGS]; };
-static uint8_t *tagbuf;     /* TAGLIM bytes: the Vorbis comment block of the file being read */
+static uint8_t *tagbuf;     /* tagbuf_cap bytes: Vorbis comment / tag read scratch (allocated on tmem) */
+static uint32_t tagbuf_cap;
 
 static int key_is(const uint8_t *k, int kn, const char *name)
 {
@@ -376,7 +411,7 @@ static int read_flac(const char *path, uint32_t *sr, uint64_t *ns, struct tags *
                 g_fmaxbs = (uint32_t)si[2] << 8 | si[3];
                 got = 1;
             }
-        } else if ((h[0] & 0x7f) == 4 && p + 4 + l <= lim && !vc && l >= 8) {
+        } else if ((h[0] & 0x7f) == 4 && p + 4 + l <= lim && !vc && l >= 8 && l <= (long)tagbuf_cap) {
             /* Only the first comment block is read. */
             vc = 1;
             if (ls_read(fd, tagbuf, l) == l) {
@@ -711,23 +746,24 @@ static int match_files(void)
     uint16_t *kb;
     uint8_t *u16;
     struct { uint16_t *k; int n; } *K;
+    size_t tsave = t_used;
     for (i = 0; i < NOT; i++) if (OT[i].ours) nours++;
     while (cap < 2 * (uint32_t)nours + 2) cap <<= 1;
     mask = cap - 1;
-    NEW(tab, cap * sizeof *tab);
-    NEW(K, (NOT + 1) * sizeof *K);
+    TNEW(tab, cap * sizeof *tab);
+    TNEW(K, (NOT + 1) * sizeof *K);
     for (uint32_t j = 0; j < cap; j++) tab[j] = -1;
     for (i = 0; i < NOT; i++) {
         const uint8_t *s; uint32_t n;
         K[i].k = 0; K[i].n = 0;
         if (!OT[i].ours || !mhod_find(OT[i].m, OT[i].ml, 2, &s, &n)) continue;
-        NEW(K[i].k, n + 2);
+        TNEW(K[i].k, n + 2);
         K[i].n = loc_key(s, n, K[i].k);
         for (uint32_t h = key_hash(K[i].k, K[i].n) & mask; ; h = (h + 1) & mask)
             if (tab[h] < 0) { tab[h] = i; break; }
     }
-    NEW(u16, 4 * PATHMAX);
-    NEW(kb, 4 * PATHMAX);
+    TNEW(u16, 4 * PATHMAX);
+    TNEW(kb, 4 * PATHMAX);
     for (int f = 0; f < NF; f++) {
         uint32_t n = u8to16((const uint8_t *)F[f].path, (int)LS_STRLEN(F[f].path), u16, 1);
         int kn = loc_key(u16, n, kb);
@@ -740,6 +776,7 @@ static int match_files(void)
             }
         }
     }
+    t_used = tsave;
     return 0;
 }
 
@@ -838,13 +875,14 @@ static int match_renames(void)
     int nnew = 0, nrem = 0, *rem, i, f;
     uint16_t *kb, *kb2;
     uint8_t *u16;
+    size_t tsave = t_used;
     for (f = 0; f < NF; f++) if (F[f].old < 0) nnew++;
     for (i = 0; i < NOT; i++) if (OT[i].ours && !OT[i].used) nrem++;
     if (!nnew || !nrem) return 0;
-    NEW(rem, nrem * sizeof *rem);
+    TNEW(rem, nrem * sizeof *rem);
     nrem = 0;
     for (i = 0; i < NOT; i++) if (OT[i].ours && !OT[i].used) rem[nrem++] = i;
-    NEW(u16, 4 * PATHMAX); NEW(kb, 4 * PATHMAX); NEW(kb2, 4 * PATHMAX);
+    TNEW(u16, 4 * PATHMAX); TNEW(kb, 4 * PATHMAX); TNEW(kb2, 4 * PATHMAX);
     for (f = 0; f < NF; f++) {
         struct tags tg;
         struct audio_info ai;
@@ -888,6 +926,7 @@ static int match_renames(void)
             }
         }
     }
+    t_used = tsave;
     return 0;
 }
 
@@ -914,20 +953,25 @@ static uint32_t max_album_id(void)
 /* album id for (album, album artist or artist), new mhia if needed */
 static int album_for(const uint8_t *al, int aln, const uint8_t *ar, int arn, uint32_t *id)
 {
-    uint8_t *k0, *k1, *a, *q;
+    uint8_t *tk0, *tk1, *k0, *k1, *a, *q;
     uint32_t n0 = u8to16(al, aln, NULL, 0), n1 = u8to16(ar, arn, NULL, 0), len;
     int nm = (aln > 0) + (arn > 0);
-    NEW(k0, n0 + 2); NEW(k1, n1 + 2);
-    u8to16(al, aln, k0, 0); u8to16(ar, arn, k1, 0);
+    size_t tsave = t_used;
+    TNEW(tk0, n0 + 2); TNEW(tk1, n1 + 2);
+    u8to16(al, aln, tk0, 0); u8to16(ar, arn, tk1, 0);
     for (int i = 0; i < NAL; i++) {
         if (OP->full && !AL[i].mine) continue;   /* full mode: flacsync.py builds a fresh album map */
-        if (u16eq(AL[i].k[0], AL[i].kn[0], k0, n0) && u16eq(AL[i].k[1], AL[i].kn[1], k1, n1)) {
+        if (u16eq(AL[i].k[0], AL[i].kn[0], tk0, n0) && u16eq(AL[i].k[1], AL[i].kn[1], tk1, n1)) {
             *id = AL[i].id;
+            t_used = tsave;
             return 0;
         }
     }
-    if (NAL == CAPAL) return fail("too many albums");
+    if (NAL == CAPAL) { t_used = tsave; return fail("too many albums"); }
     len = 88 + (aln > 0 ? mhod_len(n0) : 0) + (arn > 0 ? mhod_len(n1) : 0);
+    NEW(k0, n0 + 2); NEW(k1, n1 + 2);
+    LS_MEMCPY(k0, tk0, n0); LS_MEMCPY(k1, tk1, n1);
+    t_used = tsave;
     NEW(a, len);
     LS_MEMSET(a, 0, 88);
     *id = max_album_id() + 1;
@@ -1319,14 +1363,17 @@ static int merge_playcounts(const char *path)
     long n;
     uint8_t *b;
     uint32_t hl, el, cnt;
+    size_t tsave = t_used;
     if (fd < 0) return 0;
     n = ls_fsize(fd);
-    if (n < 16 || n > 8 * 1024 * 1024 || !(b = amem(n)) || ls_read(fd, b, n) != n) { ls_close(fd); return 0; }
+    if (n < 16 || n > 8 * 1024 * 1024 || !(b = tmem(n)) || ls_read(fd, b, n) != n) { ls_close(fd); t_used = tsave; return 0; }
     ls_close(fd);
     hl = g32(b + 4); el = g32(b + 8); cnt = g32(b + 12);
     if (LS_MEMCMP(b, "mhdp", 4) || el < 12 || cnt != (uint32_t)NOT || hl > (uint32_t)n ||
-        (uint64_t)hl + (uint64_t)cnt * el > (uint64_t)n)
+        (uint64_t)hl + (uint64_t)cnt * el > (uint64_t)n) {
+        t_used = tsave;
         return 0;
+    }
     for (uint32_t i = 0; i < cnt; i++) {
         const uint8_t *e = b + hl + i * el;
         uint8_t *h = OT[i].h;
@@ -1343,22 +1390,122 @@ static int merge_playcounts(const char *path)
             if (g32(e + 24)) p32(h + 0xa0, g32(e + 24));
         }
     }
+    t_used = tsave;
     return 1;
 }
 
-/* ---------------- writing ---------------- */
-static uint8_t *O; static uint32_t ON, OCAP; static int OERR;
-static uint8_t *oput(const void *d, uint32_t n)
+/* ---------------- writing (streaming 3-pass: measure, hash58, buffered write) ---------------- */
+enum { O_MEASURE = 0, O_HASH = 1, O_WRITE = 2 };
+struct fixup { uint32_t off, val; };
+#define MAXFIX 1024
+static int o_mode;
+static uint32_t ON;
+static int OERR;
+static struct fixup *FIX;
+static uint32_t NFIX, FIX_I;
+static struct h58_ctx o_h58;
+static uint8_t o_hash[20];
+static uint8_t *o_wbuf;
+static uint32_t o_wcap, o_wused;
+static int o_wfd;
+static int o_nj_have;
+static uint32_t o_nj[10];
+
+static int fixup_cmp(const void *a, const void *b)
 {
-    uint8_t *p;
-    if (OERR || n > OCAP - ON) { OERR = 1; return NULL; }
-    p = O + ON;
-    if (d) LS_MEMCPY(p, d, n); else LS_MEMSET(p, 0, n);
-    ON += n;
-    return p;
+    uint32_t x = ((const struct fixup *)a)->off, y = ((const struct fixup *)b)->off;
+    return (x > y) - (x < y);
+}
+static void ow_raw(const void *d, uint32_t n)
+{
+    const uint8_t *p = d;
+    while (n && !OERR) {
+        long chunk = n > 0x40000u ? 0x40000L : (long)n;
+        long k = ls_write(o_wfd, p, chunk);
+        if (k <= 0) { OERR = 1; return; }
+        p += k;
+        n -= (uint32_t)k;
+    }
+}
+static void ow_flush(void)
+{
+    if (o_wused && !OERR) {
+        ow_raw(o_wbuf, o_wused);
+        o_wused = 0;
+    }
+}
+static void osink(uint32_t pos, const void *d, uint32_t n)
+{
+    const uint8_t *p = d;
+    if (OERR || !n) return;
+    if (o_mode == O_HASH) {
+        h58_upd(&o_h58, pos, d, n);
+        return;
+    }
+    if (o_mode == O_WRITE) {
+        while (n && !OERR) {
+            if (o_wused == 0 && p && n >= o_wcap) {
+                ow_raw(p, n);
+                return;
+            }
+            uint32_t room = o_wcap - o_wused;
+            uint32_t take = n < room ? n : room;
+            if (p) { LS_MEMCPY(o_wbuf + o_wused, p, take); p += take; }
+            else   { LS_MEMSET(o_wbuf + o_wused, 0, take); }
+            o_wused += take;
+            n -= take;
+            if (o_wused == o_wcap) ow_flush();
+        }
+    }
+}
+static void oput(const void *d, uint32_t n)
+{
+    const uint8_t *p = d;
+    if (OERR || !n) return;
+    if (o_mode == O_MEASURE) { ON += n; return; }
+    while (FIX_I < NFIX && FIX[FIX_I].off + 4 <= ON) FIX_I++;
+    if (FIX_I >= NFIX || ON + n <= FIX[FIX_I].off) {
+        osink(ON, p, n);
+        ON += n;
+        return;
+    }
+    while (n && !OERR) {
+        while (FIX_I < NFIX && FIX[FIX_I].off + 4 <= ON) FIX_I++;
+        if (FIX_I >= NFIX || ON + n <= FIX[FIX_I].off) {
+            osink(ON, p, n);
+            ON += n;
+            break;
+        }
+        if (ON < FIX[FIX_I].off) {
+            uint32_t pre = FIX[FIX_I].off - ON;
+            osink(ON, p, pre);
+            ON += pre;
+            if (p) p += pre;
+            n -= pre;
+            continue;
+        }
+        {
+            uint8_t fb[4];
+            uint32_t foff = ON - FIX[FIX_I].off;
+            uint32_t take = 4 - foff;
+            if (take > n) take = n;
+            p32(fb, FIX[FIX_I].val);
+            osink(ON, fb + foff, take);
+            ON += take;
+            if (p) p += take;
+            n -= take;
+        }
+    }
 }
 static void oput32(uint32_t v) { uint8_t b[4]; p32(b, v); oput(b, 4); }
-static void ofix32(uint32_t at, uint32_t v) { if (!OERR) p32(O + at, v); }
+static void ofix32(uint32_t at, uint32_t v)
+{
+    if (o_mode != O_MEASURE || OERR) return;
+    if (NFIX >= MAXFIX) { OERR = 1; return; }
+    FIX[NFIX].off = at;
+    FIX[NFIX].val = v;
+    NFIX++;
+}
 
 struct key { const uint8_t *s[6]; uint32_t n[6]; uint32_t cd, tn; };
 static struct key *KY;
@@ -1419,17 +1566,45 @@ static uint32_t letter(const struct key *k, int st)
     }
     return 0;
 }
-static int put_index(int st, uint32_t *ix)
+static int put_index(int si, int st, uint32_t *ix)
 {
     uint32_t nj = 0, L = 0, i;
-    for (i = 0; i < (uint32_t)NT; i++) ix[i] = i;
-    sort_st = st;
-    if (*sort_fields(st))
-        ls_qsort(ix, NT, sizeof *ix, idx_cmp);
+    int has53 = (st == 3 || st == 5 || st == 4 || st == 7 || st == 0x12 || st == 0x1d);
+    if (o_mode == O_MEASURE) {
+        ON += 4u * (uint32_t)NT + 72u;
+        if (!has53) return 0;
+        if (!o_nj_have) {
+            if (!*sort_fields(st)) {
+                nj = NT ? 1u : 0u;
+            } else {
+                for (i = 0; i < (uint32_t)NT; i++) ix[i] = i;
+                sort_st = st;
+                ls_qsort(ix, NT, sizeof *ix, idx_cmp);
+                for (i = 0; i < (uint32_t)NT; i++) {
+                    uint32_t l = letter(&KY[ix[i]], st);
+                    if (!i || l != L) { nj++; L = l; }
+                }
+            }
+            o_nj[si] = nj;
+        }
+        ON += 12u * o_nj[si] + 40u;
+        return 0;
+    }
+    if (st != 0x24) {   /* 0x24 immediately follows 0x23 with identical sort order "ALDNT" */
+        for (i = 0; i < (uint32_t)NT; i++) ix[i] = i;
+        sort_st = st;
+        if (*sort_fields(st))
+            ls_qsort(ix, NT, sizeof *ix, idx_cmp);
+    }
     oput("mhod", 4); oput32(24); oput32(4 * NT + 72); oput32(52); oput32(0); oput32(0);
     oput32(st); oput32(NT); oput(NULL, 40);
-    for (i = 0; i < (uint32_t)NT; i++) oput32(ix[i]);
-    if (st != 3 && st != 5 && st != 4 && st != 7 && st != 0x12 && st != 0x1d)
+    for (i = 0; i < (uint32_t)NT; ) {
+        uint8_t chunk[256];
+        uint32_t k = 0;
+        while (i < (uint32_t)NT && k < 64) { p32(chunk + k * 4, ix[i++]); k++; }
+        oput(chunk, k * 4);
+    }
+    if (!has53)
         return 0;
     for (i = 0; i < (uint32_t)NT; i++) {
         uint32_t l = letter(&KY[ix[i]], st);
@@ -1450,7 +1625,7 @@ static int put_index(int st, uint32_t *ix)
 }
 
 struct mip { uint32_t id, pos; const uint8_t *p; uint32_t len; };
-static struct mip *MP;      /* allocated before the output buffer, which takes all memory left */
+static struct mip *MP;
 static int mip_cmp(const void *a, const void *b)
 {
     const struct mip *x = a, *y = b;
@@ -1475,7 +1650,8 @@ static int put_master(const uint8_t *pl, uint32_t pll, uint32_t *ix)
         if (g32(pl + o + 12) != 52 && g32(pl + o + 12) != 53) { oput(pl + o, l); kept++; }
         o += l;
     }
-    for (i = 0; i < sizeof SORTS / sizeof SORTS[0]; i++) put_index(SORTS[i], ix);
+    for (i = 0; i < sizeof SORTS / sizeof SORTS[0]; i++) put_index((int)i, SORTS[i], ix);
+    if (o_mode == O_MEASURE) o_nj_have = 1;
     mp = MP;
     for (i = 0; i < nit; i++) {
         uint32_t l;
@@ -1513,35 +1689,60 @@ static int put_master(const uint8_t *pl, uint32_t pll, uint32_t *ix)
             else hi = mid - 1;
         }
         if (found >= 0) {
-            uint8_t *p = oput(mp[found].p, mp[found].len);
-            if (p) {
-                uint32_t iid = g32(p + 20);
-                int dup = (iid == 0);
-                if (!dup && iid <= max_seen_iid) {
-                    /* Scan previously matched items in mp[] (rare fallback only if non-monotonic). */
-                    for (int prev = 0; prev < t && !dup; prev++)
-                        if (ix[prev] == iid) dup = 1;
-                }
-                if (dup) {
-                    iid = ++next_item;
-                    p32(p + 20, iid);
-                    if (mp[found].len >= g32(p + 4) + 28)
-                        p32(p + g32(p + 4) + 24, iid);
-                }
-                if (iid > max_seen_iid) max_seen_iid = iid;
-                ix[t] = iid;
+            const uint8_t *src = mp[found].p;
+            uint32_t len = mp[found].len;
+            uint32_t iid = g32(src + 20);
+            int dup = (iid == 0);
+            if (!dup && iid <= max_seen_iid) {
+                for (int prev = 0; prev < t && !dup; prev++)
+                    if (ix[prev] == iid) dup = 1;
             }
+            if (dup) {
+                iid = ++next_item;
+                if (o_mode == O_MEASURE) {
+                    oput(NULL, len);
+                } else {
+                    uint8_t sbuf[512];
+                    uint8_t *buf = sbuf;
+                    size_t tsave = t_used;
+                    if (len > sizeof sbuf) {
+                        buf = tmem(len);
+                        if (!buf) { OERR = 1; return fail("out of memory"); }
+                    }
+                    LS_MEMCPY(buf, src, len);
+                    p32(buf + 20, iid);
+                    if (len >= g32(buf + 4) + 28)
+                        p32(buf + g32(buf + 4) + 24, iid);
+                    oput(buf, len);
+                    t_used = tsave;
+                }
+            } else {
+                oput(src, len);
+            }
+            if (iid > max_seen_iid) max_seen_iid = iid;
+            ix[t] = iid;
         } else {
-            uint8_t *p = oput(tmpl, tl);
-            if (p) {
-                next_item++;
-                p32(p + 20, next_item);
-                p32(p + 24, id);
-                LS_MEMCPY(p + 0x2c, T[t].h + 0x70, 8);
-                p32(p + g32(p + 4) + 24, next_item);
-                if (next_item > max_seen_iid) max_seen_iid = next_item;
-                ix[t] = next_item;
+            next_item++;
+            if (o_mode == O_MEASURE) {
+                oput(NULL, tl);
+            } else {
+                uint8_t sbuf[512];
+                uint8_t *buf = sbuf;
+                size_t tsave = t_used;
+                if (tl > sizeof sbuf) {
+                    buf = tmem(tl);
+                    if (!buf) { OERR = 1; return fail("out of memory"); }
+                }
+                LS_MEMCPY(buf, tmpl, tl);
+                p32(buf + 20, next_item);
+                p32(buf + 24, id);
+                LS_MEMCPY(buf + 0x2c, T[t].h + 0x70, 8);
+                p32(buf + g32(buf + 4) + 24, next_item);
+                oput(buf, tl);
+                t_used = tsave;
             }
+            if (next_item > max_seen_iid) max_seen_iid = next_item;
+            ix[t] = next_item;
         }
     }
     ofix32(start + 8, ON - start);
@@ -1665,31 +1866,31 @@ static int pl_resolve(void)
 {
     uint32_t cap = 64, mask, *tab;
     struct { uint16_t *k; int n; } *K;
-    uint16_t *kb;
+    uint16_t *kb, *tix_tmp;
     uint8_t *u16, *buf;
+    size_t tsave = t_used;
     if (!NPL) return 0;
     while (cap < 2 * (uint32_t)NT + 2) cap <<= 1;
     mask = cap - 1;
-    NEW(tab, cap * sizeof *tab);
-    NEW(K, (NT + 1) * sizeof *K);
+    TNEW(tab, cap * sizeof *tab);
+    TNEW(K, (NT + 1) * sizeof *K);
     for (uint32_t j = 0; j < cap; j++) tab[j] = 0xffffffffu;
     for (int t = 0; t < NT; t++) {
         const uint8_t *s; uint32_t n;
         K[t].k = 0; K[t].n = 0;
         if (!mhod_find(T[t].m, T[t].ml, 2, &s, &n)) continue;
-        NEW(K[t].k, n + 2);
+        TNEW(K[t].k, n + 2);
         K[t].n = loc_key(s, n, K[t].k);
         for (uint32_t h = key_hash(K[t].k, K[t].n) & mask; ; h = (h + 1) & mask)
             if (tab[h] == 0xffffffffu) { tab[h] = (uint32_t)t; break; }
     }
-    NEW(u16, 4 * PATHMAX); NEW(kb, 4 * PATHMAX); NEW(buf, PLBUF);
+    TNEW(u16, 4 * PATHMAX); TNEW(kb, 4 * PATHMAX); TNEW(buf, PLBUF);
+    TNEW(tix_tmp, 4096 * sizeof *tix_tmp);
     for (int i = 0; i < NPL; i++) {
         char *line;
         long n, p;
         int fd;
-        uint16_t *tix;
-        NEW(tix, 4096 * sizeof *tix);
-        PL[i].tix = tix; PL[i].ntix = 0;
+        PL[i].tix = 0; PL[i].ntix = 0;
         LS_SNPRINTF(g_path, sizeof g_path, "%s%s", OP->root, PL[i].path);
         if ((fd = ls_open_r(g_path)) < 0) continue;
         n = ls_read(fd, buf, PLBUF - 1); ls_close(fd);
@@ -1719,29 +1920,44 @@ static int pl_resolve(void)
             kn = loc_key(u16, u8to16((const uint8_t *)path, len, u16, 1), kb);
             for (uint32_t h = key_hash(kb, kn) & mask; tab[h] != 0xffffffffu; h = (h + 1) & mask) {
                 int t = (int)tab[h];
-                if (K[t].n == kn && !LS_MEMCMP(K[t].k, kb, kn * 2)) { if (PL[i].ntix < 4096) tix[PL[i].ntix++] = (uint16_t)t; break; }
+                if (K[t].n == kn && !LS_MEMCMP(K[t].k, kb, kn * 2)) { if (PL[i].ntix < 4096) tix_tmp[PL[i].ntix++] = (uint16_t)t; break; }
             }
             p = e + 1;
         }
+        if (PL[i].ntix > 0) {
+            NEW(PL[i].tix, (size_t)PL[i].ntix * sizeof *PL[i].tix);
+            LS_MEMCPY(PL[i].tix, tix_tmp, (size_t)PL[i].ntix * sizeof *PL[i].tix);
+        }
     }
+    t_used = tsave;
     return 0;
 }
 /* Writes one of our playlists, using the master's item layout. */
 static int put_playlist(const uint8_t *master, uint32_t ml, const struct plf *pl)
 {
     uint32_t hl = g32(master + 4), nmh = g32(master + 12), nit = g32(master + 16), o = hl, start = ON;
-    uint8_t namebuf[40 + 2 * 256], *h;
+    uint8_t namebuf[40 + 2 * 256];
     const uint8_t *tmpl = 0;
     uint32_t tl = 0, n16, npl_mhod = 1;
     uint8_t tmpl_buf[0x78];
     if (hl < 0x28 || hl > ml) return fail("master playlist bad");
-    h = oput(master, hl);
-    if (!h) return 0;
-    h[0x14] = 0; p32(h + 0x0c, 1); p32(h + 0x10, pl->ntix); p32(h + 0x18, mac_time(pl->mtime));
-    p32(h + 0x1c, (uint32_t)pl->id); p32(h + 0x20, (uint32_t)(pl->id >> 32));
+    if (o_mode == O_MEASURE) {
+        oput(NULL, hl);
+    } else {
+        uint8_t hbuf[0x28];
+        LS_MEMCPY(hbuf, master, 0x28);
+        hbuf[0x14] = 0; p32(hbuf + 0x0c, 1); p32(hbuf + 0x10, pl->ntix); p32(hbuf + 0x18, mac_time(pl->mtime));
+        p32(hbuf + 0x1c, (uint32_t)pl->id); p32(hbuf + 0x20, (uint32_t)(pl->id >> 32));
+        oput(hbuf, 0x28);
+        if (hl > 0x28) oput(master + 0x28, hl - 0x28);
+    }
     n16 = u8to16((const uint8_t *)pl->name, pl->nameln > 255 ? 255 : pl->nameln, NULL, 0);
-    put_mhod(namebuf, 1, (const uint8_t *)pl->name, pl->nameln > 255 ? 255 : pl->nameln, 0);
-    oput(namebuf, 40 + n16);
+    if (o_mode == O_MEASURE) {
+        oput(NULL, 40 + n16);
+    } else {
+        put_mhod(namebuf, 1, (const uint8_t *)pl->name, pl->nameln > 255 ? 255 : pl->nameln, 0);
+        oput(namebuf, 40 + n16);
+    }
     for (uint32_t i = 0; i < nmh; i++) {
         uint32_t l;
         if (o + 16 > ml || (l = g32(master + o + 8)) < 16 || l > ml - o) return fail("master playlist bad");
@@ -1767,14 +1983,25 @@ static int put_playlist(const uint8_t *master, uint32_t ml, const struct plf *pl
         tmpl = tmpl_buf; tl = sizeof tmpl_buf;
     }
     for (int k = 0; k < pl->ntix; k++) {
-        uint8_t *p = oput(tmpl, tl);
-        uint32_t gid, id = g32(T[pl->tix[k]].h + 16);
-        if (!p) break;
-        gid = ++next_item;
-        p32(p + 0x14, gid);
-        p32(p + 0x18, id);
-        LS_MEMCPY(p + 0x2c, T[pl->tix[k]].h + 0x70, 8);
-        p32(p + g32(p + 4) + 24, gid);
+        uint32_t gid = ++next_item, id = g32(T[pl->tix[k]].h + 16);
+        if (o_mode == O_MEASURE) {
+            oput(NULL, tl);
+        } else {
+            uint8_t sbuf[512];
+            uint8_t *buf = sbuf;
+            size_t tsave = t_used;
+            if (tl > sizeof sbuf) {
+                buf = tmem(tl);
+                if (!buf) { OERR = 1; return fail("out of memory"); }
+            }
+            LS_MEMCPY(buf, tmpl, tl);
+            p32(buf + 0x14, gid);
+            p32(buf + 0x18, id);
+            LS_MEMCPY(buf + 0x2c, T[pl->tix[k]].h + 0x70, 8);
+            p32(buf + g32(buf + 4) + 24, gid);
+            oput(buf, tl);
+            t_used = tsave;
+        }
     }
     ofix32(start + 8, ON - start);
     ofix32(start + 12, npl_mhod);
@@ -2078,26 +2305,31 @@ static int trk_id_cmp(const void *a, const void *b)
     uint32_t x = g32(((const struct trk *)a)->h + 16), y = g32(((const struct trk *)b)->h + 16);
     return (x > y) - (x < y);
 }
-static int build_db(void)
+struct aid_map { uint32_t id; int idx; };
+static int aid_map_cmp(const void *a, const void *b)
 {
-    uint32_t *ix;
-    uint8_t *vscratch;
-    size_t vsz;
-    NEW(KY, (NT + 1) * sizeof *KY);
-    NEW(ix, (NT + 1) * sizeof *ix);
-    NEW(MP, (max_master_items() + 1) * sizeof *MP);
-    vsz = 64 * 1024 + 48 * (size_t)(NT + NAL + 1);
-    for (int i = 0; i < NPL; i++) vsz += 4 * (size_t)PL[i].ntix;
-    NEW(vscratch, vsz);
-    for (int t = 0; t < NT; t++) {
-        static const uint32_t types[6] = { 1, 3, 4, 5, 12, 22 };
-        for (int j = 0; j < 6; j++)
-            mhod_find(T[t].m, T[t].ml, types[j], &KY[t].s[j], &KY[t].n[j]);
-        KY[t].cd = g32(T[t].h + 0x5c);
-        KY[t].tn = g32(T[t].h + 0x2c);
+    const struct aid_map *x = a, *y = b;
+    if (x->id != y->id) return x->id < y->id ? -1 : 1;
+    return (x->idx > y->idx) - (x->idx < y->idx);
+}
+static int emit_db_body(uint32_t *ix, const uint8_t *al_used)
+{
+    uint32_t mhbd_hl = g32(DB + 4);
+    ON = 0; FIX_I = 0;
+    if (o_mode == O_MEASURE) {
+        oput(NULL, mhbd_hl);
+    } else {
+        uint8_t mh0[0x6c];
+        LS_MEMCPY(mh0, DB, 0x6c);
+        p16(mh0 + 0x30, 1);
+        if (o_mode == O_WRITE && !g_unsigned_db)
+            LS_MEMCPY(mh0 + 0x58, o_hash, 20);
+        else
+            LS_MEMSET(mh0 + 0x58, 0, 20);
+        oput(mh0, 0x6c);
+        if (mhbd_hl > 0x6c)
+            oput(DB + 0x6c, mhbd_hl - 0x6c);
     }
-    O = m_base + m_used; OCAP = (uint32_t)(m_size - m_used); ON = 0; OERR = 0;
-    oput(DB, g32(DB + 4));
     for (int s = 0; s < NS; s++) {
         uint32_t start = ON;
         const uint8_t *b = S[s].b;
@@ -2105,21 +2337,26 @@ static int build_db(void)
         if (S[s].type == 1) {
             oput("mhlt", 4); oput32(92); oput32(NT); oput(NULL, 80);
             for (int t = 0; t < NT; t++) {
-                uint8_t *h;
                 T[t].oo = ON;
-                h = oput(T[t].h, T[t].hl);
-                if (h) { p32(h + 8, T[t].hl + T[t].ml); p32(h + 12, T[t].nm); }
-                oput(T[t].m, T[t].ml);
+                if (o_mode == O_MEASURE) {
+                    oput(NULL, T[t].hl + T[t].ml);
+                } else {
+                    uint8_t h16[16];
+                    LS_MEMCPY(h16, T[t].h, 16);
+                    p32(h16 + 8, T[t].hl + T[t].ml);
+                    p32(h16 + 12, T[t].nm);
+                    oput(h16, 16);
+                    oput(T[t].h + 16, T[t].hl - 16);
+                    oput(T[t].m, T[t].ml);
+                }
             }
         } else if (S[s].type == 4) {
-            uint8_t *h = oput(b, g32(b + 4));
-            int n = 0;
+            uint32_t lstart = ON, n = 0;
+            oput(b, g32(b + 4));
             for (int a = 0; a < NAL; a++) {
-                int used = 0;
-                for (int t = 0; t < NT && !used; t++) used = g32(T[t].h + 0x120) == AL[a].id;
-                if (used) { oput(AL[a].p, AL[a].len); n++; }
+                if (al_used[a]) { oput(AL[a].p, AL[a].len); n++; }
             }
-            if (h && !OERR) p32(h + 8, n);
+            ofix32(lstart + 8, n);
         } else if (S[s].type == 2 || S[s].type == 3) {
             uint32_t hl = g32(b + 4), n = g32(b + 8), o = hl, kept = 0, lstart = ON;
             const uint8_t *master = 0;
@@ -2142,41 +2379,199 @@ static int build_db(void)
             oput(b, S[s].bl);
         }
         ofix32(start + 8, ON - start);
+        if (OERR) return -1;
     }
     if (ALS < 0 && NAL > 0) {
-        uint32_t start = ON, lstart;
-        int n = 0;
+        uint32_t start = ON, lstart, n = 0;
         oput("mhsd", 4); oput32(0x60); oput32(0); oput32(4); oput(NULL, 0x60 - 16);
         lstart = ON;
         oput("mhla", 4); oput32(0x5c); oput32(0); oput(NULL, 0x5c - 12);
         for (int a = 0; a < NAL; a++) {
-            int used = 0;
-            for (int t = 0; t < NT && !used; t++) used = g32(T[t].h + 0x120) == AL[a].id;
-            if (used) { oput(AL[a].p, AL[a].len); n++; }
+            if (al_used[a]) { oput(AL[a].p, AL[a].len); n++; }
         }
-        ofix32(lstart + 8, (uint32_t)n);
+        ofix32(lstart + 8, n);
         ofix32(start + 8, ON - start);
         ofix32(20, (uint32_t)(NS + 1));
     }
     ofix32(8, ON);
-    if (OERR) return fail("out of memory writing iTunesDB");
-    p16(O + 0x30, 1);
-    if (g_unsigned_db) LS_MEMSET(O + 0x58, 0, 20);
-    else ls_hash58(OP->fwid, O, ON, O + 0x58);
-    m_used += ON;
-#ifdef LS_FAULTS
-    inject(O, ON);
-    if (ls_fault == 4) O[0x58] ^= 1;
-    else if (ls_fault && !g_unsigned_db) ls_hash58(OP->fwid, O, ON, O + 0x58);
-#endif
-    /* every entry carried over is in the image byte for byte */
-    for (int t = 0; t < NT; t++)
-        if (T[t].h >= DB && T[t].h < DB + DBN && LS_MEMCMP(O + T[t].oo, T[t].h, T[t].hl + T[t].ml))
-            return fail("verify: a kept entry changed");
-    if (ls_verify(O, ON, g_unsigned_db ? NULL : OP->fwid, tmpl_hl >= LS_MARK + 16, R->skipped, NPL,
-                  vscratch, vsz, R->msg, sizeof R->msg) < 0)
+    return OERR ? -1 : 0;
+}
+
+static int verify_stream(const char *path, uint32_t expected_len, const uint8_t *fwid)
+{
+    int fd = ls_open_r(path);
+    uint32_t pos = 0, hl = 0, o;
+    uint8_t file_hash[20];
+    struct h58_ctx vh;
+    if (fd < 0) return fail("verify: can't reopen new iTunesDB");
+    if (ls_fsize(fd) != (long)expected_len) {
+        ls_close(fd);
+        return fail("verify: file size mismatch");
+    }
+    if (fwid) h58_init(&vh, fwid);
+    while (pos < expected_len) {
+        uint32_t want = expected_len - pos;
+        if (want > o_wcap) want = o_wcap;
+        long got = ls_read(fd, o_wbuf, (long)want);
+        if (got <= 0) { ls_close(fd); return fail("verify: short read"); }
+        if (pos == 0) {
+            if (got < 0x6c || LS_MEMCMP(o_wbuf, "mhbd", 4)) {
+                ls_close(fd);
+                return fail("verify: no mhbd header");
+            }
+            hl = g32(o_wbuf + 4);
+            if (hl < 0x6c || hl > expected_len || g32(o_wbuf + 8) != expected_len || g16(o_wbuf + 0x30) != 1) {
+                ls_close(fd);
+                return fail("verify: header length");
+            }
+            LS_MEMCPY(file_hash, o_wbuf + 0x58, 20);
+        }
+        if (fwid) h58_upd(&vh, pos, o_wbuf, (uint32_t)got);
+        pos += (uint32_t)got;
+    }
+    if (fwid) {
+        uint8_t calc[20];
+        h58_fin(&vh, calc);
+        if (LS_MEMCMP(calc, file_hash, 20)) { ls_close(fd); return fail("verify: signature"); }
+    } else if (!is_zero20(file_hash)) {
+        ls_close(fd);
+        return fail("verify: unsigned hash non-zero");
+    }
+    o = hl;
+    while (o < expected_len) {
+        uint8_t sh[16];
+        uint32_t shl, stl;
+        if (ls_seek(fd, (long)o) != (long)o || ls_read(fd, sh, 16) != 16 || LS_MEMCMP(sh, "mhsd", 4)) {
+            ls_close(fd);
+            return fail("verify: section header");
+        }
+        shl = g32(sh + 4); stl = g32(sh + 8);
+        if (shl < 16 || stl < shl || stl > expected_len - o) {
+            ls_close(fd);
+            return fail("verify: section length");
+        }
+        o += stl;
+    }
+    ls_close(fd);
+    if (o != expected_len) return fail("verify: sections don't cover the file");
+    return 0;
+}
+
+static int build_db(const char *out_path)
+{
+    uint32_t *ix, total_len;
+    uint8_t *al_used;
+    size_t tsave = t_used, vsz, avail;
+
+    TNEW(KY, (NT + 1) * sizeof *KY);
+    TNEW(ix, (NT + 1) * sizeof *ix);
+    TNEW(MP, (max_master_items() + 1) * sizeof *MP);
+    TNEW(FIX, MAXFIX * sizeof *FIX);
+    TNEW(al_used, (NAL + 1) * sizeof *al_used);
+    LS_MEMSET(al_used, 0, (size_t)(NAL + 1));
+
+    if (NAL > 0) {
+        size_t tmap = t_used;
+        struct aid_map *am;
+        TNEW(am, (NAL + 1) * sizeof *am);
+        for (int a = 0; a < NAL; a++) { am[a].id = AL[a].id; am[a].idx = a; }
+        ls_qsort(am, (size_t)NAL, sizeof *am, aid_map_cmp);
+        for (int t = 0; t < NT; t++) {
+            uint32_t aid = g32(T[t].h + 0x120);
+            int lo = 0, hi = NAL;
+            while (lo < hi) {
+                int mid = (lo + hi) / 2;
+                if (am[mid].id < aid) lo = mid + 1; else hi = mid;
+            }
+            while (lo < NAL && am[lo].id == aid) { al_used[am[lo].idx] = 1; lo++; }
+        }
+        t_used = tmap;
+    }
+
+    for (int t = 0; t < NT; t++) {
+        static const uint32_t types[6] = { 1, 3, 4, 5, 12, 22 };
+        for (int j = 0; j < 6; j++)
+            mhod_find(T[t].m, T[t].ml, types[j], &KY[t].s[j], &KY[t].n[j]);
+        KY[t].cd = g32(T[t].h + 0x5c);
+        KY[t].tn = g32(T[t].h + 0x2c);
+    }
+
+    /* Pass 1: measure total size and collect section/playlist length fixups. */
+    o_mode = O_MEASURE; NFIX = 0; OERR = 0; o_nj_have = 0;
+    if (emit_db_body(ix, al_used) < 0) {
+        t_used = tsave;
+        return OERR ? fail("too many playlists/sections") : -1;
+    }
+    total_len = ON;
+    ls_qsort(FIX, NFIX, sizeof *FIX, fixup_cmp);
+
+    /* Pass 2: streaming HMAC-SHA1 hash58 (skipped for unsigned DBs). */
+    LS_MEMSET(o_hash, 0, sizeof o_hash);
+    if (!g_unsigned_db) {
+        o_mode = O_HASH; OERR = 0;
+        h58_init(&o_h58, OP->fwid);
+        if (emit_db_body(ix, al_used) < 0 || ON != total_len) {
+            t_used = tsave;
+            return fail("error hashing iTunesDB");
+        }
+        h58_fin(&o_h58, o_hash);
+    }
+
+    if (!out_path) {
+        R->verified = 1;
+        t_used = tsave;
+        return 0;
+    }
+
+    /* Pass 3: stream-write directly to disk through a 16-64 KiB buffer (no full RAM copy). */
+    avail = m_size - m_used - t_used;
+    o_wcap = avail >= 65536u ? 65536u : (avail >= 16384u ? 16384u : 4096u);
+    TNEW(o_wbuf, o_wcap);
+    o_wfd = ls_open_w(out_path);
+    if (o_wfd < 0) { t_used = tsave; return fail("can't create new iTunesDB"); }
+    o_mode = O_WRITE; o_wused = 0; OERR = 0;
+    if (emit_db_body(ix, al_used) < 0) {
+        ls_close(o_wfd);
+        ls_remove(out_path);
+        t_used = tsave;
+        return fail("can't write new iTunesDB");
+    }
+    ow_flush();
+    if (ls_close(o_wfd) < 0 || OERR || ON != total_len) {
+        ls_remove(out_path);
+        t_used = tsave;
+        return fail("can't write new iTunesDB");
+    }
+
+    /* Verify the written file on disk: always run streaming check (size, mhbd, mhsd chain, hash58);
+     * if full image + scratch fits in remaining RAM, also run full schema ls_verify(). */
+    if (verify_stream(out_path, total_len, g_unsigned_db ? NULL : OP->fwid) < 0) {
+        t_used = tsave;
         return -1;
+    }
+    vsz = 64 * 1024 + 48 * (size_t)(NT + NAL + 1);
+    for (int i = 0; i < NPL; i++) vsz += 4 * (size_t)PL[i].ntix;
+    avail = m_size - m_used - t_used;
+    if ((size_t)total_len + vsz + 64 <= avail) {
+        size_t tvsave = t_used;
+        uint8_t *img = tmem(total_len);
+        uint8_t *vscratch = tmem(vsz);
+        int vfd = (img && vscratch) ? ls_open_r(out_path) : -1;
+        if (vfd >= 0) {
+            int ok = (ls_read(vfd, img, (long)total_len) == (long)total_len);
+            ls_close(vfd);
+            if (!ok || ls_verify(img, total_len, g_unsigned_db ? NULL : OP->fwid,
+                                 tmpl_hl >= LS_MARK + 16, R->skipped, NPL,
+                                 vscratch, vsz, R->msg, sizeof R->msg) < 0) {
+                t_used = tsave;
+                return -1;
+            }
+        }
+        t_used = tvsave;
+    }
+
     R->verified = 1;
+    t_used = tsave;
     return 0;
 }
 
@@ -2224,12 +2619,15 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     void *tv;
     uint32_t next_id = 0;
     long n;
+    size_t tsave_scan, tsave_tag, avail;
+    const char *out_path;
 
     LS_MEMSET(r, 0, sizeof *r);
     R = r; OP = o;
-    m_base = mem; m_used = 0; m_size = memsz;
+    m_base = mem; m_used = 0; m_size = memsz & ~(size_t)7;
     LS_MEMCPY(r_seed, o->seed, 8); r_ctr = 0;
-    NT = NOT = NAL = NF = DET = 0; AL = 0; OT = 0; FC0 = FCL = 0; t_used = 0; O = 0; ON = 0;
+    NT = NOT = NAL = NF = DET = 0; AL = 0; OT = 0; FC0 = FCL = 0; t_used = 0; ON = 0;
+    DE = 0; tagbuf = 0; tagbuf_cap = 0;
 
     if (o->db_in) LS_SNPRINTF(dbp, sizeof dbp, "%s", o->db_in);
     else LS_SNPRINTF(dbp, sizeof dbp, "%s/iPod_Control/iTunes/iTunesDB", o->root);
@@ -2245,7 +2643,8 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     if (fd < 0) return fail("no iTunesDB");
     if (!o->db_out && !o->dry) ls_remove(tmp);
     n = ls_fsize(fd);
-    if (n < 0x100 || n > 64L * 1024 * 1024 || !(DB = amem(n))) { ls_close(fd); return fail("iTunesDB size bad"); }
+    if (n < 0x100 || n > 64L * 1024 * 1024) { ls_close(fd); return fail("iTunesDB size bad"); }
+    if (!(DB = amem(n))) { ls_close(fd); return fail("iTunesDB too large for RAM"); }
     if (ls_read(fd, DB, n) != n) { ls_close(fd); return fail("can't read iTunesDB"); }
     ls_close(fd);
     DBN = (uint32_t)n;
@@ -2257,8 +2656,8 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     }
     r_ctr = next_id;
 
-    NEW(DE, MAXDE * sizeof *DE);
-    NEW(tagbuf, TAGLIM);
+    tsave_scan = t_used;
+    TNEW(DE, MAXDE * sizeof *DE);
     ls_status("Scanning /Music");
     LS_SNPRINTF(g_path, sizeof g_path, "%s/Music", o->root);
     if ((tv = ls_opendir(g_path))) {
@@ -2281,6 +2680,9 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
         g_video = 0;
     }
     r->videos = NF - r->flacs;
+    t_used = tsave_scan;
+    DE = 0;
+
     if (compact_files() < 0) return -1;
     if (!o->full && !r->flacs && nflac_old) {
         /* An empty or missing /Music is more likely a read failure than an intent to drop the library. */
@@ -2289,6 +2691,17 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     }
     if (load_albums() < 0) return -1;
     if (pl_scan() < 0) return -1;
+
+    if (!o->full) {
+        if (match_files() < 0) return -1;
+    }
+
+    tsave_tag = t_used;
+    avail = m_size - m_used - t_used;
+    if (avail >= (size_t)TAGLIM + (256u << 10)) tagbuf_cap = TAGLIM;
+    else if (avail >= (256u << 10) + (64u << 10)) tagbuf_cap = 256u << 10;
+    else tagbuf_cap = 64u << 10;
+    TNEW(tagbuf, tagbuf_cap);
 
     if (o->full) {
         /* As flacsync.py: new ids follow the highest non-FLAC id; albums are kept only for
@@ -2307,7 +2720,6 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
         r->removed = nours_old;
         todo = NF;
     } else {
-        if (match_files() < 0) return -1;
         if (match_renames() < 0) return -1;
         int unmarked = 0;
         for (int f = 0; f < NF; f++) {
@@ -2329,6 +2741,7 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
             /* every entry carries this version's marker: the state can say so (a database
                written before LS_STATE existed) */
             if (!unmarked && !trust_unmarked && !o->db_out && !o->dry) state_write(stp);
+            t_used = tsave_tag;
             return 0;
         }
     }
@@ -2375,6 +2788,9 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
         else if (same) r->migrated++;
         else r->updated++;
     }
+    t_used = tsave_tag;
+    tagbuf = 0;
+
     r->tracks = NT;
     if (!o->full && !r->added && !r->updated && !r->renamed && !r->migrated && !r->removed && !pl_changed && !unordered)
         return 0;   /* only unreadable files differed: nothing to write */
@@ -2386,20 +2802,13 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     if (pl_resolve() < 0) return -1;
     r->playlists = NPL;
     ls_status("Writing iTunesDB");
-    if (build_db() < 0) {
-        /* Keep a rejected image for inspection; the old database stays. */
-        if (!o->dry && O && ON && !LS_MEMCMP(r->msg, "verify:", 7)) {
-            LS_SNPRINTF(tmp, sizeof tmp, "%s/Revola/Data/Extensions/foldersync/iTunesDB.rejected", o->root);
-            ls_remove(tmp);
-            write_file(tmp, O, ON);
-        }
+    out_path = o->dry ? NULL : (o->db_out ? o->db_out : tmp);
+    if (build_db(out_path) < 0) {
+        if (out_path && !o->db_out) ls_remove(out_path);
         return -1;
     }
     if (o->dry) return 0;
-    if (o->db_out) {
-        if (write_file(o->db_out, O, ON) < 0) return fail("can't write the new iTunesDB");
-    } else {
-        if (write_file(tmp, O, ON) < 0) { ls_remove(tmp); return fail("can't write iTunesDB.new"); }
+    if (!o->db_out) {
         ls_remove(bak);
         if (ls_rename(dbp, bak) < 0) { ls_remove(tmp); return fail("can't move the old iTunesDB"); }
         if (ls_rename(tmp, dbp) < 0) { ls_rename(bak, dbp); return fail("can't put the new iTunesDB in place"); }

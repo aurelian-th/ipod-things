@@ -29,9 +29,9 @@
     },
     {
       "id": "foldersync",
-      "title": "Folder Sync 0.1.0",
-      "summary": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
-      "version": "0.1.0"
+      "title": "Folder Sync 0.1.1",
+      "summary": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
+      "version": "0.1.1"
     },
     {
       "id": "hold-standby-clock",
@@ -592,7 +592,7 @@
       "id": "foldersync",
       "name": "Folder Sync",
       "type": "media",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "Adapted from IpodOS-Research",
       "stability": "beta",
@@ -600,21 +600,31 @@
       "default_enabled": false,
       "requires_custom_core": true,
       "description": "On-device drag-and-drop sync for FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music and .m3u playlists under /Playlists, with 255-byte long paths, FAT32 Unicode LFN fix, and cached RGB565 album art; requires RevisionOS core API 1.76 revola.bin.",
-      "changelog": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
+      "changelog": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
       "file": "Extensions/foldersync.rvx",
-      "bytes": 111752,
-      "sha256": "6e543d4bf2fcf8c8b1089c4d57b4b09b2039c391df007b9c61b58cab9fb54651",
+      "bytes": 115808,
+      "sha256": "061fa3b6bcc84864278ab91cc95800549eb4784c6ac74e9e151a029e1f755fec",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx",
       "versions": [
+        {
+          "version": "0.1.1",
+          "date": "2026-12-01",
+          "changelog": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
+          "api": "1.76",
+          "file": "Extensions/foldersync.rvx",
+          "bytes": 115808,
+          "sha256": "061fa3b6bcc84864278ab91cc95800549eb4784c6ac74e9e151a029e1f755fec",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx"
+        },
         {
           "version": "0.1.0",
           "date": "2026-12-01",
           "changelog": "Initial on-device drag-and-drop Folder Sync release supporting FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music, .m3u playlists under /Playlists, 255-byte FLPT paths, FAT32 LFN Unicode sector-straddle fix, and lazy covers.db RGB565 album art with blue-noise dithering.",
           "api": "1.76",
-          "file": "Extensions/foldersync.rvx",
+          "file": "Archive/Extensions/foldersync/foldersync-0.1.0.rvx",
           "bytes": 111752,
           "sha256": "6e543d4bf2fcf8c8b1089c4d57b4b09b2039c391df007b9c61b58cab9fb54651",
-          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx"
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Archive/Extensions/foldersync/foldersync-0.1.0.rvx"
         }
       ]
     },

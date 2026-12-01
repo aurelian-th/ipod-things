@@ -12,8 +12,8 @@
 #ifndef FOLDERSYNC_AUDIO_TAGS_H
 #define FOLDERSYNC_AUDIO_TAGS_H
 
-#define AT_RAW_CAP   (TAGLIM - 16384u)
-#define AT_POOL_BASE (TAGLIM - 16384u)
+#define AT_RAW_CAP   (tagbuf_cap - 16384u)
+#define AT_POOL_BASE (tagbuf_cap - 16384u)
 #define AT_POOL_CAP  16384u
 
 #define FT_FLAC 0x464c4143u /* 'FLAC' */
