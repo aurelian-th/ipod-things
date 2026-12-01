@@ -41,9 +41,9 @@
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.2.1",
-      "summary": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
-      "version": "1.2.1"
+      "title": "Car Audio 1.2.2",
+      "summary": "Logged standard USB enumeration setup requests (SET_ADDRESS, SET_CONFIGURATION history, SET_INTERFACE, vendor 0x40 charge requests, and cumulative HID activate count) in diag.txt and flushed diagnostics faster on configuration changes and disconnect.",
+      "version": "1.2.2"
     },
     {
       "id": "lyrics",
@@ -742,7 +742,7 @@
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
@@ -750,21 +750,31 @@
       "default_enabled": true,
       "requires_custom_core": true,
       "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; testing in progress on Subaru, Alpine, Suzuki, and Mercedes-Benz systems.",
-      "changelog": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
+      "changelog": "Logged standard USB enumeration setup requests (SET_ADDRESS, SET_CONFIGURATION history, SET_INTERFACE, vendor 0x40 charge requests, and cumulative HID activate count) in diag.txt and flushed diagnostics faster on configuration changes and disconnect.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 52596,
-      "sha256": "dce3c5c8d60bd287aee09fa5d28dfb237743a767ec855bf3aceecdaeb621b862",
+      "bytes": 53284,
+      "sha256": "9266ec96d76f0ebc4accf4a5bc9e8d00924e5dc3e2c939153d0c990a0bc28268",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
+        {
+          "version": "1.2.2",
+          "date": "2026-12-01",
+          "changelog": "Logged standard USB enumeration setup requests (SET_ADDRESS, SET_CONFIGURATION history, SET_INTERFACE, vendor 0x40 charge requests, and cumulative HID activate count) in diag.txt and flushed diagnostics faster on configuration changes and disconnect.",
+          "api": "1.74",
+          "file": "Extensions/iap2.rvx",
+          "bytes": 53284,
+          "sha256": "9266ec96d76f0ebc4accf4a5bc9e8d00924e5dc3e2c939153d0c990a0bc28268",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
+        },
         {
           "version": "1.2.1",
           "date": "2026-12-01",
           "changelog": "Allowed multiple External Accessory (type 2) sessions and up to 28 SYN sessions, accepted RST+ACK link resets, and captured LastMal raw hex diagnostics in diag.txt.",
           "api": "1.74",
-          "file": "Extensions/iap2.rvx",
+          "file": "Archive/Extensions/iap2/iap2-1.2.1.rvx",
           "bytes": 52596,
           "sha256": "dce3c5c8d60bd287aee09fa5d28dfb237743a767ec855bf3aceecdaeb621b862",
-          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Archive/Extensions/iap2/iap2-1.2.1.rvx"
         },
         {
           "version": "1.2.0",

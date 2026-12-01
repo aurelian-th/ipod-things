@@ -1,7 +1,7 @@
 id = "iap2"
 name = "Car Audio"
 description = "Switch USB car protocol between iAP1 (older cars and docks) and iAP2 (modern cars with digital audio, artwork, and library sync). Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; multi-session External Accessory link and diagnostic capture for Subaru, Alpine, Suzuki, and Mercedes-Benz."
-version = "1.2.1"
+version = "1.2.2"
 author = "0xAu"
 license = "GPL-3.0-only"
 api = "1.74"

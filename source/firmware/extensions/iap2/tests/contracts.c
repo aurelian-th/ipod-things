@@ -779,10 +779,11 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.2.1") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.2.2") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
     assert(strstr(report, "Vendor:") != NULL);
+    assert(strstr(report, "USB Setup:") != NULL);
 
     fake_setting_diag = 0;
     desc->setting_changed(KEY_DIAG_LOGGING);
@@ -887,6 +888,26 @@ static void test_ep0_vendor_and_uconnect_quirks(void)
     assert(diag_state.bad_len == 8U);
     assert(diag_state.bad_bytes[0] == 0x02U && diag_state.bad_bytes[2] == 0xFFU);
 
+    /* Also exercise standard SET_ADDRESS, SET_CONFIGURATION, and vendor 0x40 logging. */
+    fake_hook_next_return_val = 0U;
+    memset(usb, 0, sizeof(usb));
+    usb[USBDevice_request_type] = 0x00U;
+    usb[USBDevice_request] = 0x05U;
+    usb[USBDevice_value] = 0x03U;
+    assert(no_data(usb, NULL) == 0U);
+    usb[USBDevice_request] = 0x09U;
+    usb[USBDevice_value] = 0x01U;
+    assert(no_data(usb, NULL) == 0U);
+    usb[USBDevice_value] = 0x02U;
+    assert(no_data(usb, NULL) == 0U);
+    usb[USBDevice_request_type] = 0x40U;
+    usb[USBDevice_request] = 0x40U;
+    usb[USBDevice_value] = 0xF4U;
+    usb[USBDevice_value + 1] = 0x01U;
+    usb[USBDevice_index] = 0x20U;
+    usb[USBDevice_index + 1] = 0x03U;
+    assert(no_data(usb, NULL) == 0U);
+
     struct iap2_diag_snapshot snap;
     read_ui_snapshot(&snap);
     snap.rx_stats.last_mal_stage = IAP2_MAL_STAGE_LINK;
@@ -897,7 +918,8 @@ static void test_ep0_vendor_and_uconnect_quirks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&snap, report, sizeof(report));
     assert(rlen > 0U && rlen < sizeof(report));
-    assert(strstr(report, "Vendor: 53=2 51=1") != NULL);
+    assert(strstr(report, "Vendor: 53=2 51=1 40=1(01f4/0320)") != NULL);
+    assert(strstr(report, "USB Setup: Addr=1 Cfg=2[1,2] If=0 HidAct=") != NULL);
     assert(strstr(report, "LastBad: r=2 hs=1 wv=0201 len=8/64 b=0200ff550200ee10") != NULL);
     assert(strstr(report, "LastMal: st=2/4 len=28 b=00010203") != NULL);
 

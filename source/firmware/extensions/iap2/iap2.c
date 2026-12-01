@@ -184,11 +184,21 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
     out->digital_active_rate = state->digital_active_rate;
     out->vendor_0x53_count = state->vendor_0x53_count;
     out->vendor_0x51_count = state->vendor_0x51_count;
+    out->vendor_0x40_count = state->vendor_0x40_count;
+    out->usb_set_addr_count = state->usb_set_addr_count;
+    out->usb_set_cfg_count = state->usb_set_cfg_count;
+    out->usb_set_iface_count = state->usb_set_iface_count;
+    out->hid_act_count = state->hid_act_count;
+    out->usb_cfg_hist_len = state->usb_cfg_hist_len;
+    for (size_t i = 0U; i < 8U; i++)
+        out->usb_cfg_hist[i] = state->usb_cfg_hist[i];
     out->last_vendor_req = state->last_vendor_req;
     out->last_vendor_val = state->last_vendor_val;
     out->last_vendor_len = state->last_vendor_len;
     out->last_vendor_nodata_req = state->last_vendor_nodata_req;
     out->last_vendor_nodata_val = state->last_vendor_nodata_val;
+    out->last_vendor_0x40_val = state->last_vendor_0x40_val;
+    out->last_vendor_0x40_idx = state->last_vendor_0x40_idx;
     out->bad_wvalue = state->bad_wvalue;
     out->bad_len = state->bad_len;
     out->bad_expected = state->bad_expected;
@@ -359,7 +369,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.1\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.2\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_connected,
@@ -427,14 +437,27 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     APPEND_DIAG(buf, pos, cap, "\r\n");
 
     APPEND_DIAG(buf, pos, cap,
-                "Vendor: 53=%lu 51=%lu In=%02x/%04x(%u) Nd=%02x/%04x\r\n",
+                "Vendor: 53=%lu 51=%lu 40=%lu(%04x/%04x) In=%02x/%04x(%u) Nd=%02x/%04x\r\n",
                 (unsigned long)snap->vendor_0x53_count,
                 (unsigned long)snap->vendor_0x51_count,
+                (unsigned long)snap->vendor_0x40_count,
+                (unsigned)snap->last_vendor_0x40_val,
+                (unsigned)snap->last_vendor_0x40_idx,
                 (unsigned)snap->last_vendor_req,
                 (unsigned)snap->last_vendor_val,
                 (unsigned)snap->last_vendor_len,
                 (unsigned)snap->last_vendor_nodata_req,
                 (unsigned)snap->last_vendor_nodata_val);
+
+    APPEND_DIAG(buf, pos, cap,
+                "USB Setup: Addr=%lu Cfg=%lu[",
+                (unsigned long)snap->usb_set_addr_count,
+                (unsigned long)snap->usb_set_cfg_count);
+    for (size_t i = 0U; i < snap->usb_cfg_hist_len && i < 8U; i++)
+        APPEND_DIAG(buf, pos, cap, "%s%u", i ? "," : "", (unsigned)snap->usb_cfg_hist[i]);
+    APPEND_DIAG(buf, pos, cap, "] If=%lu HidAct=%lu\r\n",
+                (unsigned long)snap->usb_set_iface_count,
+                (unsigned long)snap->hid_act_count);
 
     if (snap->bad_reason != IAP2_BAD_REASON_NONE) {
         APPEND_DIAG(buf, pos, cap,

@@ -808,6 +808,8 @@ static uint32_t on_hid_activate(uint8_t *hid, uint32_t high_speed,
 
   uint32_t irq = api->irq_save();
   uint8_t stop = stopping;
+  if (!stop)
+    diag_state.hid_act_count++;
   uint8_t want = (!stop && diag_state.tap_desired) ? 1U : 0U;
   uint8_t already_held = diag_state.hold_acquired;
   api->irq_restore(irq);
@@ -972,6 +974,10 @@ static uint32_t on_hid_deactivate(uint8_t *hid, const void *next) {
     diag_state.session_gen++;
     was_held = diag_state.hold_acquired;
     diag_state.hold_acquired = 0;
+#ifdef __arm__
+    if (diag_state.diag_logging)
+      diag_force_flush = 1U;
+#endif
   }
   api->irq_restore(irq);
 
@@ -1204,22 +1210,51 @@ static void *on_vendor_device_read(uint8_t *usb, uint32_t *inout_length,
 }
 
 /* USB_HandleSetupPacket no-data dispatch call site on USBDeviceTask:
- * Passively log non-0x40 vendor OUT requests (e.g., 0x51 CarPlay role switch)
- * and always forward to stock dispatch. */
+ * Passively log standard USB enumeration requests (SET_ADDRESS,
+ * SET_CONFIGURATION, SET_INTERFACE) and vendor OUT requests (0x40 charge
+ * current, 0x51 CarPlay role switch, etc.), then forward to stock dispatch. */
 static uint32_t on_no_data_request(uint8_t *usb, const void *next) {
-  if (usb != NULL && (usb[USBDevice_request_type] & 0x60U) == 0x40U) {
+  if (usb != NULL) {
+    uint8_t req_type = usb[USBDevice_request_type];
     uint8_t b_req = usb[USBDevice_request];
-    if (b_req != 0x40U) {
-      uint16_t w_val = read_le16(usb + USBDevice_value);
-      uint32_t irq = api->irq_save();
-      if (!stopping) {
-        diag_state.last_vendor_nodata_req = b_req;
-        diag_state.last_vendor_nodata_val = w_val;
-        if (b_req == 0x51U)
-          diag_state.vendor_0x51_count++;
+    uint16_t w_val = read_le16(usb + USBDevice_value);
+    uint16_t w_idx = read_le16(usb + USBDevice_index);
+    uint32_t irq = api->irq_save();
+    if (!stopping) {
+      if ((req_type & 0x60U) == 0x00U) {
+        if (req_type == 0x00U && b_req == 0x05U) {
+          diag_state.usb_set_addr_count++;
+        } else if (req_type == 0x00U && b_req == 0x09U) {
+          diag_state.usb_set_cfg_count++;
+          if (diag_state.usb_cfg_hist_len < 8U) {
+            diag_state.usb_cfg_hist[diag_state.usb_cfg_hist_len++] =
+                (uint8_t)(w_val & 0xFFU);
+          } else {
+            for (size_t i = 0U; i < 7U; i++)
+              diag_state.usb_cfg_hist[i] = diag_state.usb_cfg_hist[i + 1U];
+            diag_state.usb_cfg_hist[7U] = (uint8_t)(w_val & 0xFFU);
+          }
+#ifdef __arm__
+          if (diag_state.diag_logging)
+            diag_force_flush = 1U;
+#endif
+        } else if (req_type == 0x01U && b_req == 0x0BU) {
+          diag_state.usb_set_iface_count++;
+        }
+      } else if ((req_type & 0x60U) == 0x40U) {
+        if (b_req == 0x40U) {
+          diag_state.vendor_0x40_count++;
+          diag_state.last_vendor_0x40_val = w_val;
+          diag_state.last_vendor_0x40_idx = w_idx;
+        } else {
+          diag_state.last_vendor_nodata_req = b_req;
+          diag_state.last_vendor_nodata_val = w_val;
+          if (b_req == 0x51U)
+            diag_state.vendor_0x51_count++;
+        }
       }
-      api->irq_restore(irq);
     }
+    api->irq_restore(irq);
   }
 
   return api->hook_next(next, RV_HOOK_ARG(usb), 0, 0, 0, 0, 0);
@@ -2260,7 +2295,7 @@ static void arm_maybe_flush_diag(uint8_t force) {
     (void)api->file_write(self, f, diag_file_buf, (uint32_t)len);
     api->file_close(self, f);
     diag_last_hash = h;
-    diag_flush_cooldown = 40U;
+    diag_flush_cooldown = 10U;
   }
 }
 
