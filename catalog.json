@@ -1704,6 +1704,380 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pvz",
+      "folder": "pvz",
+      "kind": "game",
+      "name": "Plants vs. Zombies",
+      "version": "0.2.0",
+      "author": "RevisionOS",
+      "note": "",
+      "description": "Plants vs. Zombies homebrew package.",
+      "changelog": "Packaged for RevisionOS.",
+      "total_bytes": 2055994,
+      "files": [
+        {
+          "name": "Manifest.plist",
+          "path": "Games/pvz/Manifest.plist",
+          "bytes": 5403,
+          "sha256": "b8c211b2d3edaa77541a501a6cd84a5af3262758a1f017d5d36cbff05df605e2",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Manifest.plist"
+        },
+        {
+          "name": "Plants vs. Zombies.raw.lcd5",
+          "path": "Games/pvz/Plants vs. Zombies.raw.lcd5",
+          "bytes": 6176,
+          "sha256": "784bc1e01be127d6ac209fdf04c5d9e8f27a027f0653ba7297ffe6dcdf59d8a0",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Plants vs. Zombies.raw.lcd5"
+        },
+        {
+          "name": "bg0.bin",
+          "path": "Games/pvz/bg0.bin",
+          "bytes": 153600,
+          "sha256": "7815f90fee933832dc9a0f62ac331c2e4d35e6146485f5f7b792422864cb5a74",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg0.bin"
+        },
+        {
+          "name": "bg1.bin",
+          "path": "Games/pvz/bg1.bin",
+          "bytes": 153600,
+          "sha256": "3433e29d6f114d805d9f29634d1b20a9681d3dab2d338b99c3093ef684bff759",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg1.bin"
+        },
+        {
+          "name": "bg2.bin",
+          "path": "Games/pvz/bg2.bin",
+          "bytes": 153600,
+          "sha256": "6bd864ce2926b466f06f7f147d0cc787fbb8fbd03837f9f6302204ffec780997",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg2.bin"
+        },
+        {
+          "name": "bg3.bin",
+          "path": "Games/pvz/bg3.bin",
+          "bytes": 153600,
+          "sha256": "57993e2f958917449babe44386027dee5e2c8dce5a9351bd7927c0e4929b5401",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg3.bin"
+        },
+        {
+          "name": "bg4.bin",
+          "path": "Games/pvz/bg4.bin",
+          "bytes": 153600,
+          "sha256": "e685a71b4272d1a77d1b78c16752f16c8de8c41f5b45e558211caea878d33930",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg4.bin"
+        },
+        {
+          "name": "bg5.bin",
+          "path": "Games/pvz/bg5.bin",
+          "bytes": 153600,
+          "sha256": "a8494019edf50f87d545da8575af30c75674a1e7cf08181cf6496ee12ce48cc6",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg5.bin"
+        },
+        {
+          "name": "bgm.wav",
+          "path": "Games/pvz/bgm.wav",
+          "bytes": 468078,
+          "sha256": "ec03eb9dbd51117c1b655f03347ef219e65c1104d968300439a38c3806850911",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bgm.wav"
+        },
+        {
+          "name": "pvz.eapp",
+          "path": "Games/pvz/pvz.eapp",
+          "bytes": 54768,
+          "sha256": "d92f563579ae0193fb1eef05e442bad2abab39327a1749a96c0cd08e1a7d7741",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/pvz.eapp"
+        },
+        {
+          "name": "s00.wav",
+          "path": "Games/pvz/s00.wav",
+          "bytes": 3792,
+          "sha256": "10ac1b9e6141062902ec344ef3705c508eb14c2fb4f8f8a592ac25e0f33ee0e1",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s00.wav"
+        },
+        {
+          "name": "s01.wav",
+          "path": "Games/pvz/s01.wav",
+          "bytes": 4012,
+          "sha256": "a5d836490d8cad4af016fa05084572cbb654ec81feedbcf31bb2b3580375af04",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s01.wav"
+        },
+        {
+          "name": "s02.wav",
+          "path": "Games/pvz/s02.wav",
+          "bytes": 4894,
+          "sha256": "ed932c81146c81f2012e0bd0d1d4d514fd50225125bc8ed36cb2386f4059cd75",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s02.wav"
+        },
+        {
+          "name": "s03.wav",
+          "path": "Games/pvz/s03.wav",
+          "bytes": 7982,
+          "sha256": "9d14a8cadfdf85594eb345c0a42a91a9dd162828a38dc7d63589c3a678eead16",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s03.wav"
+        },
+        {
+          "name": "s04.wav",
+          "path": "Games/pvz/s04.wav",
+          "bytes": 4894,
+          "sha256": "bb62c0409e3110ba652bea11d1c235dc37024ba6f42f62fc335fc3c5bea38733",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s04.wav"
+        },
+        {
+          "name": "s05.wav",
+          "path": "Games/pvz/s05.wav",
+          "bytes": 5776,
+          "sha256": "f6be6ae3afa7070e1d7bf9fed18665763f24da2989cde7a135bd36e6e0e98521",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s05.wav"
+        },
+        {
+          "name": "s06.wav",
+          "path": "Games/pvz/s06.wav",
+          "bytes": 18566,
+          "sha256": "8760a17f8af5a304e7ce08ec4fde38e02dcb3a3a12870bcf0eb7d8d40459e7e4",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s06.wav"
+        },
+        {
+          "name": "s07.wav",
+          "path": "Games/pvz/s07.wav",
+          "bytes": 7100,
+          "sha256": "00daf6031cdf86ea8adaa03cbf7cddfccf3a1be7122cd89bc3627bf4693f8bc4",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s07.wav"
+        },
+        {
+          "name": "s08.wav",
+          "path": "Games/pvz/s08.wav",
+          "bytes": 4454,
+          "sha256": "61f82fb1f8a754dc09cda48040fbab6d610e9e8879e07228766df7cad1e41956",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s08.wav"
+        },
+        {
+          "name": "s09.wav",
+          "path": "Games/pvz/s09.wav",
+          "bytes": 19888,
+          "sha256": "db71d991b28f2e47f62c475682b15ad4917f3432ccb25039ef7456c65b9d21ed",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s09.wav"
+        },
+        {
+          "name": "s10.wav",
+          "path": "Games/pvz/s10.wav",
+          "bytes": 24298,
+          "sha256": "950391e973b85b924030b296fd0f594326393cedf13023388f277bf9b2b309a3",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s10.wav"
+        },
+        {
+          "name": "s11.wav",
+          "path": "Games/pvz/s11.wav",
+          "bytes": 26942,
+          "sha256": "2260da93d628cd88fe1226aef5efb091c392de150b7aad0915d026c9e871f440",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s11.wav"
+        },
+        {
+          "name": "s12.wav",
+          "path": "Games/pvz/s12.wav",
+          "bytes": 36646,
+          "sha256": "c9d07c15dfd70e911e90b38a9f35f1819e3150330632dde6c13f032234803c6e",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s12.wav"
+        },
+        {
+          "name": "s13.wav",
+          "path": "Games/pvz/s13.wav",
+          "bytes": 1808,
+          "sha256": "b556d6eac29262091873a3dd5502f14fe00b160b57ccb4760cd3d2aee710fff7",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s13.wav"
+        },
+        {
+          "name": "sprites.pak",
+          "path": "Games/pvz/sprites.pak",
+          "bytes": 428917,
+          "sha256": "d23690d5e738dc423b00167026314fe4b636e26dbf3b69ebdc9815b102ffe2e6",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/sprites.pak"
+        }
+      ],
+      "versions": [
+        {
+          "version": "0.2.0",
+          "date": "",
+          "changelog": "Packaged for RevisionOS.",
+          "total_bytes": 2055994,
+          "files": [
+            {
+              "name": "Manifest.plist",
+              "path": "Games/pvz/Manifest.plist",
+              "bytes": 5403,
+              "sha256": "b8c211b2d3edaa77541a501a6cd84a5af3262758a1f017d5d36cbff05df605e2",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Manifest.plist"
+            },
+            {
+              "name": "Plants vs. Zombies.raw.lcd5",
+              "path": "Games/pvz/Plants vs. Zombies.raw.lcd5",
+              "bytes": 6176,
+              "sha256": "784bc1e01be127d6ac209fdf04c5d9e8f27a027f0653ba7297ffe6dcdf59d8a0",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Plants vs. Zombies.raw.lcd5"
+            },
+            {
+              "name": "bg0.bin",
+              "path": "Games/pvz/bg0.bin",
+              "bytes": 153600,
+              "sha256": "7815f90fee933832dc9a0f62ac331c2e4d35e6146485f5f7b792422864cb5a74",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg0.bin"
+            },
+            {
+              "name": "bg1.bin",
+              "path": "Games/pvz/bg1.bin",
+              "bytes": 153600,
+              "sha256": "3433e29d6f114d805d9f29634d1b20a9681d3dab2d338b99c3093ef684bff759",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg1.bin"
+            },
+            {
+              "name": "bg2.bin",
+              "path": "Games/pvz/bg2.bin",
+              "bytes": 153600,
+              "sha256": "6bd864ce2926b466f06f7f147d0cc787fbb8fbd03837f9f6302204ffec780997",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg2.bin"
+            },
+            {
+              "name": "bg3.bin",
+              "path": "Games/pvz/bg3.bin",
+              "bytes": 153600,
+              "sha256": "57993e2f958917449babe44386027dee5e2c8dce5a9351bd7927c0e4929b5401",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg3.bin"
+            },
+            {
+              "name": "bg4.bin",
+              "path": "Games/pvz/bg4.bin",
+              "bytes": 153600,
+              "sha256": "e685a71b4272d1a77d1b78c16752f16c8de8c41f5b45e558211caea878d33930",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg4.bin"
+            },
+            {
+              "name": "bg5.bin",
+              "path": "Games/pvz/bg5.bin",
+              "bytes": 153600,
+              "sha256": "a8494019edf50f87d545da8575af30c75674a1e7cf08181cf6496ee12ce48cc6",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bg5.bin"
+            },
+            {
+              "name": "bgm.wav",
+              "path": "Games/pvz/bgm.wav",
+              "bytes": 468078,
+              "sha256": "ec03eb9dbd51117c1b655f03347ef219e65c1104d968300439a38c3806850911",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/bgm.wav"
+            },
+            {
+              "name": "pvz.eapp",
+              "path": "Games/pvz/pvz.eapp",
+              "bytes": 54768,
+              "sha256": "d92f563579ae0193fb1eef05e442bad2abab39327a1749a96c0cd08e1a7d7741",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/pvz.eapp"
+            },
+            {
+              "name": "s00.wav",
+              "path": "Games/pvz/s00.wav",
+              "bytes": 3792,
+              "sha256": "10ac1b9e6141062902ec344ef3705c508eb14c2fb4f8f8a592ac25e0f33ee0e1",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s00.wav"
+            },
+            {
+              "name": "s01.wav",
+              "path": "Games/pvz/s01.wav",
+              "bytes": 4012,
+              "sha256": "a5d836490d8cad4af016fa05084572cbb654ec81feedbcf31bb2b3580375af04",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s01.wav"
+            },
+            {
+              "name": "s02.wav",
+              "path": "Games/pvz/s02.wav",
+              "bytes": 4894,
+              "sha256": "ed932c81146c81f2012e0bd0d1d4d514fd50225125bc8ed36cb2386f4059cd75",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s02.wav"
+            },
+            {
+              "name": "s03.wav",
+              "path": "Games/pvz/s03.wav",
+              "bytes": 7982,
+              "sha256": "9d14a8cadfdf85594eb345c0a42a91a9dd162828a38dc7d63589c3a678eead16",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s03.wav"
+            },
+            {
+              "name": "s04.wav",
+              "path": "Games/pvz/s04.wav",
+              "bytes": 4894,
+              "sha256": "bb62c0409e3110ba652bea11d1c235dc37024ba6f42f62fc335fc3c5bea38733",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s04.wav"
+            },
+            {
+              "name": "s05.wav",
+              "path": "Games/pvz/s05.wav",
+              "bytes": 5776,
+              "sha256": "f6be6ae3afa7070e1d7bf9fed18665763f24da2989cde7a135bd36e6e0e98521",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s05.wav"
+            },
+            {
+              "name": "s06.wav",
+              "path": "Games/pvz/s06.wav",
+              "bytes": 18566,
+              "sha256": "8760a17f8af5a304e7ce08ec4fde38e02dcb3a3a12870bcf0eb7d8d40459e7e4",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s06.wav"
+            },
+            {
+              "name": "s07.wav",
+              "path": "Games/pvz/s07.wav",
+              "bytes": 7100,
+              "sha256": "00daf6031cdf86ea8adaa03cbf7cddfccf3a1be7122cd89bc3627bf4693f8bc4",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s07.wav"
+            },
+            {
+              "name": "s08.wav",
+              "path": "Games/pvz/s08.wav",
+              "bytes": 4454,
+              "sha256": "61f82fb1f8a754dc09cda48040fbab6d610e9e8879e07228766df7cad1e41956",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s08.wav"
+            },
+            {
+              "name": "s09.wav",
+              "path": "Games/pvz/s09.wav",
+              "bytes": 19888,
+              "sha256": "db71d991b28f2e47f62c475682b15ad4917f3432ccb25039ef7456c65b9d21ed",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s09.wav"
+            },
+            {
+              "name": "s10.wav",
+              "path": "Games/pvz/s10.wav",
+              "bytes": 24298,
+              "sha256": "950391e973b85b924030b296fd0f594326393cedf13023388f277bf9b2b309a3",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s10.wav"
+            },
+            {
+              "name": "s11.wav",
+              "path": "Games/pvz/s11.wav",
+              "bytes": 26942,
+              "sha256": "2260da93d628cd88fe1226aef5efb091c392de150b7aad0915d026c9e871f440",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s11.wav"
+            },
+            {
+              "name": "s12.wav",
+              "path": "Games/pvz/s12.wav",
+              "bytes": 36646,
+              "sha256": "c9d07c15dfd70e911e90b38a9f35f1819e3150330632dde6c13f032234803c6e",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s12.wav"
+            },
+            {
+              "name": "s13.wav",
+              "path": "Games/pvz/s13.wav",
+              "bytes": 1808,
+              "sha256": "b556d6eac29262091873a3dd5502f14fe00b160b57ccb4760cd3d2aee710fff7",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/s13.wav"
+            },
+            {
+              "name": "sprites.pak",
+              "path": "Games/pvz/sprites.pak",
+              "bytes": 428917,
+              "sha256": "d23690d5e738dc423b00167026314fe4b636e26dbf3b69ebdc9815b102ffe2e6",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/sprites.pak"
+            }
+          ]
+        }
+      ]
     }
   ],
   "apps": [
