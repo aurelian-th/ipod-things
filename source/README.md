@@ -12,6 +12,7 @@ This directory contains the GPL-3.0 corresponding source code for the RevisionOS
 | `games/eapp-sdk/` | Native `.eapp` SDK and packaging tools |
 | `games/homebrew/` | Native `.eapp` homebrew games and apps (`2048`, `dice`) |
 | `games/doodle-jump/` | Native `.eapp` Doodle Jump port source (requires your own extracted J2ME assets) |
+| `games/plants-vs-zombies/` | Native `.eapp` Plants vs. Zombies port C source and Makefile (`make build/pvz.eapp` builds `pvz.eapp` directly with `eapp-sdk`) |
 | `host/` | Rust host crates (`reprise-cli` recipe assembler, `reprise-bundle`, and `reprise-device`) |
 | `installer/` | Cross-platform Revision Manager desktop app (Tauri 2, Rust `revisionos-core`, and React/TypeScript UI) |
 

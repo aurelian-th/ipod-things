@@ -1,0 +1,53 @@
+name: Car Audio compatibility or diagnostics
+description: Report a working or non-working car head unit with diag.txt logs
+title: "Car Audio: <year> <make> <model> (<head unit>)"
+labels: ["compatibility", "area: car-audio", "needs-diagnostics"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please follow the step-by-step [Car Audio diagnostics guide](https://github.com/aurelian-th/ipod-things/blob/main/docs/car-audio-diagnostics.md) before submitting.
+        Remember to switch **USB Identity** back to **iPod** before connecting to a computer if you tested **Car Only**, and do not switch **Protocol** to **iAP1** before copying `diag.txt`.
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle make, model, and year
+      placeholder: "2023 Toyota GR86"
+    validations:
+      required: true
+  - type: input
+    id: headunit
+    attributes:
+      label: Infotainment system / head unit
+      placeholder: "Factory USB audio / Ford Sync 4 / Mercedes-Benz NTG5 / Alpine iLX-..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Car Audio (iap2.rvx) version and iPod model
+      placeholder: "iap2.rvx v1.3.1 on iPod Classic 7G (MC297LL/A)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: modes
+    attributes:
+      label: USB Identity modes tested (in iAP2 mode)
+      options:
+        - label: "USB Identity: iPod (default)"
+        - label: "USB Identity: iPhone"
+        - label: "USB Identity: Car Only (Audio+HID on Config 1)"
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed behavior and cable setup
+      description: Mention the cable type, USB port used, and exact message shown on the car screen.
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Attach or paste diag.txt
+      description: Drag and drop `/Revision/Data/Extensions/iap2/diag.txt` here (or paste its full contents). Attach separate files if you tested multiple USB Identity modes.
+    validations:
+      required: true

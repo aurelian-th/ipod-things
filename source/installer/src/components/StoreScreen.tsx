@@ -28,7 +28,6 @@ import {
   type StoreAction,
   type StorePackageRef,
   buildUpdateAllActions,
-  classifyVersionAction,
   computeUpdatesAvailable,
   describeDetectedLayout,
   filterExtensions,
@@ -697,9 +696,6 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
     const status = isExt
       ? getExtensionStatus(ref.item, scan)
       : getBundleStatus(ref.item, scan, ref.kind);
-    const versionCount = isExt
-      ? getExtensionVersions(ref.item).length
-      : getBundleVersions(ref.item).length;
     const compat = !isExt || !catalog || isApiCompatible(ref.item.api, catalog.firmware.api);
     const squircleKey = isExt ? ref.item.type : ref.kind;
 
@@ -733,7 +729,6 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
           <p className={`truncate text-[11px] ${isSelected ? "text-white/85" : "text-[#5f6b7d]"}`}>
             v{ref.item.version}
             {ref.item.author ? ` · ${ref.item.author}` : ""}
-            {versionCount > 1 ? ` · ${versionCount} versions` : ""}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -779,7 +774,7 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
     if (!catalog || !activePackage) {
       return (
         <div className="flex h-full items-center justify-center p-6 text-center text-[13px] text-[#556173]">
-          Select a package from the list to view its depiction and version history.
+          Select a package from the list to view its details.
         </div>
       );
     }
@@ -790,13 +785,6 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
       ? getExtensionStatus(item, scan)
       : getBundleStatus(item, scan, kind);
     const compat = !isExt || isApiCompatible(item.api, catalog.firmware.api);
-    const installedExt = isExt ? scan?.extensions.find((e) => e.id === item.id) ?? null : null;
-    const installedBundle =
-      !isExt && scan
-        ? (kind === "game" ? scan.games : scan.apps).find((b) => b.id === item.id) ?? null
-        : null;
-    const installedVer = installedExt?.version ?? installedBundle?.version ?? null;
-    const installedSha = installedExt?.sha256 ?? null;
 
     const versions = isExt ? getExtensionVersions(item) : getBundleVersions(item);
     const latestDate = versions[0]?.date ?? "";
@@ -816,37 +804,19 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
           ? { action: status.status === "update_available" ? "update_game" : "install_game", id: item.id, version: item.version, ...sourceField }
           : { action: status.status === "update_available" ? "update_app" : "install_app", id: item.id, version: item.version, ...sourceField };
 
+    const reinstallLatestAction: StoreAction =
+      kind === "extension"
+        ? { action: "install_extension", id: item.id, version: item.version, ...sourceField }
+        : kind === "game"
+          ? { action: "install_game", id: item.id, version: item.version, ...sourceField }
+          : { action: "install_app", id: item.id, version: item.version, ...sourceField };
+
     const removeAction: StoreAction =
       kind === "extension"
         ? { action: "remove_extension", id: item.id }
         : kind === "game"
           ? { action: "remove_game", id: item.id }
           : { action: "remove_app", id: item.id };
-
-    const makeVersionAction = (ver: string, actionKind: "install" | "update" | "downgrade" | "reinstall"): StoreAction => {
-      if (kind === "extension") {
-        return {
-          action: actionKind === "update" ? "update_extension" : "install_extension",
-          id: item.id,
-          version: ver,
-          ...sourceField,
-        };
-      }
-      if (kind === "game") {
-        return {
-          action: actionKind === "update" ? "update_game" : "install_game",
-          id: item.id,
-          version: ver,
-          ...sourceField,
-        };
-      }
-      return {
-        action: actionKind === "update" ? "update_app" : "install_app",
-        id: item.id,
-        version: ver,
-        ...sourceField,
-      };
-    };
 
     return (
       <div className="space-y-4 p-4">
@@ -922,14 +892,24 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
                   </button>
                 </>
               ) : status.status === "up_to_date" ? (
-                <button
-                  type="button"
-                  disabled={busy || !scan}
-                  onClick={() => void runActions([removeAction], `Removing ${item.name}`)}
-                  className="store-btn-red px-3.5 py-1.5 text-[12px] font-bold"
-                >
-                  Remove
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={busy || !scan}
+                    onClick={() => void runActions([reinstallLatestAction], `Reinstalling ${item.name}`)}
+                    className="store-btn-silver px-3 py-1.5 text-[12px] font-semibold"
+                  >
+                    Reinstall
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !scan}
+                    onClick={() => void runActions([removeAction], `Removing ${item.name}`)}
+                    className="store-btn-red px-3.5 py-1.5 text-[12px] font-bold"
+                  >
+                    Remove
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -971,137 +951,6 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
             {latestDate && (
               <p className="mt-1 text-[11px] text-[#6c7789]">Released {latestDate}</p>
             )}
-          </div>
-        </section>
-
-        <section>
-          <h3 className="store-section-header mb-1.5 px-1 text-[12px] font-bold">
-            Version history ({versions.length})
-          </h3>
-          <div className="store-group divide-y divide-[#e4e8ee]">
-            {versions.map((ver, idx) => {
-              const verApi = "api" in ver ? ver.api : null;
-              const verBytes = "bytes" in ver ? ver.bytes : ver.total_bytes;
-              const verSha = "sha256" in ver ? ver.sha256 : null;
-              const verCompat = !verApi || isApiCompatible(verApi, catalog.firmware.api);
-              const actionKind = classifyVersionAction(
-                installedVer,
-                installedSha,
-                ver.version,
-                verSha,
-              );
-
-              return (
-                <div
-                  key={ver.version}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                      <span className="font-bold text-[#1b2330]">v{ver.version}</span>
-                      {idx === 0 && (
-                        <span className="rounded bg-[#e7f0fb] px-1.5 py-0.5 text-[10px] font-semibold text-[#1f5596]">
-                          Latest
-                        </span>
-                      )}
-                      {ver.date && (
-                        <span className="text-[11px] text-[#6a7587]">{ver.date}</span>
-                      )}
-                      {verApi && (
-                        <span className="text-[11px] text-[#6a7587]">· API {verApi}</span>
-                      )}
-                      <span className="text-[11px] text-[#6a7587]">· {formatBytes(verBytes)}</span>
-                    </div>
-                    {ver.changelog && (
-                      <p className="mt-0.5 text-[11px] leading-4 text-[#4c586b]">{ver.changelog}</p>
-                    )}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    {!verCompat ? (
-                      <span className="rounded bg-[#fbe9e7] px-2 py-0.5 text-[10px] font-semibold text-[#a3261d]">
-                        API mismatch
-                      </span>
-                    ) : actionKind === "installed" ? (
-                      <>
-                        <span className="rounded bg-[#e6f5ea] px-2 py-0.5 text-[10px] font-semibold text-[#1e6a2a]">
-                          Installed
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy || !scan}
-                          onClick={() =>
-                            void runActions(
-                              [makeVersionAction(ver.version, "reinstall")],
-                              `Reinstalling ${item.name} v${ver.version}`,
-                            )
-                          }
-                          className="store-btn-silver px-2.5 py-1 text-[11px] font-semibold"
-                        >
-                          Reinstall
-                        </button>
-                      </>
-                    ) : actionKind === "reinstall" ? (
-                      <button
-                        type="button"
-                        disabled={busy || !scan}
-                        onClick={() =>
-                          void runActions(
-                            [makeVersionAction(ver.version, "reinstall")],
-                            `Reinstalling ${item.name} v${ver.version}`,
-                          )
-                        }
-                        className="store-btn-silver px-2.5 py-1 text-[11px] font-semibold"
-                      >
-                        Reinstall (hash changed)
-                      </button>
-                    ) : actionKind === "update" ? (
-                      <button
-                        type="button"
-                        disabled={busy || !scan}
-                        onClick={() =>
-                          void runActions(
-                            [makeVersionAction(ver.version, "update")],
-                            `Updating ${item.name} to v${ver.version}`,
-                          )
-                        }
-                        className="store-btn-green px-3 py-1 text-[11px] font-bold"
-                      >
-                        Update to v{ver.version}
-                      </button>
-                    ) : actionKind === "downgrade" ? (
-                      <button
-                        type="button"
-                        disabled={busy || !scan}
-                        onClick={() =>
-                          void runActions(
-                            [makeVersionAction(ver.version, "downgrade")],
-                            `Downgrading ${item.name} to v${ver.version}`,
-                          )
-                        }
-                        className="store-btn-silver px-3 py-1 text-[11px] font-semibold"
-                      >
-                        Downgrade
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy || !scan}
-                        onClick={() =>
-                          void runActions(
-                            [makeVersionAction(ver.version, "install")],
-                            `Installing ${item.name} v${ver.version}`,
-                          )
-                        }
-                        className="store-btn-blue px-3 py-1 text-[11px] font-semibold"
-                      >
-                        Install v{ver.version}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </section>
 
@@ -1390,8 +1239,7 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
                   <p>
                     Publish any public GitHub repository containing <code className="font-mono">repo.toml</code>,{" "}
                     <code className="font-mono">catalog.json</code>, <code className="font-mono">Extensions/</code>,{" "}
-                    <code className="font-mono">Games/</code>, <code className="font-mono">Apps/</code>, and{" "}
-                    <code className="font-mono">Archive/</code> for previous versions.
+                    <code className="font-mono">Games/</code>, and <code className="font-mono">Apps/</code>.
                   </p>
                   <p className="text-[11px] text-[#586578]">
                     Scaffold a ready-to-push repo with{" "}

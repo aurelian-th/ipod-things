@@ -191,10 +191,23 @@ iap2_status_t iap2_link_handle_probe(struct iap2_link *link)
     return IAP2_STATUS_OK;
 }
 
-static iap2_status_t take_syn(struct iap2_link *link,
-                              uint8_t seq,
-                              const uint8_t *payload,
-                              size_t payload_len)
+struct parsed_syn {
+    uint8_t ctrl_id;
+    uint8_t file_id;
+    uint16_t window;
+    size_t peer_max;
+    uint32_t rto_ms;
+    uint16_t max_sends;
+    uint32_t cack_ms;
+    uint8_t max_cacks;
+    uint8_t syn_ack[IAP2_LINK_SYN_ACK_MAX];
+    size_t syn_ack_len;
+};
+
+static iap2_status_t parse_syn_payload(const struct iap2_link *link,
+                                       const uint8_t *payload,
+                                       size_t payload_len,
+                                       struct parsed_syn *out)
 {
     if (payload_len < IAP2_LINK_SYN_FIXED_LEN || payload_len > IAP2_LINK_SYN_MAX) {
         return IAP2_STATUS_MALFORMED;
@@ -269,32 +282,54 @@ static iap2_status_t take_syn(struct iap2_link *link,
     uint32_t cack_ms = (uint16_t)(((uint16_t)payload[6] << 8) | payload[7]);
     uint8_t max_cacks = payload[9];
 
-    uint8_t syn_ack[IAP2_LINK_SYN_ACK_MAX];
-    syn_ack[0] = 1;
-    syn_ack[1] = payload[1] > 0x7F ? 0x7F : payload[1];
+    out->syn_ack[0] = 1;
+    out->syn_ack[1] = payload[1] > 0x7F ? 0x7F : payload[1];
 
     size_t rx_cap = link->rx_capacity;
     uint16_t offered_rx = peer_rx > rx_cap ? (uint16_t)rx_cap : peer_rx;
-    syn_ack[2] = (uint8_t)(offered_rx >> 8);
-    syn_ack[3] = (uint8_t)(offered_rx & 0xFF);
-    syn_ack[4] = (uint8_t)(rto_ms >> 8);
-    syn_ack[5] = (uint8_t)(rto_ms & 0xFF);
-    syn_ack[6] = payload[6];
-    syn_ack[7] = payload[7];
-    syn_ack[8] = payload[8];
-    syn_ack[9] = payload[9];
+    out->syn_ack[2] = (uint8_t)(offered_rx >> 8);
+    out->syn_ack[3] = (uint8_t)(offered_rx & 0xFF);
+    out->syn_ack[4] = (uint8_t)(rto_ms >> 8);
+    out->syn_ack[5] = (uint8_t)(rto_ms & 0xFF);
+    out->syn_ack[6] = payload[6];
+    out->syn_ack[7] = payload[7];
+    out->syn_ack[8] = payload[8];
+    out->syn_ack[9] = payload[9];
 
     size_t syn_ack_len = 10;
     for (size_t s = 0; s < num_sessions; s++) {
         size_t off = IAP2_LINK_SYN_FIXED_LEN + s * 3;
         uint8_t s_type = payload[off + 1];
         if (s_type == 0 || s_type == 1) {
-            if (syn_ack_len + 3 <= sizeof(syn_ack)) {
-                syn_ack[syn_ack_len++] = payload[off];
-                syn_ack[syn_ack_len++] = payload[off + 1];
-                syn_ack[syn_ack_len++] = payload[off + 2];
+            if (syn_ack_len + 3 <= sizeof(out->syn_ack)) {
+                out->syn_ack[syn_ack_len++] = payload[off];
+                out->syn_ack[syn_ack_len++] = payload[off + 1];
+                out->syn_ack[syn_ack_len++] = payload[off + 2];
             }
         }
+    }
+
+    out->ctrl_id = ctrl_id;
+    out->file_id = file_id;
+    out->window = window;
+    out->peer_max = peer_max;
+    out->rto_ms = rto_ms;
+    out->max_sends = max_sends;
+    out->cack_ms = cack_ms;
+    out->max_cacks = max_cacks;
+    out->syn_ack_len = syn_ack_len;
+    return IAP2_STATUS_OK;
+}
+
+static iap2_status_t take_syn(struct iap2_link *link,
+                              uint8_t seq,
+                              const uint8_t *payload,
+                              size_t payload_len)
+{
+    struct parsed_syn ps;
+    iap2_status_t st = parse_syn_payload(link, payload, payload_len, &ps);
+    if (st != IAP2_STATUS_OK) {
+        return st;
     }
 
     if (!link->link_up && link->synced &&
@@ -315,16 +350,16 @@ static iap2_status_t take_syn(struct iap2_link *link,
     link->highest_sent_seq = link->my_seq;
     link->timeout_exhausted = false;
     link->syn_ack_sent = false;
-    link->control_session = ctrl_id;
-    link->file_session = file_id;
-    link->window = window;
-    link->peer_max = peer_max;
-    link->rto_ms = rto_ms;
-    link->max_sends = max_sends;
-    link->cack_ms = cack_ms;
-    link->max_cacks = max_cacks;
-    memcpy(link->syn_ack_payload, syn_ack, syn_ack_len);
-    link->syn_ack_len = syn_ack_len;
+    link->control_session = ps.ctrl_id;
+    link->file_session = ps.file_id;
+    link->window = ps.window;
+    link->peer_max = ps.peer_max;
+    link->rto_ms = ps.rto_ms;
+    link->max_sends = ps.max_sends;
+    link->cack_ms = ps.cack_ms;
+    link->max_cacks = ps.max_cacks;
+    memcpy(link->syn_ack_payload, ps.syn_ack, ps.syn_ack_len);
+    link->syn_ack_len = ps.syn_ack_len;
     memcpy(link->last_syn_payload, payload, payload_len);
     link->last_syn_len = payload_len;
     link->last_syn_seq = seq;
@@ -430,8 +465,39 @@ iap2_status_t iap2_link_receive_packet(struct iap2_link *link,
     }
 
     if (control & IAP2_CTL_SYN) {
-        if (control != IAP2_CTL_SYN || session != 0) {
+        if ((control != IAP2_CTL_SYN && control != (IAP2_CTL_SYN | IAP2_CTL_ACK)) ||
+            session != 0) {
             return IAP2_STATUS_MALFORMED;
+        }
+        /* Automotive stacks (e.g. Toyota GR86 / Subaru Crosstrek) answer our
+         * SYN|ACK with SYN|ACK (0xC0) carrying ack == syn_seq and the agreed
+         * Control/FileTransfer sessions. Complete the handshake cleanly when
+         * our SYN|ACK is live and sessions match; otherwise treat as a SYN. */
+        if (control == (IAP2_CTL_SYN | IAP2_CTL_ACK) &&
+            !link->link_up && link->synced) {
+            struct parsed_syn ps;
+            iap2_status_t ps_st = parse_syn_payload(link, view.payload, view.payload_len, &ps);
+            if (ps_st != IAP2_STATUS_OK) {
+                return ps_st;
+            }
+            bool syn_ack_live = link->syn_ack_sent ||
+                (link->tx_in_flight && !link->tx_stale && link->tx_submitted &&
+                 link->tx_type == TX_TYPE_SYN_ACK);
+            if (syn_ack_live && ack == link->syn_seq &&
+                ps.ctrl_id == link->control_session &&
+                ps.file_id == link->file_session) {
+                link->peer_seq = seq;
+                link->last_sent_peer_ack = seq;
+                link->window = ps.window;
+                link->peer_max = ps.peer_max;
+                link->rto_ms = ps.rto_ms;
+                link->max_sends = ps.max_sends;
+                link->cack_ms = ps.cack_ms;
+                link->max_cacks = ps.max_cacks;
+                take_ack(link, ack);
+                out_result->packet_handled = true;
+                return IAP2_STATUS_OK;
+            }
         }
         iap2_status_t syn_st = take_syn(link, seq, view.payload, view.payload_len);
         if (syn_st == IAP2_STATUS_OK) {

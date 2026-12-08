@@ -21,7 +21,7 @@ const PLAYLIST_PREFS_NONZERO_AT_24: [u8; 100] = [
     0x00, 0x00, 0x15, 0x00, 0x7d, 0x00, 0x01, 0x00, 0x00, 0x00,
 ];
 
-const BROWSE_INDEX_KINDS: [u32; 9] = [3, 4, 5, 7, 0x12, 0x1d, 0x1e, 0x1f, 0x23];
+const BROWSE_INDEX_KINDS: [u32; 10] = [3, 4, 5, 7, 0x12, 0x1d, 0x1e, 0x1f, 0x23, 0x24];
 
 #[derive(Clone, Debug)]
 pub struct ParsedTrackRecord {
@@ -560,14 +560,14 @@ fn browse_sort_key(track: &ParsedTrackRecord, sort_type: u32) -> (Vec<String>, S
 
     let parts = match sort_type {
         3 => vec![title],
-        4 => vec![album, artist, disc, trk, title],
+        4 => vec![album, album_artist, disc, trk, title],
         5 => vec![artist, album, disc, trk, title],
         7 => vec![genre, artist, album, disc, trk, title],
         0x12 => vec![composer, album, disc, trk, title],
         0x1d => vec![show, season, episode, title],
         0x1e => vec![season, episode, show, title],
         0x1f => vec![episode, season, show, title],
-        0x23 => vec![album_artist, album, disc, trk, title],
+        0x23 | 0x24 => vec![album_artist, album, disc, trk, title],
         _ => vec![title],
     };
     let jump_text = parts.first().cloned().unwrap_or_default();
@@ -844,6 +844,21 @@ impl ItunesDatabaseState {
         if !meta.album_artist.is_empty() {
             mhods.push(encode_itunes_string_mhod(22, &meta.album_artist));
         }
+        if !meta.sort_artist.is_empty() {
+            mhods.push(encode_itunes_string_mhod(23, &meta.sort_artist));
+        }
+        if !meta.sort_title.is_empty() {
+            mhods.push(encode_itunes_string_mhod(27, &meta.sort_title));
+        }
+        if !meta.sort_album.is_empty() {
+            mhods.push(encode_itunes_string_mhod(28, &meta.sort_album));
+        }
+        if !meta.sort_album_artist.is_empty() {
+            mhods.push(encode_itunes_string_mhod(29, &meta.sort_album_artist));
+        }
+        if !meta.sort_composer.is_empty() {
+            mhods.push(encode_itunes_string_mhod(30, &meta.sort_composer));
+        }
 
         let body_len: usize = mhods.iter().map(|v| v.len()).sum();
         let total_len = 0x270 + body_len;
@@ -906,16 +921,16 @@ impl ItunesDatabaseState {
             db_track_id,
             raw_chunk,
             title: meta.title.clone(),
-            sort_title: String::new(),
+            sort_title: meta.sort_title.clone(),
             artist: meta.artist.clone(),
-            sort_artist: String::new(),
+            sort_artist: meta.sort_artist.clone(),
             album: meta.album.clone(),
-            sort_album: String::new(),
+            sort_album: meta.sort_album.clone(),
             album_artist: meta.album_artist.clone(),
-            sort_album_artist: String::new(),
+            sort_album_artist: meta.sort_album_artist.clone(),
             genre: meta.genre.clone(),
             composer: meta.composer.clone(),
-            sort_composer: String::new(),
+            sort_composer: meta.sort_composer.clone(),
             show: String::new(),
             sort_show: String::new(),
             filetype: meta.filetype_label.clone(),
@@ -962,7 +977,64 @@ impl ItunesDatabaseState {
 
     pub fn serialize_and_sign(&self, mode: SigningMode) -> Result<Vec<u8>, MusicSyncError> {
         let surviving_ids: HashSet<u32> = self.tracks.iter().map(|t| t.track_id).collect();
-        let track_slices: Vec<&[u8]> = self.tracks.iter().map(|t| t.raw_chunk.as_slice()).collect();
+
+        // Build Dataset 4 (mhla) grouped by (album, effective_album_artist) so tracks
+        // with featured artists stay unified under one album_id in RetailOS.
+        let mut album_ids: BTreeMap<(String, String), (u32, String, String)> = BTreeMap::new();
+        let mut next_album_id: u32 = 1;
+        let mut mhia_chunks: Vec<Vec<u8>> = Vec::new();
+        let mut patched_tracks: Vec<Vec<u8>> = Vec::with_capacity(self.tracks.len());
+
+        for track in &self.tracks {
+            let eff_aa = if !track.album_artist.is_empty() {
+                track.album_artist.as_str()
+            } else {
+                track.artist.as_str()
+            };
+            let key = (
+                track.album.to_lowercase(),
+                eff_aa.to_lowercase(),
+            );
+            let album_id = if let Some((existing_id, _, _)) = album_ids.get(&key) {
+                *existing_id
+            } else {
+                let id = next_album_id;
+                next_album_id = next_album_id.saturating_add(1);
+                album_ids.insert(key, (id, track.album.clone(), eff_aa.to_string()));
+
+                let mut mhods = Vec::new();
+                if !track.album.is_empty() {
+                    mhods.push(encode_itunes_string_mhod(200, &track.album));
+                }
+                if !eff_aa.is_empty() {
+                    mhods.push(encode_itunes_string_mhod(201, eff_aa));
+                }
+                let body_len: usize = mhods.iter().map(|m| m.len()).sum();
+                let total_len = 88 + body_len;
+                let mut mhia = vec![0u8; 88];
+                let sql_id = self.db_id ^ 0x414c_4255_0000_0000u64 ^ u64::from(id);
+                mhia[0..4].copy_from_slice(b"mhia");
+                mhia[4..8].copy_from_slice(&88u32.to_le_bytes());
+                mhia[8..12].copy_from_slice(&(total_len as u32).to_le_bytes());
+                mhia[12..16].copy_from_slice(&(mhods.len() as u32).to_le_bytes());
+                mhia[16..20].copy_from_slice(&id.to_le_bytes());
+                mhia[20..28].copy_from_slice(&sql_id.to_le_bytes());
+                mhia[28..32].copy_from_slice(&2u32.to_le_bytes());
+                for m in mhods {
+                    mhia.extend_from_slice(&m);
+                }
+                mhia_chunks.push(mhia);
+                id
+            };
+
+            let mut chunk = track.raw_chunk.clone();
+            if chunk.len() >= 0x124 && read_u32(&chunk, 4) >= 0x124 {
+                chunk[0x120..0x124].copy_from_slice(&album_id.to_le_bytes());
+            }
+            patched_tracks.push(chunk);
+        }
+
+        let track_slices: Vec<&[u8]> = patched_tracks.iter().map(|t| t.as_slice()).collect();
         let mhlt = build_list_chunk(b"mhlt", &track_slices);
         let dataset1 = build_mhsd_chunk(1, &mhlt);
 
@@ -995,19 +1067,25 @@ impl ItunesDatabaseState {
         );
         let dataset3 = build_mhsd_chunk(3, &mhlp3);
 
+        let mhia_slices: Vec<&[u8]> = mhia_chunks.iter().map(|c| c.as_slice()).collect();
+        let mhla = build_list_chunk(b"mhla", &mhia_slices);
+        let dataset4 = build_mhsd_chunk(4, &mhla);
+
         // Dataset 2 MUST precede Dataset 3 for RetailOS 2.0.5.
-        let total_len = self.mhbd_header.len() + dataset1.len() + dataset2.len() + dataset3.len();
+        let total_len =
+            self.mhbd_header.len() + dataset1.len() + dataset2.len() + dataset3.len() + dataset4.len();
         let mut out = Vec::with_capacity(total_len);
         out.extend_from_slice(&self.mhbd_header);
         out[0x04..0x08].copy_from_slice(&(self.mhbd_header.len() as u32).to_le_bytes());
         out[0x08..0x0c].copy_from_slice(&(total_len as u32).to_le_bytes());
-        out[0x14..0x18].copy_from_slice(&3u32.to_le_bytes());
+        out[0x14..0x18].copy_from_slice(&4u32.to_le_bytes());
         out[0x18..0x20].copy_from_slice(&self.db_id.to_le_bytes());
         out[0x24..0x2c].copy_from_slice(&self.db_id_2.to_le_bytes());
 
         out.extend_from_slice(&dataset1);
         out.extend_from_slice(&dataset2);
         out.extend_from_slice(&dataset3);
+        out.extend_from_slice(&dataset4);
 
         sign_itunesdb_hash58(&mut out, mode)?;
         Ok(out)
@@ -1053,11 +1131,16 @@ mod tests {
     fn sample_meta(title: &str, artist: &str, album: &str, sr: u32) -> ExtractedTrackMeta {
         ExtractedTrackMeta {
             title: title.to_string(),
+            sort_title: String::new(),
             artist: artist.to_string(),
+            sort_artist: String::new(),
             album: album.to_string(),
+            sort_album: String::new(),
             album_artist: artist.to_string(),
+            sort_album_artist: String::new(),
             genre: "Rock".to_string(),
             composer: String::new(),
+            sort_composer: String::new(),
             comment: String::new(),
             track_number: 1,
             total_tracks: 1,
@@ -1108,7 +1191,7 @@ mod tests {
         assert_eq!(reloaded.tracks[0].sample_rate_hz, 48_000);
         assert_eq!(reloaded.tracks[1].sample_rate_hz, 44_100);
 
-        // Verify Dataset 2 precedes Dataset 3 in raw mhbd bytes.
+        // Verify Dataset 2 precedes Dataset 3 and Dataset 4 (mhla) is present.
         let raw = fs::read(dir.path().join("iPod_Control/iTunes/iTunesDB")).unwrap();
         let mut kinds = Vec::new();
         let mut off = read_u32(&raw, 4) as usize;
@@ -1116,6 +1199,72 @@ mod tests {
             kinds.push(read_u32(&raw, off + 0x0c));
             off += read_u32(&raw, off + 8) as usize;
         }
-        assert_eq!(kinds, vec![1, 2, 3]);
+        assert_eq!(kinds, vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn featured_artist_keeps_single_album_id_and_disc_track_order() {
+        let mut db = ItunesDatabaseState::default();
+        let mut t1 = sample_meta("Intro", "Tink", "Shared Album", 44_100);
+        t1.track_number = 1;
+        let mut t2 = sample_meta("Second", "Tink", "Shared Album", 44_100);
+        t2.track_number = 2;
+        let mut t3 = sample_meta("GANG", "Tink & G Herbo", "Shared Album", 44_100);
+        t3.album_artist = "Tink".to_string();
+        t3.sort_artist = "Tink & G Herbo".to_string();
+        t3.sort_album_artist = "Tink".to_string();
+        t3.track_number = 3;
+        let mut t4 = sample_meta("Outro", "Tink", "Shared Album", 44_100);
+        t4.track_number = 4;
+
+        for (i, meta) in [t1, t2, t3, t4].iter().enumerate() {
+            let (id, dbid) = db.allocate_track_ids();
+            db.add_track(
+                id,
+                dbid,
+                meta,
+                &format!(":iPod_Control:Music:F00:RM0000000{}.flac", i + 1),
+                None,
+            );
+        }
+
+        // Album browse index (sort type 4) must keep track 3 between tracks 2 and 4.
+        let (idx_mhod, _) = build_library_index_mhods(&db.tracks, 4);
+        let count = read_u32(&idx_mhod, 0x1c) as usize;
+        assert_eq!(count, 4);
+        let order: Vec<u32> = (0..count)
+            .map(|k| read_u32(&idx_mhod, 0x48 + k * 4))
+            .collect();
+        assert_eq!(order, vec![0, 1, 2, 3]);
+
+        // Serialized DB must assign all 4 tracks the same album_id and emit 1 mhia album.
+        let guid = parse_firewire_guid("000A270012345678").unwrap();
+        let raw = db
+            .serialize_and_sign(SigningMode::FirewireGuid(guid))
+            .unwrap();
+        let mut off = read_u32(&raw, 4) as usize;
+        let mut mhia_count = 0u32;
+        let mut track_album_ids = Vec::new();
+        for _ in 0..read_u32(&raw, 0x14) {
+            let mhsd_hdr = read_u32(&raw, off + 4) as usize;
+            let mhsd_len = read_u32(&raw, off + 8) as usize;
+            let kind = read_u32(&raw, off + 0x0c);
+            let child = &raw[off + mhsd_hdr..off + mhsd_len];
+            if kind == 1 {
+                let mut pos = read_u32(child, 4) as usize;
+                let n = read_u32(child, 8);
+                for _ in 0..n {
+                    let tl = read_u32(child, pos + 8) as usize;
+                    track_album_ids.push(read_u32(child, pos + 0x120));
+                    pos += tl;
+                }
+            } else if kind == 4 {
+                assert_eq!(&child[0..4], b"mhla");
+                mhia_count = read_u32(child, 8);
+            }
+            off += mhsd_len;
+        }
+        assert_eq!(mhia_count, 1);
+        assert_eq!(track_album_ids, vec![1, 1, 1, 1]);
     }
 }

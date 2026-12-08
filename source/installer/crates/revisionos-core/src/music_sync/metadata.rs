@@ -28,11 +28,16 @@ const SIDECAR_ART_NAMES: &[&str] = &[
 #[derive(Clone, Debug)]
 pub struct ExtractedTrackMeta {
     pub title: String,
+    pub sort_title: String,
     pub artist: String,
+    pub sort_artist: String,
     pub album: String,
+    pub sort_album: String,
     pub album_artist: String,
+    pub sort_album_artist: String,
     pub genre: String,
     pub composer: String,
+    pub sort_composer: String,
     pub comment: String,
     pub track_number: u32,
     pub total_tracks: u32,
@@ -211,11 +216,16 @@ pub fn extract_track_metadata(path: &Path) -> Result<ExtractedTrackMeta, MusicSy
 
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let mut title = fallback_title;
+    let mut sort_title = String::new();
     let mut artist = "Unknown Artist".to_string();
+    let mut sort_artist = String::new();
     let mut album = "Unknown Album".to_string();
+    let mut sort_album = String::new();
     let mut album_artist = String::new();
+    let mut sort_album_artist = String::new();
     let mut genre = String::new();
     let mut composer = String::new();
+    let mut sort_composer = String::new();
     let mut comment = String::new();
     let mut track_number = 0;
     let mut total_tracks = 0;
@@ -249,8 +259,30 @@ pub fn extract_track_metadata(path: &Path) -> Result<ExtractedTrackMeta, MusicSy
         if let Some(v) = tag.get_string(ItemKey::AlbumArtist) {
             album_artist = v.trim().to_string();
         }
+        if album_artist.is_empty() {
+            if let Some(key) = ItemKey::from_key(tag.tag_type(), "ALBUMARTISTS") {
+                if let Some(v) = tag.get_string(key) {
+                    album_artist = v.trim().to_string();
+                }
+            }
+        }
+        if let Some(v) = tag.get_string(ItemKey::TrackTitleSortOrder) {
+            sort_title = v.trim().to_string();
+        }
+        if let Some(v) = tag.get_string(ItemKey::TrackArtistSortOrder) {
+            sort_artist = v.trim().to_string();
+        }
+        if let Some(v) = tag.get_string(ItemKey::AlbumTitleSortOrder) {
+            sort_album = v.trim().to_string();
+        }
+        if let Some(v) = tag.get_string(ItemKey::AlbumArtistSortOrder) {
+            sort_album_artist = v.trim().to_string();
+        }
         if let Some(v) = tag.get_string(ItemKey::Composer) {
             composer = v.trim().to_string();
+        }
+        if let Some(v) = tag.get_string(ItemKey::ComposerSortOrder) {
+            sort_composer = v.trim().to_string();
         }
         track_number = tag.track().unwrap_or(0);
         total_tracks = tag.track_total().unwrap_or(0);
@@ -287,11 +319,16 @@ pub fn extract_track_metadata(path: &Path) -> Result<ExtractedTrackMeta, MusicSy
 
     Ok(ExtractedTrackMeta {
         title,
+        sort_title,
         artist,
+        sort_artist,
         album,
+        sort_album,
         album_artist,
+        sort_album_artist,
         genre,
         composer,
+        sort_composer,
         comment,
         track_number,
         total_tracks,

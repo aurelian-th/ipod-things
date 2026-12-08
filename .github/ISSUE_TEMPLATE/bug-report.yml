@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a bug in RevisionOS firmware, extensions, or Revision Manager
+title: "Bug: <short summary>"
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Revision Manager (desktop app)
+        - RevisionOS core firmware
+        - Extension (.rvx)
+        - Music sync (iTunesDB / Folder Sync)
+        - Game or app (.eapp)
+        - Theme (.rvt)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "iPod Classic 7G, RevisionOS API 1.78, Revision Manager v0.4.1, Windows 11 / macOS / Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, settings, and expected vs actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any error messages or attach log files.

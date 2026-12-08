@@ -24,8 +24,8 @@ These vehicles and head units are actively being tested or awaiting live diagnos
 | Mercedes-Benz GLC 300 (2019) | Mercedes-Benz NTG5 | Ready for `v1.3.0` re-test | `v1.3.0` added USB 2.10 + BOS descriptor support for NTG5; awaiting `diag.txt` capture |
 | Ford vehicles | Ford Sync 4 | Ready for `v1.3.0` re-test | `v1.3.0` added selectable USB Identity (`iPhone 0x12a8` and `Car Only`); awaiting `diag.txt` capture |
 | Subaru Forester (2022) | Factory 8" head unit (CarPlay) | Ready for `v1.3.0` re-test | `v1.2.1` added multi-EA `SYN` + `RST\|ACK` support; awaiting `diag.txt` capture |
-| Subaru Crosstrek (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
-| Toyota GR86 (2023) | Factory USB audio (BRZ platform) | In testing | Awaiting `diag.txt` capture |
+| Subaru Crosstrek (2026) | Factory USB audio | Ready for `v1.3.1` re-test | `v1.3.1` added `SYN+ACK` (`0xC0`) link completion from live `diag.txt` capture |
+| Toyota GR86 (2023) | Factory USB audio (BRZ platform) | Ready for `v1.3.1` re-test | `v1.3.1` added `SYN+ACK` (`0xC0`) link completion from live `diag.txt` capture |
 | Toyota Highlander (2023) | Factory head unit (CarPlay) | In testing | Charges only on pre-`v1.3.0`; awaiting `v1.3.0` USB Identity test and `diag.txt` |
 | Honda Civic (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
 | Suzuki Jimny (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
@@ -41,9 +41,9 @@ These vehicles and head units are actively being tested or awaiting live diagnos
 
 ## Reporting results and submitting logs
 
-If a head unit works or fails to connect, open an issue in this repository and include your vehicle model, year, infotainment system name, and `diag.txt` log:
+Follow the full step-by-step [Car Audio diagnostics guide](docs/car-audio-diagnostics.md) before opening an issue. Summary:
 
-1. On the iPod, open **Settings > Audio & Playback > Car Audio > Diagnostics** and set it to **On**.
-2. Plug the iPod into the car's USB media port and wait 15 to 20 seconds (or start playback if it connects).
-3. You can inspect live counters under **Settings > Audio & Playback > Car Audio > View Diagnostics**.
-4. Connect the iPod to a computer and upload `/Revision/Data/Extensions/iap2/diag.txt`.
+1. On the iPod, open **Settings > Audio & Playback > Car Audio > Diagnostics** and set it to **On** (keep **Protocol** set to **iAP2**).
+2. Test with **USB Identity: iPod** first, then try **iPhone**, and finally **Car Only** if the head unit refuses to leave Config 1. Plug in for 15 to 20 seconds per test.
+3. If you tested **Car Only**, switch **USB Identity** back to **iPod** on the iPod screen before connecting to a computer (do not change **Protocol** to **iAP1** before copying the log).
+4. Connect the iPod to a computer and attach `/Revision/Data/Extensions/iap2/diag.txt` to a new Car Audio compatibility issue.

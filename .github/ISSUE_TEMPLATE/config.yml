@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Car Audio diagnostics guide
+    url: https://github.com/aurelian-th/ipod-things/blob/main/docs/car-audio-diagnostics.md
+    about: Step-by-step instructions for testing Car Audio and capturing diag.txt
+  - name: Car mode compatibility list
+    url: https://github.com/aurelian-th/ipod-things/blob/main/CarModeCompatibility.md
+    about: Check verified vehicles and systems currently in testing

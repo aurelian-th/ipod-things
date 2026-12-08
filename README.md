@@ -37,11 +37,11 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 
 - **FLAC Playback (`flac.rvx`):** Native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation above 48 kHz and selectable noise-shaped or flat TPDF 24-bit dithering.
 - **Folder Sync (`foldersync.rvx`):** On-device drag-and-drop sync for FLAC, ALAC/AAC (`.m4a`/`.m4b`/`.mp4`), MP3, WAV, and AIFF under `/Music/` plus `/Playlists/*.m3u`, with streaming `iTunesDB` writes for 5,000+ track libraries, 255-byte paths, and cached RGB565 album art.
-- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, connect auto-play guard, and opt-in diagnostics logging. See [CarModeCompatibility.md](CarModeCompatibility.md) for tested vehicles and logging instructions.
+- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, selectable USB Identity (`iPod`, `iPhone`, `Car Only`), connect auto-play guard, and opt-in diagnostics logging. See [CarModeCompatibility.md](CarModeCompatibility.md) for tested vehicles and [docs/car-audio-diagnostics.md](docs/car-audio-diagnostics.md) for step-by-step logging instructions.
 - **Synced and embedded lyrics (`lyrics.rvx`):** Embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer in Song and Now Playing context menus with auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
 - **Twenty-nine modular `.rvx` extensions:** Dark Mode, scrollable 5-circle Accent Color picker, and `.rvt` themes (`appearance.rvx`), Ambient Art glow behind Cover Flow and Now Playing (`ambient-art.rvx`), Battery Percentage in the status bar (`battery-percentage.rvx`), Flat Album Cover (`flat-cover.rvx`), Cover Grid with scaling and album track popup modal (`cover-grid.rvx`), Night Shift, Album Artists (`TPE2`), FLAC Playback, Folder Sync, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
 - **Native `.eapp` games and apps:** Prebuilt games (`Doodle Jump`, `Plants vs. Zombies`, `2048`) and apps (`Dice`) ready to copy onto the iPod under `/Revision/Games/` and `/Revision/Apps/`.
-- **Archive and desktop management:** Previous package builds are archived under `Archive/` for downgrades via **Revision Manager**, which also provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC/ALAC/MP3/WAV/AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
+- **Desktop management:** **Revision Manager** provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC/ALAC/MP3/WAV/AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
 
 ## Repository contents
 
@@ -51,10 +51,9 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 | [`Extensions/`](Extensions/) | 29 precompiled `.rvx` modules ready to copy to `/Revision/Extensions/` | [Extensions guide](docs/extensions.md) |
 | [`Games/`](Games/) | Prebuilt `.eapp` games (`doodlejump/`, `pvz/`, `2048/`) and game credits | [Games README](Games/README.md) |
 | [`Apps/`](Apps/) | Prebuilt `.eapp` apps (`dice/`) and app credits | [Apps README](Apps/README.md) |
-| [`Archive/`](Archive/) | Previous versions of extensions and games indexed in `catalog.json` | [Catalog](catalog.json) |
 | [`Themes/`](Themes/) | Bundled `.rvt` themes (`flat.rvt`) and theme installation instructions | [Themes README](Themes/README.md) |
 | [`source/`](source/) | Complete GPL-3.0 corresponding source for firmware, extensions, games, host tools, and installer | [Source build guide](source/README.md) |
-| [`docs/`](docs/) | Guides for installation, extensions, Car Audio, lyrics, and recovery | [Recovery guide](docs/recovery.md) |
+| [`docs/`](docs/) | Guides for installation, extensions, Car Audio diagnostics, lyrics, and recovery | [Recovery guide](docs/recovery.md) |
 
 ## Quick start
 

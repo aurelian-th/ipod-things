@@ -1860,6 +1860,89 @@ static void test_multi_ea_syn_large_session_list_and_rst_ack(void)
     printf("PASS: test_multi_ea_syn_large_session_list_and_rst_ack\n");
 }
 
+static void test_peer_syn_ack_handshake_completion(void)
+{
+    struct iap2_link link;
+    iap2_link_init(&link, 8192);
+
+    uint8_t wire[128];
+    size_t wire_len = 0;
+    struct iap2_link_rx_result rx;
+    const uint8_t *frame = NULL;
+    size_t frame_len = 0;
+
+    /* Exact Toyota GR86 / Subaru Crosstrek SYN payload:
+     * ver=1, win=5, max_rx=0xFFFF, rto=2000ms, cack=1000ms, retrans=30, max_cacks=5,
+     * Control session 0x0A + FileTransfer session 0x0B. */
+    uint8_t car_syn[] = {
+        0x01, 0x05, 0xFF, 0xFF, 0x07, 0xD0, 0x03, 0xE8, 0x1E, 0x05,
+        0x0A, 0x00, 0x01,
+        0x0B, 0x01, 0x01
+    };
+
+    /* 1. Standard Probe -> SYN -> our SYN|ACK -> car SYN|ACK (0xC0, ack=1) brings link UP */
+    assert(iap2_link_handle_probe(&link) == IAP2_STATUS_OK);
+    assert(iap2_link_peek_tx(&link, &frame, &frame_len) == IAP2_STATUS_OK);
+    assert(iap2_link_finish_tx(&link, true) == IAP2_STATUS_OK);
+
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN, 0xC4, 0, 0,
+                      car_syn, sizeof(car_syn), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(link.state == IAP2_LINK_STATE_SYN_RCVD);
+
+    /* Premature peer SYN|ACK before our SYN|ACK is submitted must NOT bring link UP */
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN | IAP2_CTL_ACK, 0xC4, 1, 0,
+                      car_syn, sizeof(car_syn), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(link.state == IAP2_LINK_STATE_SYN_RCVD);
+    assert(!link.link_up);
+
+    /* Transmit our SYN|ACK (seq=1) */
+    assert(iap2_link_peek_tx(&link, &frame, &frame_len) == IAP2_STATUS_OK);
+    assert(iap2_link_finish_tx(&link, true) == IAP2_STATUS_OK);
+    assert(link.syn_ack_sent);
+
+    /* Malformed peer SYN|ACK (session != 0) rejected without losing SYN_RCVD */
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN | IAP2_CTL_ACK, 0xC4, 1, 0x0A,
+                      car_syn, sizeof(car_syn), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_MALFORMED);
+    assert(link.state == IAP2_LINK_STATE_SYN_RCVD);
+
+    /* Car answers our SYN|ACK with SYN|ACK (0xC0, seq=0xC4, ack=1) -> Link UP */
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN | IAP2_CTL_ACK, 0xC4, 1, 0,
+                      car_syn, sizeof(car_syn), &wire_len);
+    assert(wire_len == 26U);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(rx.packet_handled);
+    assert(link.link_up);
+    assert(link.state == IAP2_LINK_STATE_UP);
+    assert(link.peer_seq == 0xC4U);
+    assert(link.control_session == 0x0AU && link.file_session == 0x0BU);
+    assert((link.pending & IAP2_LINK_PENDING_SYN_ACK) == 0U);
+
+    /* 2. Peer SYN|ACK proposing changed session IDs renegotiates via fresh SYN|ACK */
+    iap2_link_init(&link, 8192);
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN, 0xAD, 0, 0,
+                      car_syn, sizeof(car_syn), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(iap2_link_peek_tx(&link, &frame, &frame_len) == IAP2_STATUS_OK);
+    assert(iap2_link_finish_tx(&link, true) == IAP2_STATUS_OK);
+
+    uint8_t alt_syn[] = {
+        0x01, 0x05, 0xFF, 0xFF, 0x07, 0xD0, 0x03, 0xE8, 0x1E, 0x05,
+        0x0C, 0x00, 0x01
+    };
+    build_test_packet(wire, sizeof(wire), IAP2_CTL_SYN | IAP2_CTL_ACK, 0xAD, 1, 0,
+                      alt_syn, sizeof(alt_syn), &wire_len);
+    assert(iap2_link_receive_packet(&link, wire, wire_len, &rx) == IAP2_STATUS_OK);
+    assert(!link.link_up);
+    assert(link.state == IAP2_LINK_STATE_SYN_RCVD);
+    assert(link.control_session == 0x0CU && link.file_session == 0U);
+    assert((link.pending & IAP2_LINK_PENDING_SYN_ACK) != 0U);
+
+    printf("PASS: test_peer_syn_ack_handshake_completion\n");
+}
+
 int main(void)
 {
     test_probe_lifecycle();
@@ -1905,7 +1988,8 @@ int main(void)
 
     test_retransmit_ack_bounds_and_deferred_cleanup();
     test_multi_ea_syn_large_session_list_and_rst_ack();
+    test_peer_syn_ack_handshake_completion();
 
-    printf("\nALL IAP2 LINK TESTS PASSED (37 SUITES).\n");
+    printf("\nALL IAP2 LINK TESTS PASSED (38 SUITES).\n");
     return 0;
 }

@@ -1,6 +1,6 @@
 [package]
 name = "revisionos-installer"
-version = "0.4.0"
+version = "0.4.1"
 license = "GPL-3.0-only"
 description = "Revision Manager desktop app for RevisionOS on iPod Classic"
 edition = "2021"

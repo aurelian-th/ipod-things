@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a new extension, theme, or improvement
+title: "Feature: <short summary>"
+labels: ["feature request"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like added or improved?
+      description: Describe the feature, hardware context (if applicable), and how it should behave.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Technical details or references (optional)
+      description: Links to documentation, hardware specs, or prior art.

@@ -427,7 +427,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.0\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.1\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s Id:%u USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_identity,

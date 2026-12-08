@@ -805,7 +805,7 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.3.0") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.3.1") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
     assert(strstr(report, "Vendor:") != NULL);

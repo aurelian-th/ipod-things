@@ -944,6 +944,9 @@ void PowerMgmt_Evaluate(void);
 void PowerMgmt_RunTask(void);
 void PowerMgmt_Boost(uint32_t milliseconds);
 void PowerMgmt_SetFlag(int set, uint32_t mask);
+void *PowerService_Get(void);
+int Battery_ReadRawAdc(uint32_t *out_raw);
+int Battery_GetChargingState(void);
 void ResourceBank_InitOverrides(void *bank);
 void ResourceBank_SetResource(void *bank, uint32_t type, uint32_t id, const void *data, uint32_t bytes);
 void *ResourceBank_GetResource(void *bank, uint32_t type, uint32_t id, uint32_t *out_bytes);
@@ -1359,6 +1362,7 @@ extern uint32_t PowerMgmt_SpeedTable[4][4];
 extern volatile uint32_t PowerMgmt_State[];
 extern volatile uint32_t PowerMgmt_StateCounts[4];
 extern volatile uint8_t PowerMgmt_ProfileLogEnabled;
+extern const uint16_t Battery_AdcTable[15];
 extern uint8_t ResourceNameMap[];
 extern const uint8_t ResourceRomImage[];
 extern const uint8_t TimeZones[];
@@ -2385,6 +2389,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_PowerMgmt_RunTask 0x22002a58
 #define ADDR_PowerMgmt_Boost 0x2200443c
 #define ADDR_PowerMgmt_SetFlag 0x22004470
+#define ADDR_PowerService_Get 0x082502b4
+#define ADDR_Battery_ReadRawAdc 0x082b33c0
+#define ADDR_Battery_GetChargingState 0x080498b8
 #define ADDR_ResourceBank_InitOverrides 0x08111f00
 #define ADDR_ResourceBank_SetResource 0x08111e20
 #define ADDR_ResourceBank_GetResource 0x08111d74
@@ -2858,6 +2865,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_PowerMgmt_State 0x2200af7c
 #define ADDR_PowerMgmt_StateCounts 0x22010308
 #define ADDR_PowerMgmt_ProfileLogEnabled 0x089d35c5
+#define ADDR_Battery_AdcTable 0x089d34da
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceRomImage 0x084020dc
 #define ADDR_TimeZones 0x083eb96c
@@ -5002,7 +5010,18 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
 #define RES_Settings_Legal_Template 0x0dad0041
 #define RES_StatusBarWhite_Template 0x0dad01a1
+#define RES_StatusBarWhite_Battery 0x0dad01a3
+#define RES_StatusBarWhite_PlayStatus 0x0dad01a4
+#define RES_StatusBarWhite_Lock 0x0dad01a5
 #define RES_StatusBarWhite_Text 0x0dad01a6
+#define RES_StatusBarWhite_Battery_Image_0 0x0dad0143
+#define RES_StatusBarWhite_Battery_Image_22 0x0dad0159
+#define RES_StatusBarWhite_Battery_Image_Plug 0x0dad015a
+#define RES_StatusBarWhite_Battery_Image_Charge 0x0dad015b
+#define RES_StatusBarBlack_Battery_Image_0 0x0dad015c
+#define RES_StatusBarBlack_Battery_Image_22 0x0dad0172
+#define RES_StatusBarBlack_Battery_Image_Plug 0x0dad0173
+#define RES_StatusBarBlack_Battery_Image_Charge 0x0dad0174
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
 #define RES_FullScreenImage_Template 0x0dad06b4
