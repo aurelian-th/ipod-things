@@ -683,30 +683,30 @@ export function describeDetectedLayout(layout: FirmwareLayout): {
       return {
         title: "RevisionOS (booted via RepriseOS bootloader)",
         summary:
-          "Your NOR uses the RepriseOS bootloader to boot /osos-cfw.bin, which already matches /Revola/Firmware/revola.bin. Keep /osos-cfw.bin and /cfw-loader.bin intact; core updates automatically update both.",
+          "Your NOR uses the RepriseOS bootloader to boot /osos-cfw.bin, which already matches /Revision/Firmware/revision.bin. Keep /osos-cfw.bin and /cfw-loader.bin intact; core updates automatically update both.",
       };
     case "reprise_os":
       return {
         title: "RepriseOS installation detected",
         summary:
-          "Found /osos-cfw.bin or /iPod_Control/Games_RO/ homebrew. Apple Click Wheel archival games stay untouched while unsigned homebrew and extensions migrate into /Revola/.",
+          "Found /osos-cfw.bin or /iPod_Control/Games_RO/ homebrew. Apple Click Wheel archival games stay untouched while unsigned homebrew and extensions migrate into /Revision/.",
       };
     case "revola_root_legacy":
       return {
         title: "Legacy root RevolaOS installation detected",
         summary:
-          "Found root /revola.bin or /loader.bin. Migration moves them into /Revola/Firmware/, updates extensions, and cleans up the old root files.",
+          "Found root /revola.bin or /loader.bin. Migration moves them into /Revision/Firmware/, updates extensions, and cleans up the old root files.",
       };
     case "mixed":
       return {
         title: "Mixed RepriseOS and RevolaOS files detected",
         summary:
-          "Found both /Revola/ and legacy root or RepriseOS files. Migration consolidates firmware, extensions, and games cleanly into /Revola/.",
+          "Found both /Revision/ and legacy root or RepriseOS files. Migration consolidates firmware, extensions, and games cleanly into /Revision/.",
       };
     case "revola_backbone":
       return {
         title: "RevisionOS / RevolaOS layout detected",
-        summary: "Your iPod already uses the /Revola/ directory structure.",
+        summary: "Your iPod already uses the /Revision/ directory structure.",
       };
     default:
       return {

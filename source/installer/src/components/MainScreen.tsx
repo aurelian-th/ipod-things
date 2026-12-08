@@ -55,7 +55,7 @@ const MainScreen: React.FC<IMainScreenProps> = ({
         />
         <ChoiceButton
           title="Migrate from RepriseOS or RevolaOS"
-          description="Detect existing RepriseOS or RevolaOS installs, move files to /Revola/, and import selections."
+          description="Detect existing RepriseOS or RevolaOS installs, move files to /Revision/, and import selections."
           onClick={onMigrate}
           disabled={installDisabled}
         />
@@ -74,18 +74,19 @@ const MainScreen: React.FC<IMainScreenProps> = ({
       </InstallerScreen.Actions>
       <div className="installer-well mx-auto mt-6 max-w-135 space-y-2 rounded-lg p-4 text-left text-[12px] leading-5 text-body">
         <p>
-          <strong className="font-bold text-ink">Temporary RevolaOS backbone:</strong>{" "}
-          RevisionOS currently runs on the RevolaOS core and bootloader backbone. Folders and files
-          on your iPod use <code className="text-ink">/Revola/</code> paths (such as{" "}
-          <code className="text-ink">/Revola/Firmware/revola.bin</code> and{" "}
-          <code className="text-ink">/Revola/Extensions/</code>) until upstream RepriseOS implements
-          all required features.
+          <strong className="font-bold text-ink">RevisionOS folder layout:</strong>{" "}
+          RevisionOS stores firmware, extensions, themes, and homebrew under{" "}
+          <code className="text-ink">/Revision/</code> on your iPod (including{" "}
+          <code className="text-ink">/Revision/Firmware/revision.bin</code>,{" "}
+          <code className="text-ink">/Revision/Extensions/</code>, and{" "}
+          <code className="text-ink">/Revision/Games/</code>). The dual-path bootloader also detects
+          legacy <code className="text-ink">/Revola/</code> installs when migrating.
         </p>
         <p>
           <strong className="font-bold text-ink">Custom firmware build required:</strong> Extensions
-          such as Hold Standby Clock, Silent Remote Volume, Car Audio, Lyrics, and Native FLAC
-          require the custom RevisionOS <code className="text-ink">revola.bin</code> build rather
-          than upstream RevolaOS or RepriseOS binaries.
+          such as Hold Standby Clock, Silent Remote Volume, Car Audio, Lyrics, Native FLAC, and
+          Folder Sync require the RevisionOS <code className="text-ink">revision.bin</code> core
+          firmware build rather than upstream RevolaOS or RepriseOS binaries.
         </p>
       </div>
       {updates}

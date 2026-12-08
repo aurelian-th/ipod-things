@@ -93,7 +93,7 @@ void core_recovery_backlight(const uint32_t result[4])
 }
 void core_recovery_path(char *out, uint32_t id)
 {
-    const char *prefix = "/Revola/Crashes/";
+    const char *prefix = "/Revision/Crashes/";
     while (*prefix) *out++ = *prefix++;
     for (int shift = 28; shift >= 0; shift -= 4) *out++ = hex[id >> shift & 15];
     const char *suffix = ".txt";
@@ -199,7 +199,7 @@ void core_recovery_prepare(void)
 {
     char path[32];
     core_recovery_log_status = 0;
-    int directory = core_file_create_directory("/Revola/Crashes");
+    int directory = core_file_create_directory("/Revision/Crashes");
     if (core_recovery_valid() && CORE_CRASH_RECORD->report_id) {
         char report[1536];
         uint32_t bytes = format(report);

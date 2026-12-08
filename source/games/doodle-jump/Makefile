@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 ID := doodlejump
 NAME := Doodle Jump
+VERSION ?= 1.4.0
 KIND ?= game
 SOURCES := main.c doodle.c
 ICON := icon_55.png

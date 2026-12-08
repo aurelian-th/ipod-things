@@ -6,11 +6,18 @@
 #include "rv_api.h"
 #include "tx.h"
 
+struct iap2_native_tx_stats {
+    uint32_t sub_count;
+    uint32_t ok_count;
+    uint32_t err_count;
+};
+
 struct iap2_native_tx {
     struct iap2_tx_pump pump;
     const struct rv_api *api;
     rv_extension_handle self;
     struct iap2_link *link;
+    struct iap2_native_tx_stats *stats;
     void *usb;
     void *controller;
     uint8_t *slot;
@@ -27,7 +34,8 @@ struct iap2_native_tx {
 /* USBDeviceTask owns the state. The caller excludes the native HID sender before
  * opening and rejects a new EP3 configuration while a previous lease drains. */
 bool iap2_native_tx_open(struct iap2_native_tx *tx, const struct rv_api *api,
-                         rv_extension_handle self, struct iap2_link *link, void *hid);
+                         rv_extension_handle self, struct iap2_link *link,
+                         void *hid, struct iap2_native_tx_stats *stats);
 void iap2_native_tx_poll(struct iap2_native_tx *tx, void *controller);
 void iap2_native_tx_before_release(struct iap2_native_tx *tx, void *usb, uint32_t ep);
 void iap2_native_tx_after_release(struct iap2_native_tx *tx, void *usb, uint32_t ep);

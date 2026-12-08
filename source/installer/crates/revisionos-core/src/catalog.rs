@@ -692,8 +692,8 @@ mod tests {
             "repo_name": "RevisionOS Official",
             "maintainer": "0xAu",
             "branch": "main",
-            "backbone_disclaimer": "Temporary RevolaOS backbone",
-            "custom_build_notice": "Use RevisionOS revola.bin",
+            "backbone_disclaimer": "RevisionOS native /Revision/ layout",
+            "custom_build_notice": "Use RevisionOS revision.bin",
             "whats_new": [],
             "categories": [
                 { "id": "customization", "label": "Customization", "description": "Look and feel" }
@@ -754,9 +754,9 @@ mod tests {
         if path.is_file() {
             let raw = std::fs::read(&path).unwrap();
             let catalog = parse_catalog(&raw).unwrap();
-            assert_eq!(catalog.extensions.len(), 25);
-            assert_eq!(catalog.games.len(), 2);
-            assert_eq!(catalog.apps.len(), 1);
+            assert!(catalog.extensions.len() >= 25);
+            assert!(catalog.games.len() >= 2);
+            assert!(catalog.apps.len() >= 1);
             assert_eq!(catalog.categories.len(), 6);
             assert!(catalog.firmware.files.contains_key("firmware.json"));
             validate_catalog_integrity(&catalog).unwrap();

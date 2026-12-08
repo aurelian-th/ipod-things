@@ -11,9 +11,14 @@
 #include "ui/info.h"
 #include "ui/extensions.h"
 #include "ui/menus.h"
+#include "ui/settings_menu.h"
 #include "memory/memory.h"
+#include "artwork_cache.h"
 #include "osos-2.0.5.h"
 #include "patch.h"
+#include "perf_ui.h"
+#include "power_gov.h"
+#include "profiler.h"
 #include "ui/screens.h"
 #include "settings.h"
 #include "recovery.h"
@@ -35,6 +40,12 @@ static uint32_t core_preferences_init(void *preferences, const struct core_next 
     core_artwork_bind();
     core_timer_init();
     core_mikey_init();
+    core_power_gov_init();
+    core_perf_ui_init();
+    core_artwork_cache_init();
+    core_profiler_init();
+    core_settings_menu_register();
+    core_profiler_register();
     core_info_register();
     core_extensions_register();
     core_loader_boot();
@@ -56,6 +67,7 @@ PATCH_ARM void core_boot(void *bank)
     core_settings_bind();
     core_screens_init(bank);
     core_menus_init(bank);
+    core_settings_menu_init(bank);
 #ifdef CORE_SELFTEST
     core_selftest_boot();
 #endif

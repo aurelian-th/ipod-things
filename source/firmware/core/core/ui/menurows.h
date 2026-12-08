@@ -46,8 +46,8 @@ extern struct row_set *core_menu_sets;
     for (struct row_set *set_ = core_menu_sets; set_; set_ = set_->next)                   \
         for (struct row *r = set_->rows; r < set_->rows + set_->count; r++)
 
-/* 1 when the screen's event table carries the bindings of the root's rows. */
-int core_menus_serves(uint8_t root, uint32_t screen_id);
+/* 1 when the screen's event table carries the bindings of the row. */
+int core_menus_serves(uint8_t root, uint32_t screen_id, uint32_t after);
 /* The bindings of the rows, added when Apple loads a screen's events. */
 void core_bindings_init(void);
 

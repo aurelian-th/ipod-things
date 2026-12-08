@@ -61,7 +61,7 @@ static const struct rv_screen screen = {
 };
 
 static const struct rv_menu_entry entry = {
-    .menu = RV_MENU_SETTINGS, .after = RES_SettingsMenu_Legal_Item,
+    .menu = RV_MENU_SETTINGS, .after = RES_SettingsMenu_About_Item,
     .row = {.label = "RevisionOS info", .kind = RV_ROW_KIND_PUSH, .screen = "core.info"},
     .caption = heading + sizeof "RevisionOS",
     .bitmap = &icon,

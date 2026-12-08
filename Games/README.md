@@ -23,10 +23,11 @@ Prebuilt `.eapp` games ready to install onto an iPod Classic running RevisionOS,
 
 1. Connect the iPod to your computer and open its storage root.
 2. Copy the game folder (`doodlejump/`, `pvz/`, or `2048/`) into the games directory for your firmware:
-   - **RevisionOS / RevolaOS:** `/Revola/Games/<game>/`
+   - **RevisionOS:** `/Revision/Games/<game>/`
+   - **RevolaOS:** `/Revola/Games/<game>/`
    - **RepriseOS:** `/iPod_Control/Games_RO/<game>/`
 3. Safely eject and unplug the iPod.
-4. On RevisionOS or RevolaOS, make sure `homebrew.rvx` is enabled under **Settings > Extensions**.
+4. On RevisionOS, make sure `homebrew.rvx` (`v0.2.0` or newer) is enabled under **Settings > Utilities > Extensions**.
 5. Open **Extras > Games** and select the game.
 
 Copy the game folder directly so `*.eapp`, `Manifest.plist`, and the asset files sit inside `<game>/` rather than nested inside an extra folder. To update a game, replace its folder with the new copy (or update through Revision Manager).

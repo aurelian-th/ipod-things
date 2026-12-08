@@ -178,7 +178,7 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
       </InstallerScreen.Title>
       <InstallerScreen.Description className="mt-2 max-w-165 text-[14px] leading-6">
         Inspect your iPod's firmware layout, copy unsigned RepriseOS homebrew into{" "}
-        <code className="text-ink">/Revola/Games/</code> (leaving Apple archival Click Wheel games
+        <code className="text-ink">/Revision/Games/</code> (leaving Apple archival Click Wheel games
         untouched), and import selections.
       </InstallerScreen.Description>
 
@@ -283,8 +283,8 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
                 <div className="rounded-lg border border-[#dedbd5] bg-white/85 p-3">
                   <p className="font-semibold text-ink">Firmware files</p>
                   <ul className="mt-1 space-y-1">
-                    <li>/Revola/Firmware/revola.bin: {scan.has_revola_bin ? "yes" : "no"}</li>
-                    <li>/Revola/Firmware/loader.bin: {scan.has_loader_bin ? "yes" : "no"}</li>
+                    <li>/Revision/Firmware/revision.bin: {scan.has_revola_bin ? "yes" : "no"}</li>
+                    <li>/Revision/Firmware/loader.bin: {scan.has_loader_bin ? "yes" : "no"}</li>
                     <li>Legacy /revola.bin: {scan.has_root_revola_bin ? "yes" : "no"}</li>
                     <li>Root /osos-cfw.bin: {scan.has_reprise_osos ? "yes" : "no"}</li>
                   </ul>
@@ -292,11 +292,11 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
                 <div className="rounded-lg border border-[#dedbd5] bg-white/85 p-3">
                   <p className="font-semibold text-ink">Content detected</p>
                   <ul className="mt-1 space-y-1">
-                    <li>/Revola/Extensions/: {scan.extensions.length}</li>
-                    <li>/Revola/Games/: {scan.games.length}</li>
+                    <li>/Revision/Extensions/: {scan.extensions.length}</li>
+                    <li>/Revision/Games/: {scan.games.length}</li>
                     <li>Unsigned Games_RO homebrew: {scan.reprise_games.length}</li>
                     <li>Apple Click Wheel archival games: {scan.apple_games_count}</li>
-                    <li>/Revola/Apps/: {scan.apps.length}</li>
+                    <li>/Revision/Apps/: {scan.apps.length}</li>
                   </ul>
                 </div>
               </div>
@@ -343,7 +343,7 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
                   className="mt-0.5 size-4 accent-[#aa7435]"
                 />
                 <span>
-                  Update RevisionOS <code>revola.bin</code> (and matching{" "}
+                  Update RevisionOS <code>revision.bin</code> (and matching{" "}
                   <code>/osos-cfw.bin</code>)
                   {!fwCache.has_decrypted_osos && (
                     <span className="mt-0.5 block text-[11px] text-[#704915]">

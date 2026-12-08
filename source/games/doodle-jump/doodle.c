@@ -2608,7 +2608,7 @@ void doodle_update(uint32_t now_ms)
     }
 
     int stop_sub = 0;
-    while (phys_accum > 34 && !stop_sub) {
+    while (phys_accum >= 34 && !stop_sub) {
         step_player(34);
         if (screen != SCR_PLAYING)
             return;

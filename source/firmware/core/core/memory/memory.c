@@ -69,8 +69,8 @@ static uint32_t block_cache_budget(uint32_t heap_total, uint32_t import_cost, ui
 {
     (void)next;
     release_import_orders((uint8_t *)owner);
-    import_cache_bytes =
-        core_block_cache_size(heap_total, import_cost, core_storage_is_flash(ATA_Identify));
+    import_cache_bytes = core_block_cache_size(heap_total, import_cost,
+                                               core_storage_effective_is_flash(ATA_Identify));
     return import_cache_bytes;
 }
 

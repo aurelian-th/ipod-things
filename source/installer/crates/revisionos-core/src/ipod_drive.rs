@@ -13,7 +13,7 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum DriveError {
-    #[error("Folder is not a valid iPod storage root (missing iPod_Control, Revola, or firmware files)")]
+    #[error("Folder is not a valid iPod storage root (missing iPod_Control, Revision, or firmware files)")]
     NotAnIpod,
     #[error("Failed to eject iPod: {0}")]
     EjectFailed(String),
@@ -133,8 +133,10 @@ pub fn resolve_ci_dir(parent: &Path, expected: &str) -> PathBuf {
 pub fn looks_like_ipod_root(path: &Path) -> bool {
     path.is_dir()
         && (resolve_ci_dir(path, "iPod_Control").is_dir()
+            || resolve_ci_dir(path, "Revision").is_dir()
             || resolve_ci_dir(path, "Revola").is_dir()
             || path.join("osos-cfw.bin").is_file()
+            || path.join("revision.bin").is_file()
             || path.join("revola.bin").is_file())
 }
 
@@ -321,10 +323,28 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
         return Err(DriveError::NotAnIpod);
     }
 
+    let revision_dir = resolve_ci_dir(root, "Revision");
     let revola_dir = resolve_ci_dir(root, "Revola");
     let ipod_control_dir = resolve_ci_dir(root, "iPod_Control");
-    let firmware_bin = resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin");
-    let loader_bin = resolve_ci_dir(&revola_dir, "Firmware").join("loader.bin");
+    let rev_firmware_bin = resolve_ci_dir(&revision_dir, "Firmware").join("revision.bin");
+    let rev_loader_bin = resolve_ci_dir(&revision_dir, "Firmware").join("loader.bin");
+    let legacy_revola_fw_bin = resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin");
+    let legacy_revola_loader_bin = resolve_ci_dir(&revola_dir, "Firmware").join("loader.bin");
+    let firmware_bin = if rev_firmware_bin.is_file() {
+        rev_firmware_bin.clone()
+    } else {
+        legacy_revola_fw_bin.clone()
+    };
+    let loader_bin = if rev_loader_bin.is_file() {
+        rev_loader_bin.clone()
+    } else {
+        legacy_revola_loader_bin.clone()
+    };
+    let active_root_dir = if revision_dir.is_dir() {
+        &revision_dir
+    } else {
+        &revola_dir
+    };
     let legacy_bin = root.join("revola.bin");
     let legacy_loader = root.join("loader.bin");
     let reprise_osos = root.join("osos-cfw.bin");
@@ -332,6 +352,7 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
 
     let has_firmware_bin = firmware_bin.is_file();
     let has_firmware_loader = loader_bin.is_file();
+    let has_legacy_revola_dir = revola_dir.is_dir() && !rev_firmware_bin.is_file();
     let has_root_revola_bin = legacy_bin.is_file();
     let has_root_loader_bin = legacy_loader.is_file();
     let has_reprise_osos = reprise_osos.is_file();
@@ -339,7 +360,7 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     let reprise_osos_matches_revola = files_identical(&reprise_osos, &firmware_bin);
 
     let mut extensions = Vec::new();
-    if let Ok(entries) = fs::read_dir(resolve_ci_dir(&revola_dir, "Extensions")) {
+    if let Ok(entries) = fs::read_dir(resolve_ci_dir(active_root_dir, "Extensions")) {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().and_then(|s| s.to_str()) != Some("rvx") {
@@ -365,9 +386,9 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     }
     extensions.sort_by(|a, b| a.id.cmp(&b.id));
 
-    let games = scan_bundles(&resolve_ci_dir(&revola_dir, "Games"), "game");
+    let games = scan_bundles(&resolve_ci_dir(active_root_dir, "Games"), "game");
     let (reprise_games, apple_games_count) = scan_games_ro(&resolve_ci_dir(&ipod_control_dir, "Games_RO"));
-    let apps = scan_bundles(&resolve_ci_dir(&revola_dir, "Apps"), "app");
+    let apps = scan_bundles(&resolve_ci_dir(active_root_dir, "Apps"), "app");
 
     let has_revola_backbone_files = has_firmware_bin
         || has_firmware_loader
@@ -390,7 +411,7 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
         FirmwareLayout::RepriseOs
     } else if has_revola_root_legacy {
         FirmwareLayout::RevolaRootLegacy
-    } else if revola_dir.is_dir() {
+    } else if revision_dir.is_dir() || revola_dir.is_dir() {
         FirmwareLayout::RevolaBackbone
     } else {
         FirmwareLayout::Fresh
@@ -411,6 +432,7 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
 
     let migration_recommended = has_root_revola_bin
         || has_root_loader_bin
+        || has_legacy_revola_dir
         || !reprise_games.is_empty()
         || ((has_reprise_osos || has_reprise_loader) && !reprise_osos_matches_revola);
 
@@ -699,13 +721,13 @@ mod tests {
         let dir = tempdir().unwrap();
         let ipod = dir.path().join("IPOD");
         fs::create_dir_all(ipod.join("iPod_Control")).unwrap();
-        fs::create_dir_all(ipod.join("Revola/Firmware")).unwrap();
-        fs::create_dir_all(ipod.join("Revola/Extensions")).unwrap();
-        fs::create_dir_all(ipod.join("Revola/Games/2048")).unwrap();
-        fs::write(ipod.join("Revola/Firmware/revola.bin"), b"firmware").unwrap();
+        fs::create_dir_all(ipod.join("Revision/Firmware")).unwrap();
+        fs::create_dir_all(ipod.join("Revision/Extensions")).unwrap();
+        fs::create_dir_all(ipod.join("Revision/Games/2048")).unwrap();
+        fs::write(ipod.join("Revision/Firmware/revision.bin"), b"firmware").unwrap();
 
         fs::write(
-            ipod.join("Revola/Extensions/hold-standby-clock.rvx"),
+            ipod.join("Revision/Extensions/hold-standby-clock.rvx"),
             build_test_rvx(
                 "hold-standby-clock",
                 "Hold Standby Clock",
@@ -715,7 +737,7 @@ mod tests {
             ),
         )
         .unwrap();
-        fs::write(ipod.join("Revola/Games/2048/Manifest.plist"), SAMPLE_EAPP_PLIST).unwrap();
+        fs::write(ipod.join("Revision/Games/2048/Manifest.plist"), SAMPLE_EAPP_PLIST).unwrap();
 
         let detected = detect_in_roots(&[dir.path().to_path_buf()]);
         assert_eq!(detected.len(), 1);
@@ -737,9 +759,9 @@ mod tests {
         let ipod = dir.path().join("RENAMED");
         fs::create_dir_all(ipod.join("iPod_Control/Games_RO/1D000")).unwrap();
         fs::create_dir_all(ipod.join("iPod_Control/Games_RO/2048")).unwrap();
-        fs::create_dir_all(ipod.join("Revola/Firmware")).unwrap();
-        fs::write(ipod.join("Revola/Firmware/revola.bin"), b"same-firmware").unwrap();
-        fs::write(ipod.join("Revola/Firmware/loader.bin"), b"loader").unwrap();
+        fs::create_dir_all(ipod.join("Revision/Firmware")).unwrap();
+        fs::write(ipod.join("Revision/Firmware/revision.bin"), b"same-firmware").unwrap();
+        fs::write(ipod.join("Revision/Firmware/loader.bin"), b"loader").unwrap();
         fs::write(ipod.join("osos-cfw.bin"), b"same-firmware").unwrap();
         fs::write(ipod.join("cfw-loader.bin"), b"loader").unwrap();
         fs::write(

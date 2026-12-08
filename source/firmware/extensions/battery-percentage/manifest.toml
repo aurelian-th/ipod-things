@@ -1,0 +1,13 @@
+id = "battery-percentage"
+name = "Battery Percentage"
+description = "Show battery percentage in the status bar (near battery, inside battery, only percentage, or off)."
+version = "0.1.5"
+author = "0xAu"
+license = "GPL-3.0-only"
+api = "1.74"
+stability = "beta"
+type = "customization"
+
+[[module]]
+name = "main"
+trigger = "always"

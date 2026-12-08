@@ -2634,7 +2634,7 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
     LS_SNPRINTF(tmp, sizeof tmp, "%s.new", dbp);
     LS_SNPRINTF(bak, sizeof bak, "%s.old", dbp);
     LS_SNPRINTF(pcp, sizeof pcp, "%s/iPod_Control/iTunes/Play Counts", o->root);
-    LS_SNPRINTF(stp, sizeof stp, "%s/Revola/Data/Extensions/foldersync/libsync.state", o->root);
+    LS_SNPRINTF(stp, sizeof stp, "%s/Revision/Data/Extensions/foldersync/libsync.state", o->root);
     trust_unmarked = state_current(stp);
 
     /* A replace cut short (new file complete, old one moved away) is finished first. */

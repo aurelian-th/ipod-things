@@ -78,28 +78,14 @@ pub(super) fn install(
         "uploadLoader",
         "uploadLoader.json".into(),
         "companion loader".into(),
-        "/Revola/Firmware/loader.bin".into(),
-        &artifacts.companion,
-    ));
-    files.push((
-        "uploadLoader",
-        "uploadLoader-root.json".into(),
-        "boot companion loader".into(),
-        "/cfw-loader.bin".into(),
+        "/Revision/Firmware/loader.bin".into(),
         &artifacts.companion,
     ));
     files.push((
         "uploadOsos",
         "uploadOsos.json".into(),
         "RevisionOS core".into(),
-        "/Revola/Firmware/revola.bin".into(),
-        &artifacts.osos,
-    ));
-    files.push((
-        "uploadOsos",
-        "uploadOsos-root.json".into(),
-        "boot RevisionOS core".into(),
-        "/osos-cfw.bin".into(),
+        "/Revision/Firmware/revision.bin".into(),
         &artifacts.osos,
     ));
     for (extra_idx, extra) in extras.iter().enumerate() {

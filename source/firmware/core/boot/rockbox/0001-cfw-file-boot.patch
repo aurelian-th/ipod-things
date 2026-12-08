@@ -21,7 +21,7 @@ new file mode 100644
 index 0000000000..0e2076a20e
 --- /dev/null
 +++ b/bootloader/cfw-file-ipod6g.c
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,94 @@
 +/* Load CFW files and enter the companion's ARM bootstrap.
 + * SPDX-License-Identifier: GPL-2.0-or-later
 + */
@@ -81,11 +81,20 @@ index 0000000000..0e2076a20e
 +void cfw_run_file(void) __attribute__((noreturn));
 +void cfw_run_file(void)
 +{
-+    printf("Loading /Revola/Firmware/revola.bin");
-+    uint32_t firmware_bytes = load_file("/Revola/Firmware/revola.bin", CFW_STAGE_START,
++    const char *fw_path = "/Revision/Firmware/revision.bin";
++    const char *loader_path = "/Revision/Firmware/loader.bin";
++    int probe = open(fw_path, O_RDONLY);
++    if (probe >= 0) {
++        close(probe);
++    } else {
++        fw_path = "/Revola/Firmware/revola.bin";
++        loader_path = "/Revola/Firmware/loader.bin";
++    }
++    printf("Loading %s", fw_path);
++    uint32_t firmware_bytes = load_file(fw_path, CFW_STAGE_START,
 +                                    1, CFW_COMPANION_START - CFW_STAGE_START);
-+    printf("Loading /Revola/Firmware/loader.bin");
-+    uint32_t companion_bytes = load_file("/Revola/Firmware/loader.bin", CFW_COMPANION_START,
++    printf("Loading %s", loader_path);
++    uint32_t companion_bytes = load_file(loader_path, CFW_COMPANION_START,
 +                                         CFW_BOOTSTRAP_BYTES,
 +                                         CFW_STAGE_END - CFW_COMPANION_START);
 +    const void *companion = S5L8702_UNCACHED_ADDR((void *)CFW_COMPANION_START);

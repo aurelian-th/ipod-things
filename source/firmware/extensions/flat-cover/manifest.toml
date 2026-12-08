@@ -1,0 +1,13 @@
+id = "flat-cover"
+name = "Flat Album Cover"
+description = "Display Now Playing album art flat and straight without 3D tilt or reflection, with an On/Off toggle in Display & Theme."
+version = "0.1.0"
+author = "0xAu"
+license = "GPL-3.0-only"
+api = "1.74"
+stability = "beta"
+type = "customization"
+
+[[module]]
+name = "main"
+trigger = "always"

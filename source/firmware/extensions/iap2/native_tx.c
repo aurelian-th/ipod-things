@@ -55,11 +55,20 @@ static int native_submit(void *context, size_t length)
     tx->api->irq_restore(flags);
 
     if (!idle) {
+        if (tx->stats != NULL)
+            tx->stats->err_count++;
         return -1;
     }
 
-    return USBController_SubmitTransfer(tx->controller, USBHID_InEndpoint,
-                                        tx->buffer, (uint32_t)length);
+    int rc = USBController_SubmitTransfer(tx->controller, USBHID_InEndpoint,
+                                          tx->buffer, (uint32_t)length);
+    if (tx->stats != NULL) {
+        if (rc == 0)
+            tx->stats->sub_count++;
+        else
+            tx->stats->err_count++;
+    }
+    return rc;
 }
 
 static int native_completion(void *context, size_t *residual)
@@ -78,8 +87,16 @@ static int native_completion(void *context, size_t *residual)
     uint32_t hw_residual = 0U;
     int rc = USBController_ReadTransferResult(tx->controller, USBHID_InEndpoint,
                                               &hw_residual);
-    if (rc != -3 && residual != NULL) {
-        *residual = (size_t)hw_residual;
+    if (rc != -3) {
+        if (residual != NULL) {
+            *residual = (size_t)hw_residual;
+        }
+        if (tx->stats != NULL) {
+            if (rc == 0 && hw_residual == 0U)
+                tx->stats->ok_count++;
+            else
+                tx->stats->err_count++;
+        }
     }
     return rc;
 }
@@ -122,7 +139,8 @@ static void native_tx_close(struct iap2_native_tx *tx)
 }
 
 bool iap2_native_tx_open(struct iap2_native_tx *tx, const struct rv_api *api,
-                         rv_extension_handle self, struct iap2_link *link, void *hid)
+                         rv_extension_handle self, struct iap2_link *link,
+                         void *hid, struct iap2_native_tx_stats *stats)
 {
     if (tx == NULL || api == NULL || self == NULL || link == NULL || hid == NULL ||
         tx->held || api->irq_save == NULL || api->irq_restore == NULL ||
@@ -211,6 +229,7 @@ bool iap2_native_tx_open(struct iap2_native_tx *tx, const struct rv_api *api,
     tx->api = api;
     tx->self = self;
     tx->link = link;
+    tx->stats = stats;
     tx->usb = usb;
     tx->controller = controller;
     tx->slot = slot;
@@ -261,7 +280,18 @@ void iap2_native_tx_after_release(struct iap2_native_tx *tx, void *usb, uint32_t
     }
 
     native_tx_scrub(tx);
-    if (tx->pump.tx.report_len == 0U) {
+
+    /* USB_ReleaseEndpoint disables EP3 IN and aborts DMA. Close the lease once
+     * hardware confirms EP3 IN is idle, even if a report was in flight when the
+     * host reset or reconfigured the bus. */
+    uint32_t flags = tx->api->irq_save();
+    bool ep_stopped =
+        (USBController_Ep3InControl & USBController_InCtl_Enable) == 0U &&
+        USBController_DeferredEndpoint != USBHID_InEndpoint &&
+        RV_FIELD(tx->controller, USBController_ep3_suspended, uint8_t) == 0U;
+    tx->api->irq_restore(flags);
+
+    if (tx->pump.tx.report_len == 0U || ep_stopped) {
         native_tx_close(tx);
     }
 }

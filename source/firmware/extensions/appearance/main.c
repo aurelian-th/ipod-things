@@ -30,6 +30,26 @@
 const struct rv_api *api;
 rv_extension_handle self;
 
+#define AMBIENT_ART_SERVICE_MAGIC 0x414d4231u /* "AMB1" */
+
+struct ambient_art_service {
+    uint32_t magic;
+    int (*get_coverflow)(void);
+    void (*toggle_coverflow)(void);
+    int (*get_now_playing)(void);
+    void (*toggle_now_playing)(void);
+    void (*set_hosted)(int hosted);
+};
+
+static const struct ambient_art_service *ambient_service(void)
+{
+    if (!api || !RV_HAS(api, extension_service) || !api->extension_service)
+        return NULL;
+    const struct ambient_art_service *svc =
+        (const struct ambient_art_service *)api->extension_service("ambient-art");
+    return (svc && svc->magic == AMBIENT_ART_SERVICE_MAGIC) ? svc : NULL;
+}
+
 static const struct rv_setting settings[] = {
     RV_SETTING_BOOL(KEY_DARK, "Dark Mode", 0),
     RV_SETTING_CHOICE(KEY_ACCENT, "Accent Color", ACCENT_DEFAULT, accent_labels),
@@ -46,7 +66,7 @@ static void setting_changed(uint16_t key)
     unsigned accent = (unsigned)api->setting_int(self, KEY_ACCENT);
     const struct look *active = look_active();
     switch (key) {
-    case RV_SETTING_KEY_ALL:
+    case RV_SETTING_KEY_ALL: {
         /* At load, and after Reset All Settings emptied the store. */
         if (!api->setting_int(self, KEY_AVAILABLE) && !look_theming_off())
             api->setting_set_int(self, KEY_AVAILABLE, 1);
@@ -55,7 +75,11 @@ static void setting_changed(uint16_t key)
         api->setting_read(self, KEY_THEME, id, sizeof id - 1);
         if (memcmp(id, active->id, RVT_ID_BYTES) || dark != active->dark || accent != active->accent)
             look_switch(id, dark, accent, PANE_THEME);
+        const struct ambient_art_service *amb = ambient_service();
+        if (amb && amb->set_hosted)
+            amb->set_hosted(1);
         break;
+    }
     case KEY_DARK:
         /* The stored theme, not the active one: a theme whose file was
          * missing is tried again. */
@@ -72,6 +96,7 @@ static void setting_changed(uint16_t key)
     default:
         break;
     }
+    api->ui_refresh(self, "appearance");
 }
 
 static const char *theme_caption(const struct rv_context *ctx)
@@ -104,24 +129,98 @@ static const char *accent_caption(const struct rv_context *ctx)
 static const char *covers_caption(const struct rv_context *ctx)
 {
     (void)ctx;
+    int32_t c = api->setting_int(self, KEY_MENU_COVERS);
+    if (c >= 0 && c < 3)
+        return menu_covers_labels[c];
     return menu_covers_enabled() ? "On" : "Off";
 }
 
-/* The Appearance menu: each row with its own pane caption and icon. */
-static const struct rv_row rows[] = {
-    RV_ROW_PUSH("Theme", "theme"),
-    RV_ROW_SETTING("Dark Mode", KEY_DARK),
-    RV_ROW_PUSH("Accent Color", "accent"),
-    RV_ROW_SETTING("Menu Covers", KEY_MENU_COVERS),
-};
-static const struct rv_pane panes[] = {
-    {.caption_text = theme_caption, .bitmap = RV_BITMAP("settings-theme")},
-    {.caption_text = dark_caption, .bitmap = RV_BITMAP("settings-moon")},
-    {.caption_text = accent_caption, .bitmap = RV_BITMAP("settings-accent")},
-    {.caption_text = covers_caption, .bitmap = RV_BITMAP("settings-covers")},
-};
+static uint32_t appearance_rows(const struct rv_context *ctx)
+{
+    (void)ctx;
+    return ambient_service() ? 6u : 4u;
+}
+
+static const char *appearance_row(const struct rv_context *ctx, uint32_t index,
+                                  const char **detail)
+{
+    const struct ambient_art_service *amb = ambient_service();
+    switch (index) {
+    case 0:
+        *detail = theme_caption(ctx);
+        return "Theme";
+    case 1:
+        *detail = dark_caption(ctx);
+        return "Dark Mode";
+    case 2:
+        *detail = style_accent() == ACCENT_DEFAULT ? "" : accent_caption(ctx);
+        return "Accent Color";
+    case 3:
+        *detail = covers_caption(ctx);
+        return "Menu Covers";
+    case 4:
+        *detail = (amb && amb->get_coverflow && amb->get_coverflow()) ? "On" : "Off";
+        return "Cover Glow";
+    case 5:
+        *detail = (amb && amb->get_now_playing && amb->get_now_playing()) ? "On" : "Off";
+        return "Art Glow";
+    default:
+        *detail = "";
+        return "";
+    }
+}
+
+static int appearance_select(const struct rv_context *ctx, uint32_t index)
+{
+    (void)ctx;
+    const struct ambient_art_service *amb = ambient_service();
+    switch (index) {
+    case 0:
+        api->ui_push(self, "theme", NULL);
+        break;
+    case 1:
+        api->setting_set_int(self, KEY_DARK, !api->setting_int(self, KEY_DARK));
+        break;
+    case 2:
+        api->ui_push(self, "accent", NULL);
+        break;
+    case 3:
+        api->ui_push(self, "menu-covers", NULL);
+        break;
+    case 4:
+        if (amb && amb->toggle_coverflow) {
+            amb->toggle_coverflow();
+            api->ui_refresh(self, "appearance");
+        }
+        break;
+    case 5:
+        if (amb && amb->toggle_now_playing) {
+            amb->toggle_now_playing();
+            api->ui_refresh(self, "appearance");
+        }
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+
+static void appearance_opened(const struct rv_context *ctx)
+{
+    (void)ctx;
+    const struct ambient_art_service *amb = ambient_service();
+    if (amb && amb->set_hosted)
+        amb->set_hosted(1);
+    api->ui_refresh(self, "appearance");
+}
+
 static const struct rv_screen screens[] = {
-    RV_SCREEN_LIST_PANES("appearance", "Appearance", rows, panes),
+    RV_SCREEN_DYNAMIC_LIST("appearance", "Appearance", appearance_rows, appearance_row,
+                           appearance_select, .opened = appearance_opened,
+                           .caption = "Make it your own",
+                           .bitmap = RV_BITMAP("settings-appearance")),
+    RV_SCREEN_CHOICE("menu-covers", "Menu Covers", KEY_MENU_COVERS, menu_covers_labels,
+                     .bitmap = RV_BITMAP("settings-covers")),
     THEME_PICKER_SCREEN,
     ACCENT_PICKER_SCREEN,
 };
@@ -148,6 +247,9 @@ static const struct rv_hook hooks[] = {
 
 static void unload(void)
 {
+    const struct ambient_art_service *amb = ambient_service();
+    if (amb && amb->set_hosted)
+        amb->set_hosted(0);
     accent_picker_unload();
     look_unload();
 }

@@ -5,7 +5,7 @@ main_SOURCES := main.c night_shift.c schedule.c sun.c
 ASSETS := assets/settings-night-shift.png
 OUT ?= build
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

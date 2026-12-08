@@ -41,21 +41,33 @@ static void open_grid(const struct rv_context *ctx)
     LibraryModelRef_Init(&link.reference, model, 0);
     if (link.selected >= grid_album_count(model))
         link.selected = link.top = 0;
-    link.top = grid_top_row(link.top, link.selected);
+    link.scale = api->setting_int(self, KEY_SCALE);
+    struct grid_layout layout = grid_layout_for(link.scale);
+    link.top = grid_top_row_for(&layout, link.top, link.selected);
     if (api->ui_push(self, "grid", &link) != RV_OK)
         release();
 }
+
+static const char *const scale_labels[GRID_SCALE_COUNT] = {
+    "Large (3x2)",
+    "Medium (4x3)",
+    "Small (5x4)",
+};
 
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_MUSIC, RV_MUSIC_COVER_FLOW, RV_ROW_ACTION("Cover Grid", open_grid),
                   .shown_by = KEY_IN_MUSIC),
     RV_MENU_ENTRY(RV_MENU_MAIN, RV_MAIN_COVER_FLOW, RV_ROW_ACTION("Cover Grid", open_grid),
                   .shown_by = KEY_IN_MAIN, .preview = RV_PREVIEW_MUSIC),
+    RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BACKLIGHT,
+                  RV_ROW_SETTING("Cover Grid Size", KEY_SCALE),
+                  .caption = "Album grid density"),
 };
 
 static const struct rv_setting settings[] = {
     RV_SETTING_BOOL(KEY_IN_MUSIC, "Cover Grid in Music", 1),
     RV_SETTING_BOOL(KEY_IN_MAIN, "Cover Grid in Main Menu", 0),
+    RV_SETTING_CHOICE(KEY_SCALE, "Cover Grid Size", GRID_SCALE_MEDIUM, scale_labels),
 };
 
 static const struct rv_descriptor extension = {

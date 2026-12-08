@@ -41,6 +41,12 @@ const MusicSyncScreen: React.FC<IMusicSyncScreenProps> = ({ onBack, onOpenStore 
   const [ejecting, setEjecting] = React.useState(false);
   const [error, setError] = React.useState("");
   const [statusMessage, setStatusMessage] = React.useState("");
+
+  React.useEffect(() => {
+    if (!statusMessage) return;
+    const timer = window.setTimeout(() => setStatusMessage(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage]);
   const [progress, setProgress] = React.useState<ProgressEvent | null>(null);
   const [lastReport, setLastReport] = React.useState<MusicSyncReport | null>(null);
 

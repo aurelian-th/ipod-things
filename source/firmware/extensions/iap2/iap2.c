@@ -86,6 +86,7 @@ void iap2_diag_init(struct iap2_diag_state *state)
     if (!state)
         return;
     state->protocol_mode = IAP2_MODE_IAP2;
+    state->usb_identity = IAP2_USB_ID_IPOD;
     state->diag_logging = 0;
     state->usb_connected = 0;
     state->tap_desired = 0;
@@ -105,11 +106,29 @@ void iap2_diag_init(struct iap2_diag_state *state)
     state->digital_active_rate = 0;
     state->vendor_0x53_count = 0;
     state->vendor_0x51_count = 0;
+    state->vendor_0x40_count = 0;
+    state->usb_set_addr_count = 0;
+    state->usb_set_cfg_count = 0;
+    state->usb_set_iface_count = 0;
+    state->hid_act_count = 0;
+    state->usb_desc_dev_count = 0;
+    state->usb_desc_cfg_count = 0;
+    state->usb_desc_bos_count = 0;
+    state->usb_desc_str_count = 0;
+    state->tx_ep_sub_count = 0;
+    state->tx_ep_ok_count = 0;
+    state->tx_ep_err_count = 0;
+    state->tx_open_fail_count = 0;
+    for (size_t i = 0; i < sizeof(state->usb_cfg_hist); i++)
+        state->usb_cfg_hist[i] = 0;
+    state->usb_cfg_hist_len = 0;
     state->last_vendor_req = 0;
     state->last_vendor_val = 0;
     state->last_vendor_len = 0;
     state->last_vendor_nodata_req = 0;
     state->last_vendor_nodata_val = 0;
+    state->last_vendor_0x40_val = 0;
+    state->last_vendor_0x40_idx = 0;
     state->bad_wvalue = 0;
     state->bad_len = 0;
     state->bad_expected = 0;
@@ -128,6 +147,7 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
         return;
     if (!state) {
         out->protocol_mode = IAP2_MODE_IAP2;
+        out->usb_identity = IAP2_USB_ID_IPOD;
         out->diag_logging = 0;
         out->usb_connected = 0;
         out->tap_desired = 0;
@@ -147,11 +167,29 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
         out->digital_active_rate = 0;
         out->vendor_0x53_count = 0;
         out->vendor_0x51_count = 0;
+        out->vendor_0x40_count = 0;
+        out->usb_set_addr_count = 0;
+        out->usb_set_cfg_count = 0;
+        out->usb_set_iface_count = 0;
+        out->hid_act_count = 0;
+        out->usb_desc_dev_count = 0;
+        out->usb_desc_cfg_count = 0;
+        out->usb_desc_bos_count = 0;
+        out->usb_desc_str_count = 0;
+        out->tx_ep_sub_count = 0;
+        out->tx_ep_ok_count = 0;
+        out->tx_ep_err_count = 0;
+        out->tx_open_fail_count = 0;
+        for (size_t i = 0; i < sizeof(out->usb_cfg_hist); i++)
+            out->usb_cfg_hist[i] = 0;
+        out->usb_cfg_hist_len = 0;
         out->last_vendor_req = 0;
         out->last_vendor_val = 0;
         out->last_vendor_len = 0;
         out->last_vendor_nodata_req = 0;
         out->last_vendor_nodata_val = 0;
+        out->last_vendor_0x40_val = 0;
+        out->last_vendor_0x40_idx = 0;
         out->bad_wvalue = 0;
         out->bad_len = 0;
         out->bad_expected = 0;
@@ -165,6 +203,7 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
         return;
     }
     out->protocol_mode = state->protocol_mode;
+    out->usb_identity = state->usb_identity;
     out->diag_logging = state->diag_logging;
     out->usb_connected = state->usb_connected;
     out->tap_desired = state->tap_desired;
@@ -189,6 +228,14 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
     out->usb_set_cfg_count = state->usb_set_cfg_count;
     out->usb_set_iface_count = state->usb_set_iface_count;
     out->hid_act_count = state->hid_act_count;
+    out->usb_desc_dev_count = state->usb_desc_dev_count;
+    out->usb_desc_cfg_count = state->usb_desc_cfg_count;
+    out->usb_desc_bos_count = state->usb_desc_bos_count;
+    out->usb_desc_str_count = state->usb_desc_str_count;
+    out->tx_ep_sub_count = state->tx_ep_sub_count;
+    out->tx_ep_ok_count = state->tx_ep_ok_count;
+    out->tx_ep_err_count = state->tx_ep_err_count;
+    out->tx_open_fail_count = state->tx_open_fail_count;
     out->usb_cfg_hist_len = state->usb_cfg_hist_len;
     for (size_t i = 0U; i < 8U; i++)
         out->usb_cfg_hist[i] = state->usb_cfg_hist[i];
@@ -236,6 +283,17 @@ const char *iap2_ui_protocol_caption(const struct iap2_diag_snapshot *snap)
     if (!snap || snap->protocol_mode == IAP2_MODE_IAP2)
         return "Newer cars (USB)";
     return "Older cars & docks";
+}
+
+const char *iap2_ui_identity_caption(const struct iap2_diag_snapshot *snap)
+{
+    if (!snap || snap->protocol_mode == IAP2_MODE_IAP1)
+        return "iAP2 mode only";
+    if (snap->usb_identity == IAP2_USB_ID_IPHONE)
+        return "iPhone ID (Sync 4)";
+    if (snap->usb_identity == IAP2_USB_ID_CAR_ONLY)
+        return "Audio+HID only (no disk)";
+    return "iPod (PC sync + cars)";
 }
 
 const char *iap2_ui_status_row(const struct iap2_diag_snapshot *snap)
@@ -369,9 +427,10 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.2.2\r\n");
-    APPEND_DIAG(buf, pos, cap, "Mode:%s USB:%u Tap:%u TX:%u Phase:%u\r\n",
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.0\r\n");
+    APPEND_DIAG(buf, pos, cap, "Mode:%s Id:%u USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
+                (unsigned)snap->usb_identity,
                 (unsigned)snap->usb_connected,
                 (unsigned)snap->tap_active,
                 (unsigned)snap->tx_active,
@@ -458,6 +517,18 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     APPEND_DIAG(buf, pos, cap, "] If=%lu HidAct=%lu\r\n",
                 (unsigned long)snap->usb_set_iface_count,
                 (unsigned long)snap->hid_act_count);
+    APPEND_DIAG(buf, pos, cap,
+                "GetDesc: Dev=%lu Cfg=%lu Bos=%lu Str=%lu\r\n",
+                (unsigned long)snap->usb_desc_dev_count,
+                (unsigned long)snap->usb_desc_cfg_count,
+                (unsigned long)snap->usb_desc_bos_count,
+                (unsigned long)snap->usb_desc_str_count);
+    APPEND_DIAG(buf, pos, cap,
+                "TX Ep: Sub=%lu Ok=%lu Err=%lu OpenFail=%lu\r\n",
+                (unsigned long)snap->tx_ep_sub_count,
+                (unsigned long)snap->tx_ep_ok_count,
+                (unsigned long)snap->tx_ep_err_count,
+                (unsigned long)snap->tx_open_fail_count);
 
     if (snap->bad_reason != IAP2_BAD_REASON_NONE) {
         APPEND_DIAG(buf, pos, cap,

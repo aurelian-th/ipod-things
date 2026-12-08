@@ -348,6 +348,12 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
   const [logLines, setLogLines] = React.useState<string[]>([]);
   const [showConsole, setShowConsole] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState("");
+
+  React.useEffect(() => {
+    if (!statusMessage) return;
+    const timer = window.setTimeout(() => setStatusMessage(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage]);
   const [error, setError] = React.useState("");
   const [migrationDismissed, setMigrationDismissed] = React.useState(false);
   const [customRepos, setCustomRepos] = React.useState<string[]>(() => loadCustomRepoUrls());
@@ -516,8 +522,8 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
     setStatusMessage("");
     setLogLines([]);
     const startDetail = fwCache.has_decrypted_osos
-      ? "Preparing revola.bin rebuild from cached Apple 2.0.5 firmware..."
-      : "Preparing revola.bin rebuild from existing iPod firmware...";
+      ? "Preparing revision.bin rebuild from cached Apple 2.0.5 firmware..."
+      : "Preparing revision.bin rebuild from existing iPod firmware...";
     setProgress({ step: "start", detail: startDetail, completed: 0, total: 5 });
     appendLog(startDetail);
     try {
@@ -537,8 +543,8 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
       setFwCache(await getCachedFirmwareStatus());
       setStatusMessage(
         updated.reprise_osos_matches_revola
-          ? "Updated /Revola/Firmware/revola.bin and synced /osos-cfw.bin."
-          : "Updated /Revola/Firmware/revola.bin on your iPod.",
+          ? "Updated /Revision/Firmware/revision.bin and synced /osos-cfw.bin."
+          : "Updated /Revision/Firmware/revision.bin on your iPod.",
       );
       appendLog("Core firmware update complete.");
     } catch (err) {
@@ -558,7 +564,7 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
       setFwCache(next);
       if (next.has_decrypted_osos) {
         setStatusMessage(
-          "Cached verified Apple 2.0.5 firmware. You can now update revola.bin without DFU.",
+          "Cached verified Apple 2.0.5 firmware. You can now update revision.bin without DFU.",
         );
       }
     } catch (err) {
@@ -939,7 +945,7 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
 
           {isExt && item.requires_custom_core && (
             <div className="mt-3 rounded-md border border-[#d7c096] bg-[#fcf6e8] px-3 py-1.5 text-[11px] text-[#6d4915]">
-              Requires RevisionOS <code className="font-mono font-semibold">revola.bin</code> core firmware hooks.
+              Requires RevisionOS <code className="font-mono font-semibold">revision.bin</code> core firmware hooks.
             </div>
           )}
         </div>
@@ -1118,8 +1124,8 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
               <span className="font-semibold text-[#475366]">iPod path</span>
               <span className="font-mono text-[11px] text-[#1d2430]">
                 {isExt
-                  ? `/Revola/Extensions/${item.id}.rvx`
-                  : `/Revola/${kind === "game" ? "Games" : "Apps"}/${item.folder}/`}
+                  ? `/Revision/Extensions/${item.id}.rvx`
+                  : `/Revision/${kind === "game" ? "Games" : "Apps"}/${item.folder}/`}
               </span>
             </div>
             {isExt && (
@@ -1473,22 +1479,22 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
                 disabled={busy || loading || ejecting || !canRebuildWithoutDfu}
                 title={
                   fwCache.has_decrypted_osos
-                    ? "Rebuild and update revola.bin on your iPod without DFU"
+                    ? "Rebuild and update revision.bin on your iPod without DFU"
                     : canRebuildWithoutDfu
-                      ? "Recover Apple 2.0.5 base from your iPod's existing revola.bin and rebuild without DFU"
-                      : "Import a decrypted osos.bin/revola.bin or run DFU install once first"
+                      ? "Recover Apple 2.0.5 base from your iPod's existing firmware and rebuild without DFU"
+                      : "Import a decrypted osos.bin or revision.bin, or run DFU install once first"
                 }
                 onClick={() => void upgradeFirmware()}
                 className="store-nav-btn px-2.5 py-1 text-[11px] font-semibold"
               >
-                {canRebuildWithoutDfu ? "Update revola.bin" : "Update revola.bin (no cache)"}
+                {canRebuildWithoutDfu ? "Update revision.bin" : "Update revision.bin (no cache)"}
               </button>
             )}
             {!fwCache.has_decrypted_osos && (
               <button
                 type="button"
                 disabled={busy || loading || ejecting}
-                title="Import a local decrypted Apple 2.0.5 osos.bin or existing revola.bin to rebuild firmware without DFU"
+                title="Import a local decrypted Apple 2.0.5 osos.bin or existing revision.bin to rebuild firmware without DFU"
                 onClick={() => void handleImportOsos()}
                 className="store-nav-btn px-2.5 py-1 text-[11px] font-semibold"
               >

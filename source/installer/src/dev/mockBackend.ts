@@ -390,9 +390,9 @@ export function createMockBackend(
         const ch = args.onEvent as { onmessage?: (ev: unknown) => void } | undefined;
         ch?.onmessage?.({ step: "catalog", detail: "Fetching RevisionOS catalog...", completed: 0, total: 5 });
         await wait();
-        ch?.onmessage?.({ step: "assemble", detail: "Assembling RevisionOS revola.bin (~10 MiB)...", completed: 3, total: 5 });
+        ch?.onmessage?.({ step: "assemble", detail: "Assembling RevisionOS revision.bin (~10 MiB)...", completed: 3, total: 5 });
         await wait();
-        ch?.onmessage?.({ step: "write", detail: "Writing /Revola/Firmware/revola.bin to iPod...", completed: 4, total: 5 });
+        ch?.onmessage?.({ step: "write", detail: "Writing /Revision/Firmware/revision.bin to iPod...", completed: 4, total: 5 });
         await wait();
         ch?.onmessage?.({ step: "complete", detail: "Core firmware update complete.", completed: 5, total: 5 });
         simScan.has_revola_bin = true;
@@ -408,7 +408,7 @@ export function createMockBackend(
         simScan.apps = [];
         simScan.has_revola_bin = false;
         return {
-          removed_paths: ["/Revola/Firmware", "/Revola/Extensions", "/Revola/Games"],
+          removed_paths: ["/Revision/Firmware", "/Revision/Extensions", "/Revision/Games"],
           kept_user_data: Boolean(args.keepUserData),
         };
       case "eject_ipod_drive":

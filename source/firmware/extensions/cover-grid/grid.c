@@ -3,9 +3,8 @@
 /* The grid canvas: covers from Cover Flow's artwork session downscaled into a
  * cache of the visible cells, the selected one lifted over its neighbours, a
  * caption strip on the Now Playing status bar's art, the stock scrollbar while
- * the grid scrolls, and Center opening the album's song list. The cache and
- * the session live from the first draw to the close, or until the grid has
- * sat a second under an album's songs. */
+ * the grid scrolls, and Center opening a Cover Flow-style album track popup
+ * modal over the dimmed grid. */
 
 #include "geometry.h"
 #include "scale.h"
@@ -14,6 +13,7 @@
 #include "rv_api.h"
 #include "rv_canvas.h"
 #include "rv_libc.h"
+#include "rv_media.h"
 #include "rv_ui.h"
 #include <stddef.h>
 
@@ -55,10 +55,28 @@ static const uint8_t shadow_alpha[GRID_SHADOW] = {72, 38, 14};
 #define CAPTION_INK 0xffffffffu /* the status bar's title on its black art */
 
 /* A downscaled cover as a BMap, keyed by artwork id (0: empty); the slots are
- * replaced least recently drawn first. */
+ * replaced least recently drawn first. Variable-sized bmap payload follows. */
 struct cover_slot {
     uint32_t artwork, used;
-    uint32_t bmap[RV_CANVAS_BMAP_BYTES(GRID_COVER, GRID_COVER) / 4];
+    uint32_t bmap[];
+};
+
+/* One song inside the album popup modal; allocated only while the modal is open. */
+struct modal_track {
+    struct MediaEntry *entry;
+    uint32_t duration_ms;
+    uint16_t disc_num;
+    uint16_t track_num;
+    char title[64];
+};
+
+struct album_modal {
+    char album[96];
+    char artist[96];
+    int count;
+    int selected;
+    int top;
+    struct modal_track tracks[];
 };
 
 static const struct rv_api *api;
@@ -66,15 +84,18 @@ static rv_extension_handle self;
 
 static struct {
     struct grid_link *link;
-    struct cover_slot *cache;
+    struct grid_layout layout;
+    uint32_t slot_bytes;
+    uint8_t *cache;
     void *session; /* Cover Flow's artwork session: its worker reads covers from disk */
+    struct album_modal *modal; /* NULL when popup modal is closed */
     uint32_t clock;
     rv_color hairline; /* the text colour baked into the cache */
     int width, height; /* the canvas, and the covers' area above the caption */
-    uint16_t late;     /* visible cells whose cover loaded beyond a draw's budget */
-    uint16_t waiting;  /* visible cells drawn with the placeholder for want of a cover */
+    uint32_t late;     /* visible cells whose cover loaded beyond a draw's budget */
+    uint32_t waiting;  /* visible cells drawn with the placeholder for want of a cover */
     uint8_t placeholder_ready, drawn, poll_ticks;
-    uint8_t covered, idle_ticks; /* an album's songs are above the grid */
+    uint8_t covered, idle_ticks; /* Now Playing is above the grid */
     struct rv_timer *late_timer, *scrollbar_timer, *marquee_timer, *idle_timer, *poll_timer;
     uint32_t scrollbar_ms; /* since the last scroll */
     uint8_t scrollbar_alpha;
@@ -82,6 +103,11 @@ static struct {
     int caption_width; /* -1 until measured */
     int marquee_offset, marquee_hold;
 } grid;
+
+static struct cover_slot *slot_at(unsigned int i)
+{
+    return (struct cover_slot *)(grid.cache + i * grid.slot_bytes);
+}
 
 static void *model(void)
 {
@@ -130,18 +156,19 @@ static void invalidate(int x, int y, int width, int height)
 static void invalidate_cover(int index, int lifted)
 {
     int x, y;
-    if (!grid_cell(index, grid.link->top, &x, &y))
+    if (!grid_cell_for(&grid.layout, index, grid.link->top, &x, &y))
         return;
     if (!grid.width) {
         api->ui_invalidate(self);
         return;
     }
     if (!lifted) {
-        invalidate(x, y, GRID_COVER, GRID_COVER);
+        invalidate(x, y, grid.layout.cover, grid.layout.cover);
         return;
     }
-    grid_lift_origin(x, y, grid.width, grid.height, &x, &y);
-    invalidate(x - DECOR, y - DECOR, GRID_LIFT_SIZE + 2 * DECOR, GRID_LIFT_SIZE + 2 * DECOR);
+    grid_lift_origin_for(&grid.layout, x, y, grid.width, grid.height, &x, &y);
+    invalidate(x - DECOR, y - DECOR, grid.layout.lift_size + 2 * DECOR,
+               grid.layout.lift_size + 2 * DECOR);
 }
 
 static void stop_timer(struct rv_timer **timer)
@@ -164,10 +191,10 @@ static void cover_loaded(void *listener, void *item, int index)
 {
     (void)listener;
     (void)item;
-    int cell = index - grid.link->top * GRID_COLUMNS;
-    if (cell < 0 || cell >= GRID_VISIBLE_COVERS)
+    int cell = index - grid.link->top * grid.layout.columns;
+    if (cell < 0 || cell >= grid.layout.visible_covers)
         return;
-    grid.late |= (uint16_t)(1u << cell);
+    grid.late |= 1u << cell;
     if (!grid.late_timer)
         grid.late_timer = api->timer_start(self, 1, 0, late_fired, NULL);
 }
@@ -188,7 +215,7 @@ static void start_session(void)
     ArtworkSession_Attach(grid.session, (void *)&listener);
     ArtworkSession_SetFormat(grid.session, ArtworkFormat_Cover128);
     ArtworkSession_BindQuery(grid.session);
-    ArtworkSession_Center(grid.session, 1, grid.link->top * GRID_COLUMNS);
+    ArtworkSession_Center(grid.session, 1, grid.link->top * grid.layout.columns);
     ArtworkSession_Start(grid.session);
     poll_start();
 }
@@ -242,8 +269,8 @@ static void release_cache(void)
 
 static void empty_cache(void)
 {
-    for (unsigned int i = 0; i <= CACHE_SLOTS; i++)
-        grid.cache[i].artwork = 0;
+    for (unsigned int i = 0; i <= (unsigned int)grid.layout.visible_covers; i++)
+        slot_at(i)->artwork = 0;
     grid.placeholder_ready = 0;
     grid.clock = 0;
 }
@@ -264,19 +291,21 @@ static uint16_t blend565(uint16_t pixel, rv_color color, uint32_t alpha)
 /* A whole cover at grid size into a slot, with the hairline inside its edge. */
 static void downscale(struct cover_slot *slot, const uint8_t *pixels, uint32_t row_bytes)
 {
-    enum { PITCH = RV_CANVAS_BMAP_PITCH(GRID_COVER), LAST = GRID_COVER - 1 };
-    uint16_t *out = rv_canvas_bmap(slot->bmap, GRID_COVER, GRID_COVER);
+    int side = grid.layout.cover;
+    int pitch = RV_CANVAS_BMAP_PITCH(side);
+    int last = side - 1;
+    uint16_t *out = rv_canvas_bmap(slot->bmap, side, side);
     struct scale scale;
-    scale_init(&scale, GRID_COVER);
-    for (int y = 0; y < GRID_COVER; y++)
-        scale_row(out + y * PITCH, &scale, pixels, row_bytes, y, 0, GRID_COVER);
-    for (int i = 0; i < GRID_COVER; i++) {
+    scale_init(&scale, side);
+    for (int y = 0; y < side; y++)
+        scale_row(out + y * pitch, &scale, pixels, row_bytes, y, 0, side);
+    for (int i = 0; i < side; i++) {
         out[i] = blend565(out[i], grid.hairline, HAIRLINE_ALPHA);
-        out[LAST * PITCH + i] = blend565(out[LAST * PITCH + i], grid.hairline, HAIRLINE_ALPHA);
+        out[last * pitch + i] = blend565(out[last * pitch + i], grid.hairline, HAIRLINE_ALPHA);
     }
-    for (int y = 1; y < LAST; y++) {
-        out[y * PITCH] = blend565(out[y * PITCH], grid.hairline, HAIRLINE_ALPHA);
-        out[y * PITCH + LAST] = blend565(out[y * PITCH + LAST], grid.hairline, HAIRLINE_ALPHA);
+    for (int y = 1; y < last; y++) {
+        out[y * pitch] = blend565(out[y * pitch], grid.hairline, HAIRLINE_ALPHA);
+        out[y * pitch + last] = blend565(out[y * pitch + last], grid.hairline, HAIRLINE_ALPHA);
     }
 }
 
@@ -284,7 +313,7 @@ static struct cover_slot *placeholder(void)
 {
     if (!grid.cache)
         return NULL;
-    struct cover_slot *slot = &grid.cache[PLACEHOLDER];
+    struct cover_slot *slot = slot_at((unsigned int)grid.layout.visible_covers);
     if (!grid.placeholder_ready) {
         uint32_t row_bytes;
         const uint8_t *pixels = placeholder_source(&row_bytes);
@@ -304,9 +333,9 @@ static struct cover_slot *cover(int index, int *budget, int *late)
     uint32_t artwork = artwork_of(index);
     if (!grid.cache || !artwork)
         return NULL;
-    struct cover_slot *victim = &grid.cache[0];
-    for (unsigned int i = 0; i < CACHE_SLOTS; i++) {
-        struct cover_slot *slot = &grid.cache[i];
+    struct cover_slot *victim = slot_at(0);
+    for (unsigned int i = 0; i < (unsigned int)grid.layout.visible_covers; i++) {
+        struct cover_slot *slot = slot_at(i);
         if (slot->artwork == artwork) {
             slot->used = ++grid.clock;
             return slot;
@@ -331,16 +360,19 @@ static struct cover_slot *cover(int index, int *budget, int *late)
 /* Timers */
 
 /* Covers loaded beyond a draw's budget, and covers the session reported,
- * are redrawn from here, outside any frame. */
+ * are redrawn from here, outside any frame. While the popup modal is open,
+ * hold pending invalidations so covers do not paint over the dimmed scrim. */
 static void late_fired(void *arg)
 {
     (void)arg;
     grid.late_timer = NULL;
-    uint16_t late = grid.late;
+    if (grid.modal)
+        return;
+    uint32_t late = grid.late;
     grid.late = 0;
     for (int cell = 0; late; cell++, late >>= 1)
         if (late & 1) {
-            int index = grid.link->top * GRID_COLUMNS + cell;
+            int index = grid.link->top * grid.layout.columns + cell;
             invalidate_cover(index, index == grid.link->selected);
         }
 }
@@ -351,11 +383,13 @@ static void late_fired(void *arg)
 static void poll_tick(void *arg)
 {
     (void)arg;
-    uint16_t waiting = grid.waiting;
+    if (grid.modal)
+        return;
+    uint32_t waiting = grid.waiting;
     for (int cell = 0; waiting; cell++, waiting >>= 1) {
-        int index = grid.link->top * GRID_COLUMNS + cell;
+        int index = grid.link->top * grid.layout.columns + cell;
         if ((waiting & 1) && session_cover(index)) {
-            grid.waiting &= (uint16_t)~(1u << cell);
+            grid.waiting &= ~(1u << cell);
             invalidate_cover(index, index == grid.link->selected);
         }
     }
@@ -524,14 +558,14 @@ static void draw_gaps(const struct rv_gfx *g, const struct rv_rect *clip, rv_col
     int width = grid.width, height = grid.height;
     if (meets(clip, 0, 0, width, GRID_MARGIN))
         fill(g, 0, 0, width, GRID_MARGIN, background);
-    for (int column = 0; column <= GRID_COLUMNS; column++) {
-        int x = column ? GRID_MARGIN + column * GRID_PITCH - GRID_GAP : 0;
-        int gap = !column ? GRID_MARGIN : column == GRID_COLUMNS ? width - x : GRID_GAP;
+    for (int column = 0; column <= grid.layout.columns; column++) {
+        int x = column ? GRID_MARGIN + column * grid.layout.pitch - GRID_GAP : 0;
+        int gap = !column ? GRID_MARGIN : column == grid.layout.columns ? width - x : GRID_GAP;
         if (meets(clip, x, GRID_MARGIN, gap, height - GRID_MARGIN))
             fill(g, x, GRID_MARGIN, gap, height - GRID_MARGIN, background);
     }
-    for (int row = 0; row < GRID_VISIBLE_ROWS; row++) {
-        int y = GRID_MARGIN + row * GRID_PITCH + GRID_COVER;
+    for (int row = 0; row < grid.layout.visible_rows; row++) {
+        int y = GRID_MARGIN + row * grid.layout.pitch + grid.layout.cover;
         int gap = height - y < GRID_GAP ? height - y : GRID_GAP;
         if (meets(clip, 0, y, width, gap))
             fill(g, 0, y, width, gap, background);
@@ -544,10 +578,10 @@ static void draw_gaps(const struct rv_gfx *g, const struct rv_rect *clip, rv_col
 static void draw_lifted(const struct rv_gfx *g, const struct rv_rect *clip, int x, int y,
                         rv_color tile)
 {
-    int edge = GRID_LIFT_SIZE + 2 * GRID_EDGE;
-    grid_lift_origin(x, y, grid.width, grid.height, &x, &y);
-    if (!meets(clip, x - DECOR, y - DECOR, GRID_LIFT_SIZE + 2 * DECOR,
-               GRID_LIFT_SIZE + 2 * DECOR))
+    int lift_size = grid.layout.lift_size;
+    int edge = lift_size + 2 * GRID_EDGE;
+    grid_lift_origin_for(&grid.layout, x, y, grid.width, grid.height, &x, &y);
+    if (!meets(clip, x - DECOR, y - DECOR, lift_size + 2 * DECOR, lift_size + 2 * DECOR))
         return;
     for (int d = GRID_SHADOW; d >= 1; d--)
         frame(g, x - GRID_EDGE - d, y - GRID_EDGE - d + 1, edge + 2 * d, edge + 2 * d, 1,
@@ -558,21 +592,20 @@ static void draw_lifted(const struct rv_gfx *g, const struct rv_rect *clip, int 
     if (!source)
         source = placeholder_source(&row_bytes);
     if (!source) {
-        fill(g, x, y, GRID_LIFT_SIZE, GRID_LIFT_SIZE, tile);
+        fill(g, x, y, lift_size, lift_size, tile);
         return;
     }
-    enum { PITCH = RV_CANVAS_BMAP_PITCH(GRID_LIFT_SIZE) };
-    uint32_t strip[RV_CANVAS_BMAP_BYTES(GRID_LIFT_SIZE, LIFT_STRIP) / 4];
-    uint16_t *pixels = rv_canvas_bmap(strip, GRID_LIFT_SIZE, LIFT_STRIP);
+    int pitch = RV_CANVAS_BMAP_PITCH(lift_size);
+    uint32_t strip[RV_CANVAS_BMAP_BYTES(GRID_MAX_LIFT_SIZE, LIFT_STRIP) / 4];
+    uint16_t *pixels = rv_canvas_bmap(strip, lift_size, LIFT_STRIP);
     struct scale scale;
-    scale_init(&scale, GRID_LIFT_SIZE);
-    for (int first = 0; first < GRID_LIFT_SIZE; first += LIFT_STRIP) {
-        int rows = GRID_LIFT_SIZE - first < LIFT_STRIP ? GRID_LIFT_SIZE - first : LIFT_STRIP;
-        if (!meets(clip, x, y + first, GRID_LIFT_SIZE, rows))
+    scale_init(&scale, lift_size);
+    for (int first = 0; first < lift_size; first += LIFT_STRIP) {
+        int rows = lift_size - first < LIFT_STRIP ? lift_size - first : LIFT_STRIP;
+        if (!meets(clip, x, y + first, lift_size, rows))
             continue;
         for (int row = 0; row < rows; row++)
-            scale_row(pixels + row * PITCH, &scale, source, row_bytes, first + row, 0,
-                      GRID_LIFT_SIZE);
+            scale_row(pixels + row * pitch, &scale, source, row_bytes, first + row, 0, lift_size);
         g->bmap_part(x, y + first, strip, rows, 0);
     }
 }
@@ -593,8 +626,8 @@ static void draw_scrollbar(const struct rv_gfx *g, const struct rv_rect *clip, i
     int top_rows = bmap_height(top), centre_rows = bmap_height(centre),
         bottom_rows = bmap_height(bottom);
     int y0, y1;
-    if (!grid_scrollbar_span(albums, grid.link->top, grid.height, top_rows + bottom_rows - 3, &y0,
-                             &y1))
+    if (!grid_scrollbar_span_for(&grid.layout, albums, grid.link->top, grid.height,
+                                 top_rows + bottom_rows - 3, &y0, &y1))
         return;
     int x = grid.width - width;
     if (!meets(clip, x, y0, width, y1 - y0))
@@ -634,8 +667,167 @@ static void draw_caption(const struct rv_gfx *g, const struct rv_rect *clip, rv_
     if (x + grid.caption_width + MARQUEE_GAP < width)
         g->text(x + grid.caption_width + MARQUEE_GAP, text_y, RV_FONT_TITLE, CAPTION_INK,
                 grid.caption);
-    if (!grid.marquee_timer)
+    if (!grid.modal && !grid.marquee_timer)
         grid.marquee_timer = api->timer_start(self, MARQUEE_TICK_MS, 1, marquee_tick, NULL);
+}
+
+/* Modal helpers */
+
+static uint32_t format_uint(char *out, uint32_t cap, uint32_t value)
+{
+    char tmp[12];
+    uint32_t digits = 0;
+    do {
+        tmp[digits++] = (char)('0' + (value % 10u));
+        value /= 10u;
+    } while (value && digits < sizeof tmp);
+    uint32_t n = 0;
+    while (digits && n + 1 < cap)
+        out[n++] = tmp[--digits];
+    if (cap)
+        out[n] = '\0';
+    return n;
+}
+
+static void draw_truncated_text(const struct rv_gfx *g, int x, int y, int max_w, uint8_t font,
+                                rv_color color, const char *utf8)
+{
+    if (!utf8 || !*utf8 || max_w <= 0)
+        return;
+    if (g->measure(font, utf8) <= max_w) {
+        g->text(x, y, font, color, utf8);
+        return;
+    }
+    char buf[128];
+    uint32_t len = rv_copy_utf8(buf, sizeof buf - 3, utf8);
+    int ellipsis_w = g->measure(font, "...");
+    if (ellipsis_w >= max_w)
+        return;
+    while (len > 0) {
+        /* Step back one full UTF-8 codepoint. */
+        len--;
+        while (len > 0 && ((uint8_t)buf[len] & 0xc0u) == 0x80u)
+            len--;
+        buf[len] = '\0';
+        if (g->measure(font, buf) + ellipsis_w <= max_w)
+            break;
+    }
+    buf[len] = '.';
+    buf[len + 1] = '.';
+    buf[len + 2] = '.';
+    buf[len + 3] = '\0';
+    g->text(x, y, font, color, buf);
+}
+
+static int clip_inside(const struct rv_rect *clip, int x, int y, int w, int h)
+{
+    return clip->x >= x && clip->y >= y && clip->x + clip->width <= x + w &&
+           clip->y + clip->height <= y + h;
+}
+
+/* Cover Flow-style centered track popup modal over the dimmed cover grid. */
+static void draw_modal(const struct rv_gfx *g, const struct rv_rect *clip, int canvas_w,
+                       int canvas_h, rv_color background, rv_color text, int interior_only)
+{
+    struct album_modal *m = grid.modal;
+    struct modal_rect mr = modal_layout_for(canvas_w, canvas_h, m->count);
+    rv_color dim = g->color(RV_COLOR_DIM);
+    rv_color hi = g->color(RV_COLOR_HIGHLIGHT);
+    rv_color hi_text = g->color(RV_COLOR_HIGHLIGHT_TEXT);
+    rv_color border = g->mix(background, text, 96);
+    rv_color header_bg = g->mix(background, text, 16);
+    rv_color divider = g->mix(background, text, 52);
+    rv_color row_sep = g->mix(background, text, 20);
+
+    if (!interior_only) {
+        /* Translucent backdrop scrim + drop shadow + crisp 1 px frame. */
+        fill(g, 0, 0, canvas_w, canvas_h, 0x8c000000u);
+        for (int d = GRID_SHADOW; d >= 1; d--)
+            frame(g, mr.x - d, mr.y - d + 1, mr.w + 2 * d, mr.h + 2 * d, 1,
+                  (rv_color)shadow_alpha[d - 1] << 24 | SHADOW);
+        frame(g, mr.x, mr.y, mr.w, mr.h, 1, border);
+    }
+
+    /* Card interior and header. */
+    fill(g, mr.x + 1, mr.y + 1, mr.w - 2, mr.h - 2, background);
+    fill(g, mr.x + 1, mr.y + 1, mr.w - 2, MODAL_HEADER_H - 1, header_bg);
+    fill(g, mr.x + 1, mr.y + MODAL_HEADER_H, mr.w - 2, 1, divider);
+
+    int pad_x = 10;
+    int title_y = mr.y + 4;
+    int sub_y = mr.y + 21;
+    draw_truncated_text(g, mr.x + pad_x, title_y, mr.w - 2 * pad_x, RV_FONT_TITLE, text, m->album);
+
+    char count_buf[20];
+    uint32_t cn = format_uint(count_buf, sizeof count_buf, (uint32_t)m->count);
+    rv_copy_utf8(count_buf + cn, sizeof count_buf - cn, m->count == 1 ? " song" : " songs");
+    int count_w = g->measure(RV_FONT_TEXT, count_buf);
+    g->text(mr.x + mr.w - pad_x - count_w, sub_y, RV_FONT_TEXT, dim, count_buf);
+    if (m->artist[0])
+        draw_truncated_text(g, mr.x + pad_x, sub_y, mr.w - 2 * pad_x - count_w - 8, RV_FONT_TEXT,
+                            dim, m->artist);
+
+    if (m->count <= 0) {
+        int empty_w = g->measure(RV_FONT_TEXT, "No songs");
+        int ey = mr.list_y + (mr.list_h - g->line_height(RV_FONT_TEXT)) / 2;
+        g->text(mr.x + (mr.w - empty_w) / 2, ey, RV_FONT_TEXT, dim, "No songs");
+        return;
+    }
+
+    int has_sb = m->count > mr.visible_rows;
+    int row_x = mr.x + 2;
+    int row_w = mr.w - 4 - (has_sb ? MODAL_SCROLLBAR_W + 5 : 0);
+    int font_h = g->line_height(RV_FONT_TEXT);
+    int text_off_y = (MODAL_ROW_H - font_h) / 2;
+
+    for (int r = 0; r < mr.visible_rows; r++) {
+        int idx = m->top + r;
+        if (idx >= m->count)
+            break;
+        int ry = mr.list_y + r * MODAL_ROW_H;
+        if (!meets(clip, row_x, ry, row_w, MODAL_ROW_H))
+            continue;
+        int selected = idx == m->selected;
+        if (selected)
+            fill(g, row_x, ry, row_w, MODAL_ROW_H, hi);
+        else if (r + 1 < mr.visible_rows && idx + 1 < m->count)
+            fill(g, row_x + 6, ry + MODAL_ROW_H - 1, row_w - 12, 1, row_sep);
+
+        const struct modal_track *t = &m->tracks[idx];
+        rv_color row_fg = selected ? hi_text : text;
+        rv_color dur_fg = selected ? hi_text : dim;
+
+        char dur[12];
+        modal_format_duration(t->duration_ms, dur);
+        int dur_w = dur[0] ? g->measure(RV_FONT_TEXT, dur) : 0;
+        if (dur[0])
+            g->text(row_x + row_w - 8 - dur_w, ry + text_off_y, RV_FONT_TEXT, dur_fg, dur);
+
+        char label[80];
+        uint32_t num = t->track_num ? (uint32_t)t->track_num : (uint32_t)(idx + 1);
+        uint32_t n = format_uint(label, sizeof label, num);
+        n += rv_copy_utf8(label + n, sizeof label - n, ". ");
+        rv_copy_utf8(label + n, sizeof label - n, t->title);
+
+        int max_label_w = row_w - 16 - (dur_w ? dur_w + 8 : 0);
+        draw_truncated_text(g, row_x + 8, ry + text_off_y, max_label_w, RV_FONT_TEXT, row_fg,
+                            label);
+    }
+
+    if (has_sb) {
+        int sb_x = mr.x + mr.w - MODAL_SCROLLBAR_W - 4;
+        int sb_y = mr.list_y + 2;
+        int sb_h = mr.list_h - 4;
+        fill(g, sb_x, sb_y, MODAL_SCROLLBAR_W, sb_h, g->mix(background, text, 28));
+        int thumb_h = sb_h * mr.visible_rows / m->count;
+        if (thumb_h < 14)
+            thumb_h = 14;
+        if (thumb_h > sb_h)
+            thumb_h = sb_h;
+        int max_top = m->count - mr.visible_rows;
+        int thumb_y = sb_y + (max_top > 0 ? (sb_h - thumb_h) * m->top / max_top : 0);
+        fill(g, sb_x, thumb_y, MODAL_SCROLLBAR_W, thumb_h, g->mix(background, text, 110));
+    }
 }
 
 static void draw(const struct rv_context *ctx, const struct rv_gfx *g, int width, int height)
@@ -647,11 +839,21 @@ static void draw(const struct rv_context *ctx, const struct rv_gfx *g, int width
     grid.width = width;
     grid.height = height - GRID_CAPTION;
     grid.drawn = 1;
+
+    if (grid.modal) {
+        struct modal_rect mr = modal_layout_for(width, height, grid.modal->count);
+        if (clip_inside(clip, mr.x + 1, mr.y + 1, mr.w - 2, mr.h - 2)) {
+            draw_modal(g, clip, width, height, background, text, 1);
+            return;
+        }
+    }
+
     /* A theme that changed the text colour changes the baked hairlines. */
     if (grid.cache && grid.hairline != text)
         empty_cache();
     grid.hairline = text;
-    if (!grid.cache && (grid.cache = api->alloc(self, (CACHE_SLOTS + 1) * sizeof *grid.cache)))
+    if (!grid.cache &&
+        (grid.cache = api->alloc(self, (uint32_t)(grid.layout.visible_covers + 1) * grid.slot_bytes)))
         empty_cache();
     if (!grid.session)
         start_session();
@@ -659,34 +861,35 @@ static void draw(const struct rv_context *ctx, const struct rv_gfx *g, int width
     draw_gaps(g, clip, background);
     int albums = count(), budget = SCALES_PER_DRAW;
     int lifted_x = -1, lifted_y = 0;
-    uint16_t late = 0;
-    for (int row = 0; row < GRID_VISIBLE_ROWS; row++) {
-        int y = GRID_MARGIN + row * GRID_PITCH;
+    uint32_t late = 0;
+    int cover_side = grid.layout.cover;
+    for (int row = 0; row < grid.layout.visible_rows; row++) {
+        int y = GRID_MARGIN + row * grid.layout.pitch;
         int below = grid.height - y;
         if (below <= 0)
             break;
-        int side = below < GRID_COVER ? below : GRID_COVER;
-        for (int column = 0; column < GRID_COLUMNS; column++) {
-            int index = (grid.link->top + row) * GRID_COLUMNS + column;
-            int x = GRID_MARGIN + column * GRID_PITCH;
+        int side = below < cover_side ? below : cover_side;
+        for (int column = 0; column < grid.layout.columns; column++) {
+            int index = (grid.link->top + row) * grid.layout.columns + column;
+            int x = GRID_MARGIN + column * grid.layout.pitch;
             if (index == grid.link->selected && index < albums) {
                 lifted_x = x;
                 lifted_y = y;
                 continue;
             }
-            if (!meets(clip, x, y, GRID_COVER, side))
+            if (!meets(clip, x, y, cover_side, side))
                 continue;
             if (index >= albums) {
-                fill(g, x, y, GRID_COVER, side, background);
+                fill(g, x, y, cover_side, side, background);
                 continue;
             }
             int pending = 0;
-            uint16_t bit = (uint16_t)(1u << (row * GRID_COLUMNS + column));
+            uint32_t bit = 1u << (row * grid.layout.columns + column);
             struct cover_slot *slot = cover(index, &budget, &pending);
             if (pending)
                 late |= bit;
             if (slot || pending || !artwork_of(index))
-                grid.waiting &= (uint16_t)~bit;
+                grid.waiting &= ~bit;
             else
                 grid.waiting |= bit;
             if (!slot)
@@ -694,54 +897,231 @@ static void draw(const struct rv_context *ctx, const struct rv_gfx *g, int width
             if (slot)
                 g->bmap(x, y, slot->bmap);
             else
-                fill(g, x, y, GRID_COVER, side, tile);
+                fill(g, x, y, cover_side, side, tile);
         }
     }
     if (lifted_x >= 0)
         draw_lifted(g, clip, lifted_x, lifted_y, tile);
     draw_scrollbar(g, clip, albums);
     draw_caption(g, clip, background);
+    if (grid.modal) {
+        draw_modal(g, clip, width, height, background, text, 0);
+        return;
+    }
     grid.late |= late;
     if (grid.late && !grid.late_timer)
         grid.late_timer = api->timer_start(self, 1, 0, late_fired, NULL);
 }
 
-/* Input */
+/* Input and modal actions */
 
-/* Like the stock Albums list: select the album on the shared browser, title
- * the song list with its name, then push it in its plain layout on the grid's
- * model. The list's saved row is cleared first so it opens at the top. */
-static void open_album(const struct rv_context *ctx)
+static void close_modal(int redraw)
+{
+    if (!grid.modal)
+        return;
+    api->free(self, grid.modal);
+    grid.modal = NULL;
+    if (redraw)
+        api->ui_invalidate(self);
+}
+
+static void sort_modal_tracks(struct modal_track *tracks, int n)
+{
+    for (int i = 1; i < n; i++) {
+        struct modal_track key = tracks[i];
+        int j = i;
+        while (j > 0 &&
+               (tracks[j - 1].disc_num > key.disc_num ||
+                (tracks[j - 1].disc_num == key.disc_num &&
+                 tracks[j - 1].track_num > key.track_num))) {
+            tracks[j] = tracks[j - 1];
+            j--;
+        }
+        tracks[j] = key;
+    }
+}
+
+static int is_music_record(const void *rec, const void *td)
+{
+    if (!rec || RV_FIELD(rec, MediaRecord_track_data, const void *) != td)
+        return 0;
+    uint32_t k = RV_FIELD(rec, MediaRecord_media_kind, uint32_t);
+    uint32_t excl = MediaKind_Movie | MediaKind_MusicVideo | MediaKind_TVShow | MediaKind_Rental;
+    return (k == 0u || (k & MediaKind_Music) != 0u) && (k & excl) == 0u &&
+           RV_FIELD(rec, MediaRecord_entries, void *) != NULL;
+}
+
+static void open_modal(void)
 {
     struct grid_link *link = grid.link;
-    void *browser = grid_browser(model());
-    if (!browser || link->selected >= count())
+    void *library = model();
+    void *browser = grid_browser(library);
+    if (!browser || link->selected < 0 || link->selected >= count())
         return;
-    if (MediaBrowser_SelectAlbumIndex(browser, link->selected))
+
+    const uint8_t *albums = RV_FIELD(browser, MediaBrowser_albums, const uint8_t *);
+    if (!albums)
         return;
-    _Alignas(uint32_t) uint8_t storage[NativeString_bytes];
-    struct NativeString *title = (struct NativeString *)storage;
-    NativeString_InitEmpty(title);
-    album_name(browser, link->selected, title);
-    MediaListSelection_SetTitle(MediaListSelection_GetInstance(), title);
-    NativeString_Destroy(title);
-    UI_SetScreenState(UI_GetLayoutManager(), RES_MediaLists_Songs_Screen, 0, 0, 0, 0);
-    void *screen = UI_CreateScreenController(UI_GetControllerRegistry(), RES_MediaLists_Songs_Screen,
-                                             RES_MediaLists_Songs_Plain_Layout,
-                                             Transition_ForegroundPush);
-    if (!screen)
+    const uint8_t *ag = albums + link->selected * AlbumGroup_bytes;
+    uint32_t target_album = RV_FIELD(ag, AlbumGroup_token, uint32_t);
+
+    void *owner = MediaBrowser_GetOwner(browser);
+    void *td = owner ? RV_FIELD(owner, MediaBrowser_track_data, void *) : NULL;
+    if (!td || RV_FIELD(td, TrackData_magic, uint32_t) != TrackData_MagicValue)
         return;
-    LibraryModelRef_Assign((uint8_t *)screen + MediaListController_model, &link->reference);
+
+    int matched = 0;
+    void *rec = RV_FIELD(td, TrackData_first_record, void *);
+    for (uint32_t steps = 0; rec && steps < 100000u && matched < MODAL_MAX_TRACKS; steps++) {
+        if (!is_music_record(rec, td)) {
+            if (RV_FIELD(rec, MediaRecord_track_data, const void *) != td)
+                break;
+            rec = RV_FIELD(rec, MediaRecord_next, void *);
+            continue;
+        }
+        if (RV_FIELD(rec, MediaRecord_album_token, uint32_t) == target_album)
+            matched++;
+        rec = RV_FIELD(rec, MediaRecord_next, void *);
+    }
+
+    uint32_t bytes =
+        (uint32_t)sizeof(struct album_modal) + (uint32_t)matched * sizeof(struct modal_track);
+    struct album_modal *m = api->alloc(self, bytes);
+    if (!m)
+        return;
+    memset(m, 0, bytes);
+
+    _Alignas(uint32_t) uint8_t str_buf[NativeString_bytes];
+    struct NativeString *str = (struct NativeString *)str_buf;
+    NativeString_InitEmpty(str);
+    album_name(browser, link->selected, str);
+    const char *aname = NativeString_GetUtf8(str);
+    rv_copy_utf8(m->album, sizeof m->album, (aname && *aname) ? aname : "Album");
+    NativeString_Destroy(str);
+
+    NativeString_InitEmpty(str);
+    LibraryBrowser_CopyAlbumArtistSubtitle(library, link->selected, str);
+    const char *artist = NativeString_GetUtf8(str);
+    if (artist && *artist)
+        rv_copy_utf8(m->artist, sizeof m->artist, artist);
+    NativeString_Destroy(str);
+
+    TrackData_AcquireStringCaches(td);
+    _Alignas(uint32_t) uint8_t item_buf[MediaItem_bytes];
+    struct MediaItem *item = (struct MediaItem *)item_buf;
+    int k = 0;
+    rec = RV_FIELD(td, TrackData_first_record, void *);
+    for (uint32_t steps = 0; rec && steps < 100000u && k < matched; steps++) {
+        if (!is_music_record(rec, td)) {
+            if (RV_FIELD(rec, MediaRecord_track_data, const void *) != td)
+                break;
+            rec = RV_FIELD(rec, MediaRecord_next, void *);
+            continue;
+        }
+        if (RV_FIELD(rec, MediaRecord_album_token, uint32_t) == target_album) {
+            struct MediaEntry *entry = RV_FIELD(rec, MediaRecord_entries, struct MediaEntry *);
+            if (entry && !(RV_FIELD(entry, MediaEntry_flags, uint32_t) & MediaEntryFlags_Group)) {
+                struct modal_track *t = &m->tracks[k++];
+                t->entry = entry;
+                MediaItem_InitFromRecord(item, rec, 0);
+                const char *title = rv_item_text(item, MediaItem_title_method, str);
+                rv_copy_utf8(t->title, sizeof t->title, title ? title : "(Untitled)");
+                NativeString_Destroy(str);
+                t->duration_ms = rv_item_value(item, MediaItem_duration_method);
+                t->disc_num = MediaItem_GetDiscNumber(item);
+                t->track_num = MediaItem_GetTrackNumber(item);
+                MediaItem_Destroy(item);
+            }
+        }
+        rec = RV_FIELD(rec, MediaRecord_next, void *);
+    }
+    TrackData_ReleaseStringCaches(td);
+    m->count = k;
+
+    if (m->count > 1)
+        sort_modal_tracks(m->tracks, m->count);
+
+    close_modal(0);
+    grid.modal = m;
     stop_timer(&grid.scrollbar_timer);
     stop_timer(&grid.marquee_timer);
-    grid.drawn = 0;
-    grid.covered = 1;
-    grid.idle_ticks = 0;
-    if (!grid.idle_timer)
-        grid.idle_timer = api->timer_start(self, IDLE_MS, 1, idle_tick, NULL);
-    void (*push)(void *, void *) =
-        *(void **)((uint8_t *)*(void **)ctx->controller + ScreenController_push_method);
-    push(ctx->controller, screen);
+    api->ui_invalidate(self);
+}
+
+static void play_modal_track(const struct rv_context *ctx)
+{
+    struct album_modal *m = grid.modal;
+    if (!m || m->count <= 0 || m->selected < 0 || m->selected >= m->count) {
+        close_modal(1);
+        return;
+    }
+
+    uint32_t added = 0;
+    uint32_t play_at = 0;
+    void *player = rv_player_lock();
+    if (player) {
+        ArtworkSession_Stop((uint8_t *)player + MediaPlayer_artwork_session);
+        MediaPlayer_InitializePlaybackList(player, 0u, 3u);
+        void *view = (uint8_t *)player + MediaPlayer_playback_view;
+        struct MediaList *dst = RV_FIELD(view, MediaListView_list, struct MediaList *);
+        struct MediaEntry *root = dst ? RV_FIELD(dst, MediaList_root, struct MediaEntry *) : NULL;
+        if (MediaListView_IsValid(view) && dst && root) {
+            void *td = RV_FIELD(dst, MediaList_track_data, void *);
+            struct MediaEntry *tail = NULL;
+            if (td)
+                TrackData_AcquireStringCaches(td);
+            for (int i = 0; i < m->count; i++) {
+                struct MediaEntry *src = m->tracks[i].entry;
+                if (!src)
+                    continue;
+                if (i == m->selected)
+                    play_at = added;
+                struct MediaEntry *cursor[2] = {root, tail};
+                struct MediaEntry *ins = MediaList_CopyEntryAtPosition(src, dst, cursor, 0u);
+                if (ins) {
+                    tail = ins;
+                    added++;
+                }
+            }
+            if (td)
+                TrackData_ReleaseStringCaches(td);
+            if (added > 0) {
+                if (play_at >= added)
+                    play_at = 0;
+                MediaList_NotifyChanged(dst);
+                MediaPlayer_ClearPreparedTrack(player);
+                Audio_SetPlaybackSource(RV_FIELD(player, MediaPlayer_playback_source, void *));
+                MediaPlayer_PlayIndex(player, (int)play_at, 0u, 0u, 0u);
+                if (RV_FIELD(player, MediaPlayer_current_track, void *))
+                    MediaPlayer_RebuildArtwork(player);
+            }
+        }
+        rv_player_unlock(player);
+    }
+
+    if (added > 0) {
+        if (App)
+            App_SyncCurrentItem(App);
+        if (NowPlayingModel_Instance)
+            NowPlayingModel_RefreshCurrentItem(NowPlayingModel_Instance);
+        close_modal(0);
+        grid.drawn = 0;
+        grid.covered = 1;
+        grid.idle_ticks = 0;
+        if (!grid.idle_timer)
+            grid.idle_timer = api->timer_start(self, IDLE_MS, 1, idle_tick, NULL);
+        void *np = ControllerRegistry_InvokeControllerFactory(
+            UI_GetControllerRegistry(), "TMediaNowPlayingCntlr", "TMediaNowPlayingCntlr");
+        if (np) {
+            void (*push)(void *, void *) =
+                *(void **)((uint8_t *)*(void **)ctx->controller + ScreenController_push_method);
+            push(ctx->controller, np);
+        } else {
+            api->ui_invalidate(self);
+        }
+    } else {
+        close_modal(1);
+    }
 }
 
 static int input(const struct rv_context *ctx, const struct rv_input *in)
@@ -752,6 +1132,38 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
         grid.covered = 0;
         stop_timer(&grid.idle_timer);
     }
+
+    if (grid.modal) {
+        struct album_modal *m = grid.modal;
+        if (in->kind == RV_INPUT_WHEEL) {
+            if (m->count <= 1)
+                return 1;
+            int next = grid_clamp(m->selected + in->delta, 0, m->count - 1);
+            if (next == m->selected)
+                return 1;
+            m->selected = next;
+            int vis = m->count < MODAL_MAX_ROWS ? m->count : MODAL_MAX_ROWS;
+            m->top = modal_top_row(m->top, m->selected, m->count, vis);
+            struct modal_rect mr = modal_layout_for(grid.width, grid.height + GRID_CAPTION, m->count);
+            invalidate(mr.x + 1, mr.y + 1, mr.w - 2, mr.h - 2);
+            return 1;
+        }
+        if (in->kind == RV_INPUT_PRESS)
+            return in->button == RV_BUTTON_CENTER || in->button == RV_BUTTON_MENU;
+        if (in->kind == RV_INPUT_RELEASE) {
+            if (in->button == RV_BUTTON_MENU) {
+                close_modal(1);
+                return 1;
+            }
+            if (in->button == RV_BUTTON_CENTER) {
+                play_modal_track(ctx);
+                return 1;
+            }
+            return 0;
+        }
+        return in->kind == RV_INPUT_HOLD;
+    }
+
     if (in->kind == RV_INPUT_WHEEL) {
         int albums = count();
         if (!albums)
@@ -761,10 +1173,10 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
             return 1;
         int previous = link->selected;
         link->selected = next;
-        int top = grid_top_row(link->top, next);
+        int top = grid_top_row_for(&grid.layout, link->top, next);
         if (top != link->top) {
             if (grid.session)
-                ArtworkSession_Center(grid.session, 0, (top - link->top) * GRID_COLUMNS);
+                ArtworkSession_Center(grid.session, 0, (top - link->top) * grid.layout.columns);
             link->top = top;
             grid.waiting = 0;
             scrollbar_show();
@@ -781,7 +1193,7 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
     if (in->kind == RV_INPUT_PRESS)
         return in->button == RV_BUTTON_CENTER;
     if (in->kind == RV_INPUT_RELEASE && in->button == RV_BUTTON_CENTER) {
-        open_album(ctx);
+        open_modal();
         return 1;
     }
     return in->kind == RV_INPUT_HOLD;
@@ -791,6 +1203,10 @@ static void opened(const struct rv_context *ctx)
 {
     memset(&grid, 0, sizeof grid);
     grid.link = ctx->arg;
+    grid.layout = grid_layout_for(grid.link->scale);
+    grid.slot_bytes =
+        (uint32_t)offsetof(struct cover_slot, bmap) +
+        (uint32_t)RV_CANVAS_BMAP_BYTES(grid.layout.cover, grid.layout.cover);
     grid.caption_width = -1;
     update_caption();
 }
@@ -799,6 +1215,7 @@ static void opened(const struct rv_context *ctx)
 static void closed(const struct rv_context *ctx)
 {
     (void)ctx;
+    close_modal(0);
     stop_timer(&grid.late_timer);
     stop_timer(&grid.scrollbar_timer);
     stop_timer(&grid.marquee_timer);

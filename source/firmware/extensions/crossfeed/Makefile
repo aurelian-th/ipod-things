@@ -7,7 +7,7 @@ main_SOURCES := main.c design.c modes.c
 main_ARM_SOURCES := crossfeed.c
 editor_SOURCES := editor.c response.c labels.c modes.c
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

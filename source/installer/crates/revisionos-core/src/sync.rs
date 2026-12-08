@@ -346,7 +346,7 @@ where
     C: Fn() -> bool,
 {
     let mut report = ApplyReport::default();
-    let revola = root.join("Revola");
+    let revision = crate::ipod_drive::resolve_ci_dir(root, "Revision");
     let total = actions.len() as u64;
 
     for (idx, action) in actions.iter().enumerate() {
@@ -391,7 +391,7 @@ where
                         actual: bytes.len() as u64,
                     });
                 }
-                let dest = revola.join("Extensions").join(format!("{}.rvx", item.id));
+                let dest = revision.join("Extensions").join(format!("{}.rvx", item.id));
                 atomic_write_verified(&dest, &bytes, Some(target_sha256), &item.id)?;
                 report.installed_extensions.push(item.id.clone());
             }
@@ -402,7 +402,7 @@ where
                     completed: step_num,
                     total,
                 });
-                let target = revola.join("Extensions").join(format!("{id}.rvx"));
+                let target = revision.join("Extensions").join(format!("{id}.rvx"));
                 if target.exists() {
                     fs::remove_file(&target)?;
                     report.removed_extensions.push(id.clone());
@@ -436,7 +436,7 @@ where
                     total,
                 });
                 write_bundle(
-                    &revola.join("Games"),
+                    &revision.join("Games"),
                     &item.folder,
                     target_files,
                     &fetch,
@@ -457,7 +457,7 @@ where
                     completed: step_num,
                     total,
                 });
-                let target = revola.join("Games").join(folder);
+                let target = revision.join("Games").join(folder);
                 if target.exists() {
                     fs::remove_dir_all(&target)?;
                     report.removed_games.push(id.clone());
@@ -491,7 +491,7 @@ where
                     total,
                 });
                 write_bundle(
-                    &revola.join("Apps"),
+                    &revision.join("Apps"),
                     &item.folder,
                     target_files,
                     &fetch,
@@ -512,7 +512,7 @@ where
                     completed: step_num,
                     total,
                 });
-                let target = revola.join("Apps").join(folder);
+                let target = revision.join("Apps").join(folder);
                 if target.exists() {
                     fs::remove_dir_all(&target)?;
                     report.removed_apps.push(id.clone());
@@ -560,6 +560,27 @@ where
             Some(&file.sha256),
             &file.path,
         )?;
+    }
+    Ok(())
+}
+
+fn copy_dir_missing<C>(src: &Path, dst: &Path, is_cancelled: &C) -> Result<(), SyncError>
+where
+    C: Fn() -> bool,
+{
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        if is_cancelled() {
+            return Err(SyncError::Cancelled);
+        }
+        let entry = entry?;
+        let path = entry.path();
+        let target = dst.join(entry.file_name());
+        if path.is_dir() {
+            copy_dir_missing(&path, &target, is_cancelled)?;
+        } else if path.is_file() && !target.exists() {
+            fs::copy(&path, &target)?;
+        }
     }
     Ok(())
 }
@@ -631,11 +652,12 @@ where
     }
 
     let scan = scan_ipod_root(root)?;
-    let revola = crate::ipod_drive::resolve_ci_dir(root, "Revola");
+    let revision = crate::ipod_drive::resolve_ci_dir(root, "Revision");
+    let legacy_revola = crate::ipod_drive::resolve_ci_dir(root, "Revola");
     let ipod_control = crate::ipod_drive::resolve_ci_dir(root, "iPod_Control");
     let games_ro_dir = crate::ipod_drive::resolve_ci_dir(&ipod_control, "Games_RO");
     for sub in ["Firmware", "Extensions", "Games", "Apps"] {
-        fs::create_dir_all(crate::ipod_drive::resolve_ci_dir(&revola, sub))?;
+        fs::create_dir_all(crate::ipod_drive::resolve_ci_dir(&revision, sub))?;
     }
 
     let mut report = MigrationReport {
@@ -648,14 +670,44 @@ where
         notes: Vec::new(),
     };
 
-    let fw_revola = revola.join("Firmware/revola.bin");
-    let fw_loader = revola.join("Firmware/loader.bin");
+    /* Merge legacy /Revola/ folders into /Revision/ without overwriting newer files. */
+    if legacy_revola.is_dir() && legacy_revola != revision {
+        for sub in ["Extensions", "Games", "Apps", "Data", "Settings", "Themes"] {
+            let src = crate::ipod_drive::resolve_ci_dir(&legacy_revola, sub);
+            if src.is_dir() {
+                let dst = crate::ipod_drive::resolve_ci_dir(&revision, sub);
+                copy_dir_missing(&src, &dst, &is_cancelled)?;
+            }
+        }
+        let old_loader = crate::ipod_drive::resolve_ci_dir(&legacy_revola, "Firmware").join("loader.bin");
+        let new_loader = crate::ipod_drive::resolve_ci_dir(&revision, "Firmware").join("loader.bin");
+        if old_loader.is_file() && !new_loader.is_file() {
+            let bytes = fs::read(&old_loader)?;
+            atomic_write_verified(&new_loader, &bytes, None, "loader.bin")?;
+        }
+        report.notes.push(
+            "Migrated legacy /Revola/ content into /Revision/.".into(),
+        );
+    }
+
+    /* Clean up any orphaned .reprise-*.part temp files left by interrupted DFU uploads. */
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.starts_with(".reprise-") && name.ends_with(".part") && entry.path().is_file() {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    let fw_revision = crate::ipod_drive::resolve_ci_dir(&revision, "Firmware").join("revision.bin");
+    let fw_loader = crate::ipod_drive::resolve_ci_dir(&revision, "Firmware").join("loader.bin");
 
     if options.upgrade_firmware {
         if let Some(bin) = revola_bin {
             on_progress(ProgressEvent {
                 step: "firmware".into(),
-                detail: "Writing /Revola/Firmware/revola.bin".into(),
+                detail: "Writing /Revision/Firmware/revision.bin".into(),
                 completed: 1,
                 total: 5,
             });
@@ -676,7 +728,7 @@ where
     if !fw_loader.is_file() && root.join("loader.bin").is_file() {
         on_progress(ProgressEvent {
             step: "loader".into(),
-            detail: "Copying /loader.bin to /Revola/Firmware/loader.bin".into(),
+            detail: "Copying /loader.bin to /Revision/Firmware/loader.bin".into(),
             completed: 2,
             total: 5,
         });
@@ -686,7 +738,7 @@ where
 
     if !fw_loader.is_file() {
         report.notes.push(
-            "/Revola/Firmware/loader.bin is missing. Run Install or reapply RevisionOS in DFU mode to install the companion loader and bootloader."
+            "/Revision/Firmware/loader.bin is missing. Run Install or reapply RevisionOS in DFU mode to install the companion loader and bootloader."
                 .into(),
         );
     }
@@ -698,7 +750,7 @@ where
                 return Err(SyncError::Cancelled);
             }
             let src_dir = games_ro_dir.join(&game.folder);
-            let dst_dir = crate::ipod_drive::resolve_ci_dir(&revola, "Games").join(&game.folder);
+            let dst_dir = crate::ipod_drive::resolve_ci_dir(&revision, "Games").join(&game.folder);
             if src_dir.is_dir() && !dst_dir.exists() {
                 on_progress(ProgressEvent {
                     step: "games".into(),
@@ -775,7 +827,7 @@ where
             completed: 4,
             total: 5,
         });
-        if fw_revola.is_file() {
+        if fw_revision.is_file() {
             for legacy in ["revola.bin", "loader.bin"] {
                 let target = root.join(legacy);
                 if target.is_file() {
@@ -786,7 +838,7 @@ where
         }
         if scan.has_reprise_osos || scan.has_reprise_loader {
             report.notes.push(
-                "Kept /osos-cfw.bin and /cfw-loader.bin because Disk Mode cannot verify whether NOR uses the RepriseOS bootloader. If you flash the Revola/RevisionOS bootloader via DFU, those two files are no longer needed."
+                "Kept /osos-cfw.bin and /cfw-loader.bin because Disk Mode cannot verify whether NOR uses the RepriseOS bootloader. If you flash the RevisionOS bootloader via DFU, those two files are no longer needed."
                     .into(),
             );
         }
@@ -804,26 +856,41 @@ where
 
 pub fn disk_mode_upgrade_firmware(
     root: &Path,
-    revola_bin: &[u8],
+    revision_bin: &[u8],
     loader_bin: Option<&[u8]>,
 ) -> Result<(), SyncError> {
-    let fw_revola = root.join("Revola/Firmware/revola.bin");
+    let revision_dir = crate::ipod_drive::resolve_ci_dir(root, "Revision");
+    let revola_dir = crate::ipod_drive::resolve_ci_dir(root, "Revola");
+    let fw_revision = crate::ipod_drive::resolve_ci_dir(&revision_dir, "Firmware").join("revision.bin");
+    let legacy_revola_fw = crate::ipod_drive::resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin");
     let root_revola = root.join("revola.bin");
     let osos_cfw = root.join("osos-cfw.bin");
 
-    let osos_mirrored_revola =
-        osos_cfw.is_file() && (!fw_revola.is_file() || files_identical(&osos_cfw, &fw_revola));
+    let existing_primary = if fw_revision.is_file() {
+        &fw_revision
+    } else {
+        &legacy_revola_fw
+    };
+    let osos_mirrored =
+        osos_cfw.is_file() && (!existing_primary.is_file() || files_identical(&osos_cfw, existing_primary));
 
-    atomic_write_verified(&fw_revola, revola_bin, None, "revola.bin")?;
-    if root_revola.is_file() {
-        atomic_write_verified(&root_revola, revola_bin, None, "root revola.bin")?;
+    atomic_write_verified(&fw_revision, revision_bin, None, "revision.bin")?;
+    if legacy_revola_fw.is_file() {
+        atomic_write_verified(&legacy_revola_fw, revision_bin, None, "legacy revola.bin")?;
     }
-    if osos_mirrored_revola {
-        atomic_write_verified(&osos_cfw, revola_bin, None, "osos-cfw.bin")?;
+    if root_revola.is_file() {
+        atomic_write_verified(&root_revola, revision_bin, None, "root revola.bin")?;
+    }
+    if osos_mirrored {
+        atomic_write_verified(&osos_cfw, revision_bin, None, "osos-cfw.bin")?;
     }
     if let Some(loader) = loader_bin {
-        let fw_loader = root.join("Revola/Firmware/loader.bin");
+        let fw_loader = crate::ipod_drive::resolve_ci_dir(&revision_dir, "Firmware").join("loader.bin");
         atomic_write_verified(&fw_loader, loader, None, "loader.bin")?;
+        let legacy_loader = crate::ipod_drive::resolve_ci_dir(&revola_dir, "Firmware").join("loader.bin");
+        if legacy_loader.is_file() {
+            atomic_write_verified(&legacy_loader, loader, None, "legacy loader.bin")?;
+        }
         if root.join("loader.bin").is_file() {
             atomic_write_verified(&root.join("loader.bin"), loader, None, "root loader.bin")?;
         }
@@ -832,7 +899,6 @@ pub fn disk_mode_upgrade_firmware(
 }
 
 pub fn disk_mode_uninstall(root: &Path, keep_user_data: bool) -> Result<UninstallReport, SyncError> {
-    let revola = root.join("Revola");
     let mut removed_paths = Vec::new();
     let mut folders = vec![
         "Firmware",
@@ -841,31 +907,38 @@ pub fn disk_mode_uninstall(root: &Path, keep_user_data: bool) -> Result<Uninstal
         "Apps",
         "Themes",
         "Crashes",
+        "Logs",
     ];
     if !keep_user_data {
         folders.push("Data");
+        folders.push("Settings");
     }
-    for sub in folders {
-        let path = revola.join(sub);
-        if path.exists() {
-            fs::remove_dir_all(&path)?;
-            removed_paths.push(format!("/Revola/{sub}"));
+    for root_name in ["Revision", "Revola"] {
+        let base = crate::ipod_drive::resolve_ci_dir(root, root_name);
+        if !base.is_dir() {
+            continue;
+        }
+        for sub in &folders {
+            let path = crate::ipod_drive::resolve_ci_dir(&base, sub);
+            if path.exists() {
+                fs::remove_dir_all(&path)?;
+                removed_paths.push(format!("/{root_name}/{sub}"));
+            }
+        }
+        if fs::read_dir(&base)
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(false)
+        {
+            fs::remove_dir(&base)?;
+            removed_paths.push(format!("/{root_name}"));
         }
     }
-    for legacy in ["revola.bin", "loader.bin"] {
+    for legacy in ["revision.bin", "revola.bin", "loader.bin"] {
         let path = root.join(legacy);
         if path.is_file() {
             fs::remove_file(&path)?;
             removed_paths.push(format!("/{legacy}"));
         }
-    }
-    if revola.is_dir()
-        && fs::read_dir(&revola)
-            .map(|mut d| d.next().is_none())
-            .unwrap_or(false)
-    {
-        fs::remove_dir(&revola)?;
-        removed_paths.push("/Revola".into());
     }
     Ok(UninstallReport {
         removed_paths,
@@ -982,8 +1055,8 @@ mod tests {
             maintainer: Some("0xAu".into()),
             website: None,
             branch: "main".into(),
-            backbone_disclaimer: "Temporary RevolaOS backbone".into(),
-            custom_build_notice: "Use RevisionOS revola.bin".into(),
+            backbone_disclaimer: "RevisionOS native /Revision/ layout".into(),
+            custom_build_notice: "Use RevisionOS revision.bin".into(),
             whats_new: vec![],
             categories: vec![Category {
                 id: ExtensionType::Customization,
@@ -1098,8 +1171,8 @@ mod tests {
         let ipod_dir = tempdir().unwrap();
         let ipod = ipod_dir.path();
         fs::create_dir_all(ipod.join("iPod_Control")).unwrap();
-        fs::create_dir_all(ipod.join("Revola/Data")).unwrap();
-        fs::write(ipod.join("Revola/Data/save.bin"), b"keep").unwrap();
+        fs::create_dir_all(ipod.join("Revision/Data")).unwrap();
+        fs::write(ipod.join("Revision/Data/save.bin"), b"keep").unwrap();
 
         let actions = vec![
             StoreAction::InstallExtension {
@@ -1193,7 +1266,7 @@ mod tests {
 
         let uninstall = disk_mode_uninstall(ipod, true).unwrap();
         assert!(uninstall.kept_user_data);
-        assert!(ipod.join("Revola/Data/save.bin").is_file());
+        assert!(ipod.join("Revision/Data/save.bin").is_file());
     }
 
     #[test]
@@ -1266,7 +1339,7 @@ mod tests {
         .unwrap();
         assert_eq!(report.installed_extensions, vec!["hold-standby-clock"]);
         assert_eq!(
-            fs::read(ipod.join("Revola/Extensions/hold-standby-clock.rvx")).unwrap(),
+            fs::read(ipod.join("Revision/Extensions/hold-standby-clock.rvx")).unwrap(),
             custom_bytes
         );
     }
@@ -1308,11 +1381,11 @@ mod tests {
 
         assert_eq!(report.source_layout, FirmwareLayout::RepriseOs);
         assert_eq!(report.migrated_games, vec!["2048"]);
-        assert!(!ipod.join("Revola/Games/1D000").exists());
+        assert!(!ipod.join("Revision/Games/1D000").exists());
         assert!(report.installed_homebrew);
         assert!(report.firmware_updated);
-        assert!(ipod.join("Revola/Games/2048/Manifest.plist").is_file());
-        assert!(ipod.join("Revola/Extensions/homebrew.rvx").is_file());
+        assert!(ipod.join("Revision/Games/2048/Manifest.plist").is_file());
+        assert!(ipod.join("Revision/Extensions/homebrew.rvx").is_file());
         assert_eq!(fs::read(ipod.join("osos-cfw.bin")).unwrap(), b"revision-bin");
         assert!(ipod.join("cfw-loader.bin").is_file());
     }
@@ -1338,21 +1411,26 @@ mod tests {
 
         assert_eq!(report.source_layout, FirmwareLayout::RevolaRootLegacy);
         assert!(report.firmware_updated);
-        assert!(ipod.join("Revola/Firmware/revola.bin").is_file());
-        assert!(ipod.join("Revola/Firmware/loader.bin").is_file());
+        assert!(ipod.join("Revision/Firmware/revision.bin").is_file());
+        assert!(ipod.join("Revision/Firmware/loader.bin").is_file());
         assert!(!ipod.join("revola.bin").exists());
         assert!(!ipod.join("loader.bin").exists());
         assert_eq!(report.cleaned_legacy_files, vec!["/revola.bin", "/loader.bin"]);
     }
 
     #[test]
-    fn migrates_case_insensitive_revola_and_games_ro_folders() {
+    fn migrates_legacy_revola_folder_and_games_ro_into_revision() {
         let (catalog, _) = make_synthetic_assets();
 
         let dir = tempdir().unwrap();
         let ipod = dir.path();
         fs::create_dir_all(ipod.join("ipod_control/games_ro/2048")).unwrap();
-        fs::create_dir_all(ipod.join("revola")).unwrap();
+        fs::create_dir_all(ipod.join("revola/Data/Extensions/foldersync")).unwrap();
+        fs::write(
+            ipod.join("revola/Data/Extensions/foldersync/covers.db"),
+            b"cached-art",
+        )
+        .unwrap();
         fs::write(
             ipod.join("ipod_control/games_ro/2048/Manifest.plist"),
             SAMPLE_EAPP_PLIST,
@@ -1374,7 +1452,11 @@ mod tests {
         .unwrap();
 
         assert_eq!(report.migrated_games, vec!["2048"]);
-        assert!(ipod.join("revola/Extensions").is_dir());
-        assert!(ipod.join("revola/Games/2048/Manifest.plist").is_file());
+        assert!(ipod.join("Revision/Extensions").is_dir());
+        assert!(ipod.join("Revision/Games/2048/Manifest.plist").is_file());
+        assert_eq!(
+            fs::read(ipod.join("Revision/Data/Extensions/foldersync/covers.db")).unwrap(),
+            b"cached-art"
+        );
     }
 }

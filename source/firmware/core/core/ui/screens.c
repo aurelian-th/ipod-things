@@ -6,6 +6,7 @@
  * (resources.c) when it unloads. */
 
 #include "ui/screens.h"
+#include "ui/settings_menu.h"
 #include "ui/extensions.h"
 #include "ui/bitmaps.h"
 #include "ui/canvas.h"
@@ -16,6 +17,8 @@
 #include "ui/panes.h"
 #include "ui/properties.h"
 #include "osos-2.0.5.h"
+#include "perf_ui.h"
+#include "power_gov.h"
 #include "ui/resources.h"
 #include "ui/templates.h"
 #include "ui/toggles.h"
@@ -263,6 +266,21 @@ void core_screens_setting_changed(struct rv_extension_record *owner, uint16_t ke
     }
     core_menus_setting_changed(owner, key);
     core_loader_setting_changed(owner, key);
+    if (!owner) {
+        if (key == CORE_KEY_POWER_PROFILE)
+            core_power_gov_apply(core_settings_get_int(CORE_SETTINGS_OWNER_CORE,
+                                                       CORE_KEY_POWER_PROFILE,
+                                                       CORE_POWER_BALANCED));
+        else if (key == CORE_KEY_GAME_60FPS)
+            core_perf_ui_set_game_60fps(
+                core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_GAME_60FPS, 0) != 0);
+        if (key == CORE_KEY_POWER_PROFILE || key == CORE_KEY_GAME_60FPS ||
+            key == CORE_KEY_STORAGE_MODE || key == CORE_KEY_OPTIMIZE) {
+            struct core_screen *perf = core_screens_find(NULL, "core.performance");
+            if (perf)
+                core_screens_refresh(perf);
+        }
+    }
 }
 
 struct core_screen *core_screens_top(uint8_t kind)
@@ -330,8 +348,10 @@ static void screen_left(void *controller)
 static uint32_t deactivated(uint32_t controller, uint32_t leaving, const struct core_next *next)
 {
     uint32_t result = core_next_call(next, controller, leaving, 0, 0);
-    if (leaving)
+    if (leaving) {
+        core_settings_menu_left((void *)controller);
         screen_left((void *)controller);
+    }
     return result;
 }
 

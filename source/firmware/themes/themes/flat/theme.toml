@@ -1,0 +1,52 @@
+schema = 1
+id = "flat"
+name = "Flat"
+author = "0xAu"
+version = "1.0"
+
+[light]
+menu_covers_default = true
+
+[light.colors]
+background = "#ffffff"
+text = "#1c1c1e"
+accent_fill = "#0066cc"
+accent_text = "#005bb5"
+on_accent = "#ffffff"
+selection = "#0066cc"
+cover_border = "#d1d1d6"
+icon_tint = "#0066cc"
+
+[light.rendering]
+flat_selection = true
+flat_now_playing = true
+flat_icons = true
+
+[dark]
+menu_covers_default = true
+
+[dark.colors]
+background = "#0e0e10"
+text = "#f2f2f7"
+accent_fill = "#0a84ff"
+accent_text = "#409cff"
+on_accent = "#ffffff"
+selection = "#0a84ff"
+cover_border = "#2c2c2e"
+icon_tint = "#409cff"
+
+[dark.rendering]
+flat_selection = true
+flat_now_playing = true
+flat_icons = true
+
+[dark.derive]
+"Media_NowPlayingIcon_*Black_Image" = { kind = "invert" }
+"No_Content_Albums_Small_Image" = { kind = "alias", source = "Media_AlbumsProxy_Image" }
+"No_Content_AudioBooks_Small_Image" = { kind = "alias", source = "Media_AudioBooksProxy_Image" }
+"No_Content_MusicVideos_Small_Image" = { kind = "alias", source = "Media_MusicVideosProxy_Image" }
+"No_Content_Podcasts_Small_Image" = { kind = "alias", source = "Media_PodcastsProxy_Image" }
+"No_Content_TVShows_Small_Image" = { kind = "alias", source = "Media_TVShowsProxy_Image" }
+"No_Content_Videos_Small_Image" = { kind = "alias", source = "Media_VideosProxy_Image" }
+"NowPlaying_White_Pause_Image" = { kind = "alias", source = "NowPlaying_Black_Pause_Image" }
+"NowPlaying_White_Play_Image" = { kind = "alias", source = "NowPlaying_Black_Play_Image" }

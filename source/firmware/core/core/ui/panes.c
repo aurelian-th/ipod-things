@@ -27,6 +27,7 @@
 #include "ui/menus.h"
 #include "ui/resources.h"
 #include "ui/screens.h"
+#include "ui/settings_menu.h"
 #include "ui/templates.h"
 #include <stddef.h>
 
@@ -115,10 +116,13 @@ static const struct menu menus[] = {
 };
 #define MENUS (sizeof menus / sizeof menus[0])
 
-/* A shared layout built so far, one per menu and kind. */
+/* A shared layout built so far, one per menu, screen, and kind. Keeping a
+ * separate layout per screen ensures Settings and its category sub-screens do
+ * not share a layout id or `current` row across a screen pop transition. */
 struct pane {
     struct pane *next;
     uint8_t menu, kind;
+    uint32_t screen;  /* screen id owning this layout */
     uint32_t layout;  /* the layout's ids follow it */
     uint32_t current; /* item id of the row the pane shows */
     /* The stock row layout's SLst entry with the clone's id: every Layout
@@ -170,10 +174,10 @@ const char *core_panes_stock_handler(uint8_t root, const struct rv_menu_entry *e
                                           : NULL;
 }
 
-static struct pane *pane_of(const struct menu *m, uint32_t kind)
+static struct pane *pane_of(const struct menu *m, uint32_t screen, uint32_t kind)
 {
     for (struct pane *p = panes; p; p = p->next)
-        if (&menus[p->menu] == m && p->kind == kind)
+        if (&menus[p->menu] == m && p->screen == screen && p->kind == kind)
             return p;
     return NULL;
 }
@@ -335,7 +339,12 @@ static int picture_pane(uint32_t kind, uint32_t id, struct layout_clone *c,
 static uint8_t *definition_of(const struct menu *m, void *controller)
 {
     uint8_t *definition = (uint8_t *)controller + m->definition_offset;
-    return core_word_at(definition, ScreenDefinition_screen) == m->screen ? definition : NULL;
+    uint32_t screen = core_word_at(definition, ScreenDefinition_screen);
+    if (screen == m->screen)
+        return definition;
+    if (m->root == RV_MENU_SETTINGS && core_settings_menu_owns_screen(screen))
+        return definition;
+    return NULL;
 }
 
 /* A shared layout: the menu's stock row layout with its pane rebound for the
@@ -344,14 +353,14 @@ static uint8_t *definition_of(const struct menu *m, void *controller)
  * again to look the shown layout up, so a layout only a controller knows is
  * not enough. Its events are the stock layout's, read when Apple loads them,
  * so it stores none of its own. NULL when it cannot be built. */
-static struct pane *build(const struct menu *m, uint32_t kind, void *controller)
+static struct pane *build(const struct menu *m, uint32_t screen, uint32_t kind, void *controller)
 {
     uint32_t slst_bytes, entry_bytes, none = 0;
     /* A kind on another menu's row layout carries this menu's title in its
      * status bar; a menu whose status bar text binds no source (Main) cannot
      * have it. */
     uint32_t title = kinds[kind].layout ? title_source(m->stock) : 0;
-    const void *slst = stock(Resource_SLst, m->screen, &slst_bytes);
+    const void *slst = stock(Resource_SLst, screen, &slst_bytes);
     const uint8_t *entry = slst ? core_block_with_word(slst, 0, m->stock, &entry_bytes) : NULL;
     if (!entry || entry_bytes < ScreenLayoutEntry_bytes || (kinds[kind].layout && !title))
         return NULL;
@@ -392,13 +401,15 @@ static struct pane *build(const struct menu *m, uint32_t kind, void *controller)
     uint32_t begin = core_write_block_begin(&w, 0);
     core_write_bytes(&w, p->record, sizeof p->record);
     core_write_block_end(&w, begin);
-    core_resource_set(Resource_SLst, m->screen, scratch, w.at);
+    core_resource_set(Resource_SLst, screen, scratch, w.at);
     Heap_Free(scratch);
     /* Storing the SLst freed its previous copy, where every Layout the
      * controller on screen built at push keeps its record. The new copy keeps
      * the blocks at their offsets, so the records move to it. */
-    const uint8_t *fresh = stock(Resource_SLst, m->screen, &slst_bytes);
+    const uint8_t *fresh = stock(Resource_SLst, screen, &slst_bytes);
     uint8_t *definition = definition_of(m, controller);
+    if (definition && core_word_at(definition, ScreenDefinition_screen) != screen)
+        definition = NULL;
     struct core_block block;
     for (uint32_t i = 0; fresh && definition && core_block_at(fresh, i, &block); i++) {
         uint32_t layout_id = core_word_at(block.data, ScreenLayoutEntry_layout);
@@ -408,17 +419,50 @@ static struct pane *build(const struct menu *m, uint32_t kind, void *controller)
     }
     p->menu = (uint8_t)(m - menus);
     p->kind = (uint8_t)kind;
+    p->screen = screen;
     p->layout = id;
     p->next = panes;
     panes = p;
     return p;
 }
 
-/* The menu's layout of a kind, built on first use. */
-static struct pane *pane_for(const struct menu *m, uint32_t kind, void *controller)
+/* The menu screen's layout of a kind, built on first use. */
+static struct pane *pane_for(const struct menu *m, uint32_t screen, uint32_t kind, void *controller)
 {
-    struct pane *p = pane_of(m, kind);
-    return p ? p : build(m, kind, controller);
+    struct pane *p = pane_of(m, screen, kind);
+    return p ? p : build(m, screen, kind, controller);
+}
+
+/* Ensures `screen_id`'s SLst includes `p->record`, updating cached Layout
+ * record pointers on `definition` if SLst was replaced. */
+static int ensure_slst_has_pane(uint32_t screen_id, const struct pane *p, uint8_t *definition)
+{
+    uint32_t slst_bytes, entry_bytes;
+    const void *slst = stock(Resource_SLst, screen_id, &slst_bytes);
+    if (!slst)
+        return 0;
+    if (core_block_with_word(slst, 0, p->layout, &entry_bytes))
+        return 1;
+    uint8_t *scratch = Heap_AllocateZeroed(slst_bytes + 16);
+    if (!scratch)
+        return 0;
+    struct core_writer w = {scratch, 0};
+    core_write_word(&w, core_blocks_count(slst) + 1);
+    core_write_bytes(&w, (const uint8_t *)slst + 4, slst_bytes - 4);
+    uint32_t begin = core_write_block_begin(&w, 0);
+    core_write_bytes(&w, p->record, sizeof p->record);
+    core_write_block_end(&w, begin);
+    core_resource_set(Resource_SLst, screen_id, scratch, w.at);
+    Heap_Free(scratch);
+    const uint8_t *fresh = stock(Resource_SLst, screen_id, &slst_bytes);
+    struct core_block block;
+    for (uint32_t i = 0; fresh && definition && core_block_at(fresh, i, &block); i++) {
+        uint32_t layout_id = core_word_at(block.data, ScreenLayoutEntry_layout);
+        void **slot = UIntPointerMap_GetOrInsert(definition + ScreenDefinition_layout_cache, &layout_id);
+        if (*slot)
+            RV_FIELD(*slot, Layout_screen_list_record, const void *) = block.data;
+    }
+    return 1;
 }
 
 /* Adds the layout to the menu's running controller the way UI_LoadScreenLayouts
@@ -430,6 +474,9 @@ static int attach(const struct pane *p, void *controller)
 {
     uint8_t *definition = definition_of(&menus[p->menu], controller);
     if (!definition)
+        return 0;
+    uint32_t screen_id = core_word_at(definition, ScreenDefinition_screen);
+    if (!ensure_slst_has_pane(screen_id, p, definition))
         return 0;
     void **slot = UIntPointerMap_GetOrInsert(definition + ScreenDefinition_layout_cache, &p->layout);
     if (*slot)
@@ -493,15 +540,21 @@ static const void *clear_bitmap(void)
     return clear;
 }
 
+static const struct rv_bitmap default_settings_icon = {"extensions"};
+
 static const void *icon_box(void)
 {
     return ResourceService_GetBitmap(UI_GetResourceService(), RES_SettingsPreview_Background_Image);
 }
 
-/* The box behind an icon, or the transparent pixel for a row without one. */
+/* The box behind an icon. Never clear the shared Settings preview box on
+ * PANE_ICON rows without an icon (which would leave stock rows like Backlight
+ * missing their dark box until another iconed row restores it); fall back to
+ * the built-in extensions icon instead. */
 static const void *box_for(const struct rv_menu_entry *e, struct rv_extension_record *owner)
 {
-    return icon_of(e, owner) && !e->plain_icon ? icon_box() : clear_bitmap();
+    (void)owner;
+    return !e->plain_icon ? icon_box() : clear_bitmap();
 }
 
 /* The pane kind a decoded picture asks for by its size, -1 for none. */
@@ -523,9 +576,11 @@ void core_panes_show(uint8_t root, uint32_t item, void *controller)
         return;
     const void *picture = core_bitmap_picture(owner, icon_of(e, owner));
     int kind = picture ? kind_of(picture) : -1;
-    struct pane *p = kind >= 0 ? pane_for(m, (uint32_t)kind, controller) : NULL;
+    uint8_t *definition = definition_of(m, controller);
+    uint32_t screen = definition ? core_word_at(definition, ScreenDefinition_screen) : m->screen;
+    struct pane *p = kind >= 0 ? pane_for(m, screen, (uint32_t)kind, controller) : NULL;
     if (!p)
-        p = pane_for(m, m->kind, controller);
+        p = pane_for(m, screen, m->kind, controller);
     if (p)
         p->current = item;
     /* Each stock highlight handler records its pane's kind here and the
@@ -607,6 +662,8 @@ int core_panes_property(uint32_t type, uint32_t id, uint32_t out)
     if (role == PICTURE && type == Property_Bitmap) {
         const struct rv_bitmap *b = icon_of(e, owner);
         const void *picture = kind == PANE_ICON ? core_bitmap_icon(owner, b) : core_bitmap_picture(owner, b);
+        if (!picture && kind == PANE_ICON && !e->plain_icon)
+            picture = core_bitmap_icon(NULL, &default_settings_icon);
         if (picture && kind != PANE_ICON && kind_of(picture) != (int)kind)
             picture = NULL; /* the view would clip it: the caption stands alone */
         *(const void **)out = picture ? picture : clear_bitmap();

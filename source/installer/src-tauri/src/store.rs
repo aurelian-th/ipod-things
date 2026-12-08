@@ -104,7 +104,7 @@ pub fn collect_selected_downloads(
         let bytes = http_download_verified(&client, &ext.url, Some(&ext.sha256), &ext.id)
             .map_err(|e| e.to_string())?;
         items.push(DownloadItem {
-            destination: format!("/Revola/Extensions/{}.rvx", ext.id),
+            destination: format!("/Revision/Extensions/{}.rvx", ext.id),
             bytes,
         });
     }
@@ -117,7 +117,7 @@ pub fn collect_selected_downloads(
             let bytes = http_download_verified(&client, &file.url, Some(&file.sha256), &file.path)
                 .map_err(|e| e.to_string())?;
             items.push(DownloadItem {
-                destination: format!("/Revola/Games/{}/{}", game.folder, file.name),
+                destination: format!("/Revision/Games/{}/{}", game.folder, file.name),
                 bytes,
             });
         }
@@ -131,7 +131,7 @@ pub fn collect_selected_downloads(
             let bytes = http_download_verified(&client, &file.url, Some(&file.sha256), &file.path)
                 .map_err(|e| e.to_string())?;
             items.push(DownloadItem {
-                destination: format!("/Revola/Apps/{}/{}", app_item.folder, file.name),
+                destination: format!("/Revision/Apps/{}/{}", app_item.folder, file.name),
                 bytes,
             });
         }
@@ -222,8 +222,10 @@ fn load_or_reconstruct_osos(
     }
 
     if let Some(root) = ipod_root {
+        let revision_dir = resolve_ci_dir(root, "Revision");
         let revola_dir = resolve_ci_dir(root, "Revola");
         let candidates = [
+            resolve_ci_dir(&revision_dir, "Firmware").join("revision.bin"),
             resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin"),
             root.join("osos-cfw.bin"),
             root.join("revola.bin"),
@@ -242,7 +244,7 @@ fn load_or_reconstruct_osos(
     }
 
     Err(
-        "Decrypted Apple 2.0.5 firmware is not cached and could not be recovered from this iPod. Click 'Import osos.bin...' to choose a decrypted osos.bin (or existing revola.bin), or run DFU install once."
+        "Decrypted Apple 2.0.5 firmware is not cached and could not be recovered from this iPod. Click 'Import osos.bin...' to choose a decrypted osos.bin (or existing revision.bin), or run DFU install once."
             .into(),
     )
 }
@@ -361,6 +363,75 @@ pub async fn apply_store_changes(
     .map_err(|e| e.to_string())?
 }
 
+fn fetch_companion_recipe(catalog: &Catalog) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let comp_json_meta = catalog
+        .firmware
+        .files
+        .get("companion.json")
+        .ok_or("Catalog missing companion.json")?;
+    let comp_data_meta = catalog
+        .firmware
+        .files
+        .get("companion.data")
+        .ok_or("Catalog missing companion.data")?;
+    let client = build_http_client()?;
+    let comp_json = http_download_verified(
+        &client,
+        &comp_json_meta.url,
+        Some(&comp_json_meta.sha256),
+        "companion.json",
+    )
+    .map_err(|e| e.to_string())?;
+    let comp_data = http_download_verified(
+        &client,
+        &comp_data_meta.url,
+        Some(&comp_data_meta.sha256),
+        "companion.data",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok((comp_json, comp_data))
+}
+
+fn try_assemble_companion_from_cache(
+    app: &AppHandle,
+    catalog: &Catalog,
+    osos_bytes: &[u8],
+) -> Option<Vec<u8>> {
+    let data_dir = app.path().app_data_dir().ok()?;
+    let fw_dir = data_dir.join("firmware");
+    let ipsw_path = fw_dir.join("iPod_38.2.0.5.ipsw");
+    let aupd_path = fw_dir.join("aupd-2.0.5.bin");
+    if !ipsw_path.is_file() || !aupd_path.is_file() {
+        return None;
+    }
+    let backups = collect_nor_backups(&data_dir);
+    if backups.len() != 1 {
+        return None;
+    }
+    let nor_bytes = fs::read(&backups[0].path).ok()?;
+    let aupd_bytes = fs::read(&aupd_path).ok()?;
+    let ipsw = reprise_bundle::preparation::Ipsw::load(&ipsw_path).ok()?;
+    let prepared =
+        reprise_bundle::preparation::PreparedInputs::from_plaintext(&ipsw, osos_bytes, &aupd_bytes)
+            .ok()?;
+    let (comp_json, comp_data) = fetch_companion_recipe(catalog).ok()?;
+    let tmp = std::env::temp_dir().join(format!(
+        "revisionos-companion-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&tmp);
+    prepared.write(&tmp).ok()?;
+    let assembled = reprise_bundle::assembly::assemble_local_companion(
+        &comp_json,
+        &comp_data,
+        &tmp,
+        &nor_bytes,
+    )
+    .ok();
+    let _ = fs::remove_dir_all(&tmp);
+    assembled
+}
+
 #[tauri::command]
 pub async fn disk_mode_upgrade_firmware(
     app: AppHandle,
@@ -407,19 +478,25 @@ pub async fn disk_mode_upgrade_firmware(
         let osos_bytes = load_or_reconstruct_osos(&app, Some(Path::new(&root)), &fw_json)?;
 
         check_cancel()?;
-        emit("assemble", "Assembling RevisionOS revola.bin (~10 MiB)...", 3);
+        emit("assemble", "Assembling RevisionOS revision.bin (~10 MiB)...", 3);
         let mut inputs = BTreeMap::new();
         inputs.insert("osos".to_string(), osos_bytes.as_slice());
-        let revola_bin =
+        let revision_bin =
             assemble_recipe(&fw_json, &fw_data, &inputs).map_err(|e| e.to_string())?;
+        let loader_bin = try_assemble_companion_from_cache(&app, &catalog, &osos_bytes);
 
         check_cancel()?;
         emit(
             "write",
-            "Writing /Revola/Firmware/revola.bin to iPod and verifying checksums...",
+            if loader_bin.is_some() {
+                "Writing /Revision/Firmware/revision.bin and loader.bin to iPod..."
+            } else {
+                "Writing /Revision/Firmware/revision.bin to iPod and verifying checksums..."
+            },
             4,
         );
-        core_upgrade_firmware(Path::new(&root), &revola_bin, None).map_err(|e| e.to_string())?;
+        core_upgrade_firmware(Path::new(&root), &revision_bin, loader_bin.as_deref())
+            .map_err(|e| e.to_string())?;
         emit("complete", "Core firmware update complete.", 5);
         Ok(())
     })
@@ -437,7 +514,7 @@ pub async fn import_decrypted_osos(
         let Some(file) = app
             .dialog()
             .file()
-            .set_title("Choose decrypted Apple 2.0.5 firmware (osos.bin or revola.bin)")
+            .set_title("Choose decrypted Apple 2.0.5 firmware (osos.bin or revision.bin)")
             .add_filter("Firmware binary", &["bin"])
             .blocking_pick_file()
         else {
@@ -464,7 +541,7 @@ pub async fn import_decrypted_osos(
         .map_err(|e| e.to_string())?;
         let osos = validate_or_reconstruct_osos(&fw_json, &bytes).map_err(|e| {
             format!(
-                "Selected file is neither Apple 2.0.5 osos.bin nor a recoverable RevisionOS revola.bin: {e}"
+                "Selected file is neither Apple 2.0.5 osos.bin nor a recoverable RevisionOS revision.bin: {e}"
             )
         })?;
         cache_osos_bytes(&app, &osos)?;

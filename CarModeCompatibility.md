@@ -8,6 +8,7 @@ Compatibility status for the Car Audio (`iap2.rvx`) extension on RevisionOS. See
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2023 Škoda Kodiaq | VW Group MIB3 | `v0.3.1` / `v1.0.0+` | USB-C to 30-pin | 5,070 tracks | 44.1 kHz USB digital audio, library and playlist sync, album artwork up to 512 KiB, live progress and scrubbing, steering-wheel controls |
 | Dodge Ram | Stellantis UConnect 4 (Panasonic hardware) | `v1.2.0` | USB-A to 30-pin (`USB 2`) | 689 tracks | 44.1 kHz USB digital audio, metadata, album artwork, shuffle and transport controls |
+| 2023 Honda CR-V Hybrid | Factory USB audio | `v1.2.0+` | USB to 30-pin | Community library | Verified working via live vehicle testing |
 
 ### Notes on verified systems
 
@@ -20,11 +21,16 @@ These vehicles and head units are actively being tested or awaiting live diagnos
 
 | Vehicle / brand | System / head unit | Status | Notes |
 | :--- | :--- | :--- | :--- |
+| Mercedes-Benz GLC 300 (2019) | Mercedes-Benz NTG5 | Ready for `v1.3.0` re-test | `v1.3.0` added USB 2.10 + BOS descriptor support for NTG5; awaiting `diag.txt` capture |
+| Ford vehicles | Ford Sync 4 | Ready for `v1.3.0` re-test | `v1.3.0` added selectable USB Identity (`iPhone 0x12a8` and `Car Only`); awaiting `diag.txt` capture |
+| Subaru Forester (2022) | Factory 8" head unit (CarPlay) | Ready for `v1.3.0` re-test | `v1.2.1` added multi-EA `SYN` + `RST\|ACK` support; awaiting `diag.txt` capture |
+| Subaru Crosstrek (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
+| Toyota GR86 (2023) | Factory USB audio (BRZ platform) | In testing | Awaiting `diag.txt` capture |
+| Toyota Highlander (2023) | Factory head unit (CarPlay) | In testing | Charges only on pre-`v1.3.0`; awaiting `v1.3.0` USB Identity test and `diag.txt` |
+| Honda Civic (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
 | Suzuki Jimny (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
-| Mercedes-Benz GLC 300 (2019) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
-| Honda (including Civic) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
 | Alpine | Aftermarket USB head units | In testing | Awaiting `diag.txt` capture |
-| Toyota | Factory USB audio | In testing | Awaiting `diag.txt` capture |
+| Kenwood | Aftermarket USB head units | In testing | Awaiting `diag.txt` capture |
 | Stellantis vehicles | UConnect 5 | In testing | Awaiting live hardware verification |
 
 ## Choosing between iAP2 and iAP1
@@ -37,7 +43,7 @@ These vehicles and head units are actively being tested or awaiting live diagnos
 
 If a head unit works or fails to connect, open an issue in this repository and include your vehicle model, year, infotainment system name, and `diag.txt` log:
 
-1. On the iPod, open **Settings > Car Audio > Diagnostics** and set it to **On**.
+1. On the iPod, open **Settings > Audio & Playback > Car Audio > Diagnostics** and set it to **On**.
 2. Plug the iPod into the car's USB media port and wait 15 to 20 seconds (or start playback if it connects).
-3. You can inspect live counters under **Settings > Car Audio > View Diagnostics**.
-4. Connect the iPod to a computer and upload `/Revola/Data/Extensions/iap2/diag.txt`.
+3. You can inspect live counters under **Settings > Audio & Playback > Car Audio > View Diagnostics**.
+4. Connect the iPod to a computer and upload `/Revision/Data/Extensions/iap2/diag.txt`.

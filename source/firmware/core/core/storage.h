@@ -8,4 +8,7 @@
  * ATA IDENTIFY, ATA_Identify) is empty. */
 int core_storage_is_flash(const uint16_t *identify);
 
+/* Effective storage mode after applying CORE_KEY_STORAGE_MODE (Auto, Flash, HDD). */
+int core_storage_effective_is_flash(const uint16_t *identify);
+
 #endif

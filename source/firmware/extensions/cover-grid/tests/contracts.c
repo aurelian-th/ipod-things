@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int failures;
 
@@ -162,6 +163,67 @@ static void test_scrollbar(void)
     }
 }
 
+static void test_scale_all_sizes(void)
+{
+    static const int sizes[] = {61, 69, 77, 87, 103, 115, 128};
+    uint16_t src[SCALE_SOURCE * SCALE_SOURCE];
+    uint16_t out[SCALE_MAX];
+    for (int i = 0; i < SCALE_SOURCE * SCALE_SOURCE; i++)
+        src[i] = 0xf81fu;
+    for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        int size = sizes[s];
+        struct scale sc;
+        scale_init(&sc, size);
+        for (int y = 0; y < size; y++) {
+            scale_row(out, &sc, (const uint8_t *)src, SCALE_SOURCE * 2, y, 0, size);
+            for (int x = 0; x < size; x++)
+                if (out[x] != 0xf81fu) {
+                    printf("scale(%d) pixel (%d,%d) = 0x%04x, expected 0xf81f\n", size, x, y,
+                           out[x]);
+                    failures++;
+                    return;
+                }
+        }
+    }
+}
+
+static void test_modal_helpers(void)
+{
+    struct modal_rect r1 = modal_layout_for(320, 220, 1);
+    CHECK(r1.visible_rows == 1);
+    CHECK(r1.x == MODAL_MARGIN_X && r1.w == 320 - 2 * MODAL_MARGIN_X);
+    CHECK(r1.y > 0 && r1.y + r1.h < 220);
+
+    struct modal_rect r12 = modal_layout_for(320, 220, 12);
+    CHECK(r12.visible_rows == MODAL_MAX_ROWS);
+    CHECK(r12.y > 0 && r12.y + r12.h < 220);
+    CHECK(r12.h > r1.h);
+
+    /* Scroll window stays in bounds and tracks selection. */
+    int top = 0;
+    for (int sel = 0; sel < 15; sel++) {
+        top = modal_top_row(top, sel, 15, MODAL_MAX_ROWS);
+        CHECK(sel >= top && sel < top + MODAL_MAX_ROWS);
+        CHECK(top >= 0 && top <= 15 - MODAL_MAX_ROWS);
+    }
+    for (int sel = 14; sel >= 0; sel--) {
+        top = modal_top_row(top, sel, 15, MODAL_MAX_ROWS);
+        CHECK(sel >= top && sel < top + MODAL_MAX_ROWS);
+    }
+    CHECK(top == 0);
+    CHECK(modal_top_row(3, 1, 4, MODAL_MAX_ROWS) == 0);
+
+    char dur[12];
+    modal_format_duration(0, dur);
+    CHECK(dur[0] == '\0');
+    modal_format_duration(222400u, dur);
+    CHECK(strcmp(dur, "3:42") == 0);
+    modal_format_duration(605000u, dur);
+    CHECK(strcmp(dur, "10:05") == 0);
+    modal_format_duration(3725000u, dur);
+    CHECK(strcmp(dur, "1:02:05") == 0);
+}
+
 int main(void)
 {
     test_scale();
@@ -169,6 +231,8 @@ int main(void)
     test_cell();
     test_lift_origin();
     test_scrollbar();
+    test_scale_all_sizes();
+    test_modal_helpers();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;

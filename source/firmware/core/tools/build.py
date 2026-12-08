@@ -97,7 +97,7 @@ def build_firmware(config, out, inputs, build, recipe_only=False, selftest=False
     )
     files = recipe.save(out, "firmware")
     if not recipe_only:
-        assemble(config, files, out / "revola.bin", inputs)
+        assemble(config, files, out / "revision.bin", inputs)
 
 
 def build_apple(config, out, inputs, recipe_only=False, nor=None):
@@ -186,9 +186,9 @@ def build_examples(config, out):
 
 def build_sdk(config, out, version):
     sdk = stage_sdk(config, config.work / "sdk")
-    archive = out / f"revola-sdk-{version}.tar.gz"
+    archive = out / f"revision-sdk-{version}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
-        tar.add(sdk, arcname=f"revola-sdk-{version}")
+        tar.add(sdk, arcname=f"revision-sdk-{version}")
     print(f"Built SDK: {archive}", flush=True)
 
 

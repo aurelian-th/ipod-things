@@ -15,7 +15,7 @@ manifest.toml:
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     type = "audio"               # optional: audio, customization, media, utility, connectivity, developer
     note = "Adapted from X"      # optional: one line under the version, shown to listeners
-    content = "Themes"           # optional: a folder under /Revola/ the extension reads, or a
+    content = "Themes"           # optional: a folder under /Revision/ the extension reads, or a
                                  # list of them; [A-Z][a-z0-9]{1,15}. One owner per folder: a
                                  # second enabled extension naming it does not load
 

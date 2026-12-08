@@ -6,7 +6,7 @@ main_ARM_SOURCES := flac_reader.c flac_decoder.c rbflac.c rbflac_arm.S rbfir.c r
 OUT ?= build
 
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 
 include $(SDK)/rv.mk

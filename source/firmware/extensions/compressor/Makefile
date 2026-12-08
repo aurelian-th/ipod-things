@@ -7,7 +7,7 @@ main_SOURCES := main.c curve.c design.c
 main_ARM_SOURCES := compressor.c
 editor_SOURCES := editor.c labels.c curve.c
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

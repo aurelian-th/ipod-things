@@ -17,6 +17,7 @@
 
 #define KEY_PROTOCOL_MODE 4
 #define KEY_DIAG_LOGGING  5
+#define KEY_USB_IDENTITY  6
 #ifdef __arm__
 #include "artwork.h"
 #include "native_tx.h"
@@ -38,6 +39,7 @@ static volatile uint8_t stopping;
 
 #ifdef __arm__
 static struct iap2_native_tx native_tx;
+static struct iap2_native_tx_stats native_tx_stats;
 static struct iap2_session ctrl_session;
 static uintptr_t blocked_hid;
 static uint8_t tx_hooks_bound;
@@ -562,6 +564,9 @@ static void usb_publish_state(void) {
     diag_state.shared_rx_stats = rx_tap.stats;
     diag_state.shared_link_summary = rx_tap.summary;
     diag_state.shared_session_summary = ctrl_session.summary;
+    diag_state.tx_ep_sub_count = native_tx_stats.sub_count;
+    diag_state.tx_ep_ok_count = native_tx_stats.ok_count;
+    diag_state.tx_ep_err_count = native_tx_stats.err_count;
     diag_sample_audio_fields_locked();
     if (!native_tx.held)
       diag_state.tx_active = 0U;
@@ -923,7 +928,8 @@ static uint32_t on_hid_activate(uint8_t *hid, uint32_t high_speed,
     }
     iap2_session_reset(&ctrl_session);
     iap2_session_mark_media_pending(&ctrl_session);
-    if (iap2_native_tx_open(&native_tx, api, self, &rx_tap.link, hid)) {
+    if (iap2_native_tx_open(&native_tx, api, self, &rx_tap.link, hid,
+                            &native_tx_stats)) {
       prime_digital_audio(DigitalAudio_DefaultRate);
       irq = api->irq_save();
       if (!stopping) {
@@ -937,6 +943,8 @@ static uint32_t on_hid_activate(uint8_t *hid, uint32_t high_speed,
       if (blocked_hid == (uintptr_t)hid)
         blocked_hid = 0U;
       diag_state.tx_active = 0U;
+      if (!stopping)
+        diag_state.tx_open_fail_count++;
       api->irq_restore(irq);
     }
   } else if (arm_block) {
@@ -1209,6 +1217,133 @@ static void *on_vendor_device_read(uint8_t *usb, uint32_t *inout_length,
                                            0, 0, 0, 0);
 }
 
+/* USB_DispatchControlRead standard device read call site on USBDeviceTask:
+ * (usb, inout_length) -> buffer pointer or NULL to stall.
+ * In iAP2 mode, advertise bcdUSB 2.10 with a USB 2.0 Extension BOS descriptor
+ * (LPM=0) so head units like Mercedes NTG5 accept the device as iAP2-capable,
+ * and optionally present an iPhone USB identity (PID 0x12a8, "iPhone") for
+ * head units like Ford Sync 4 that ignore legacy iPod Classic PID 0x1261. */
+static const uint8_t usb_bos_descriptor[12] = {
+    0x05U, 0x0FU, 0x0CU, 0x00U, 0x01U, /* BOS header: wTotalLength=12, 1 cap */
+    0x07U, 0x10U, 0x02U, 0x00U, 0x00U, 0x00U, 0x00U, /* USB 2.0 Ext, LPM=0 */
+};
+
+static const uint8_t usb_iphone_product_string[14] = {
+    14U, 0x03U, 'i', 0U, 'P', 0U, 'h', 0U, 'o', 0U, 'n', 0U, 'e', 0U,
+};
+
+static void patch_device_descriptor(uint8_t *buf, uint32_t ret_len,
+                                    uint8_t usb_id) {
+  if (buf == NULL)
+    return;
+  if (ret_len >= 4U) {
+    /* bcdUSB = 2.10 (0x0210 LE) to match iPhone/iPad and enable BOS queries. */
+    buf[2] = 0x10U;
+    buf[3] = 0x02U;
+  }
+  if (usb_id != IAP2_USB_ID_IPOD) {
+    if (ret_len >= 12U) {
+      /* idProduct = 0x12a8 (iPhone). */
+      buf[10] = 0xA8U;
+      buf[11] = 0x12U;
+    }
+    if (ret_len >= 14U) {
+      /* bcdDevice = 0x0701. */
+      buf[12] = 0x01U;
+      buf[13] = 0x07U;
+    }
+  }
+}
+
+static void *on_standard_device_read(uint8_t *usb, uint32_t *inout_length,
+                                     const void *next) {
+  if (!usb || !inout_length) {
+    return (void *)(uintptr_t)api->hook_next(next, RV_HOOK_ARG(usb),
+                                             RV_HOOK_ARG(inout_length),
+                                             0, 0, 0, 0);
+  }
+
+  uint8_t req_type = usb[USBDevice_request_type];
+  uint8_t b_req = usb[USBDevice_request];
+  uint16_t w_val = read_le16(usb + USBDevice_value);
+  uint8_t desc_type = (uint8_t)(w_val >> 8);
+  uint8_t desc_idx = (uint8_t)(w_val & 0xFFU);
+  uint32_t orig_len = *inout_length;
+
+  uint32_t irq = api->irq_save();
+  uint8_t is_iap2 = (!stopping && diag_state.protocol_mode == IAP2_MODE_IAP2)
+                        ? 1U
+                        : 0U;
+  uint8_t usb_id = (!stopping) ? diag_state.usb_identity : IAP2_USB_ID_IPOD;
+  if (!stopping && req_type == 0x80U && b_req == 0x06U) {
+    if (desc_type == 0x01U)
+      diag_state.usb_desc_dev_count++;
+    else if (desc_type == 0x02U)
+      diag_state.usb_desc_cfg_count++;
+    else if (desc_type == 0x03U)
+      diag_state.usb_desc_str_count++;
+    else if (desc_type == 0x0FU)
+      diag_state.usb_desc_bos_count++;
+  }
+  api->irq_restore(irq);
+
+  if (is_iap2 && req_type == 0x80U && b_req == 0x06U) {
+    if (desc_type == 0x0FU) {
+      uint8_t *ep0_buf = NULL;
+      copy_bytes((uint8_t *)&ep0_buf, usb + USBDevice_ep0_buffer,
+                 sizeof(ep0_buf));
+      if (ep0_buf != NULL) {
+        uint32_t n = (orig_len > sizeof(usb_bos_descriptor))
+                         ? (uint32_t)sizeof(usb_bos_descriptor)
+                         : orig_len;
+        copy_bytes(ep0_buf, usb_bos_descriptor, n);
+        *inout_length = n;
+        return ep0_buf;
+      }
+    } else if (desc_type == 0x03U && desc_idx == 2U &&
+               usb_id != IAP2_USB_ID_IPOD) {
+      uint8_t *ep0_buf = NULL;
+      copy_bytes((uint8_t *)&ep0_buf, usb + USBDevice_ep0_buffer,
+                 sizeof(ep0_buf));
+      if (ep0_buf != NULL) {
+        uint32_t n = (orig_len > sizeof(usb_iphone_product_string))
+                         ? (uint32_t)sizeof(usb_iphone_product_string)
+                         : orig_len;
+        copy_bytes(ep0_buf, usb_iphone_product_string, n);
+        *inout_length = n;
+        return ep0_buf;
+      }
+    }
+  }
+
+  uint8_t *buf = (uint8_t *)(uintptr_t)api->hook_next(
+      next, RV_HOOK_ARG(usb), RV_HOOK_ARG(inout_length), 0, 0, 0, 0);
+
+  if (is_iap2 && buf != NULL && req_type == 0x80U && b_req == 0x06U &&
+      desc_type == 0x01U) {
+    patch_device_descriptor(buf, *inout_length, usb_id);
+  }
+
+  return buf;
+}
+
+/* USBDeviceTask_Run configuration order call site on USBDeviceTask:
+ * (usb, accessory_mode) -> 0 on success.
+ * In iAP2 Car Only identity mode, force accessory_mode=1 so Audio+HID is
+ * exposed as Configuration 1 with no Mass Storage configuration. */
+static uint32_t on_select_config_order(void *usb, uint32_t accessory_mode,
+                                       const void *next) {
+  uint32_t irq = api->irq_save();
+  uint8_t force_acc = (!stopping && diag_state.protocol_mode == IAP2_MODE_IAP2 &&
+                       diag_state.usb_identity == IAP2_USB_ID_CAR_ONLY)
+                          ? 1U
+                          : 0U;
+  api->irq_restore(irq);
+
+  return api->hook_next(next, RV_HOOK_ARG(usb),
+                        force_acc ? 1U : accessory_mode, 0, 0, 0, 0);
+}
+
 /* USB_HandleSetupPacket no-data dispatch call site on USBDeviceTask:
  * Passively log standard USB enumeration requests (SET_ADDRESS,
  * SET_CONFIGURATION, SET_INTERFACE) and vendor OUT requests (0x40 charge
@@ -1224,6 +1359,10 @@ static uint32_t on_no_data_request(uint8_t *usb, const void *next) {
       if ((req_type & 0x60U) == 0x00U) {
         if (req_type == 0x00U && b_req == 0x05U) {
           diag_state.usb_set_addr_count++;
+#ifdef __arm__
+          if (diag_state.diag_logging)
+            diag_force_flush = 1U;
+#endif
         } else if (req_type == 0x00U && b_req == 0x09U) {
           diag_state.usb_set_cfg_count++;
           if (diag_state.usb_cfg_hist_len < 8U) {
@@ -1278,6 +1417,13 @@ static const char *pane_protocol_caption(const struct rv_context *ctx) {
   struct iap2_diag_snapshot snap;
   read_ui_snapshot(&snap);
   return iap2_ui_protocol_caption(&snap);
+}
+
+static const char *pane_identity_caption(const struct rv_context *ctx) {
+  (void)ctx;
+  struct iap2_diag_snapshot snap;
+  read_ui_snapshot(&snap);
+  return iap2_ui_identity_caption(&snap);
 }
 
 static const char *row_car_status_text(const struct rv_context *ctx) {
@@ -2623,6 +2769,7 @@ static void unbind_tx_hooks(void) {
 
 static const struct rv_row car_rows[] = {
     RV_ROW_SETTING("Protocol", KEY_PROTOCOL_MODE),
+    RV_ROW_SETTING("USB Identity", KEY_USB_IDENTITY),
     RV_ROW_INFO("Status", row_car_status_text),
     RV_ROW_SETTING("Diagnostics", KEY_DIAG_LOGGING),
     RV_ROW_PUSH("View Diagnostics", "car_diag"),
@@ -2631,6 +2778,8 @@ static const struct rv_row car_rows[] = {
 
 static const struct rv_pane car_panes[] = {
     {.caption_text = pane_protocol_caption,
+     .bitmap = RV_BITMAP("settings-car")},
+    {.caption_text = pane_identity_caption,
      .bitmap = RV_BITMAP("settings-car")},
     {.caption_text = pane_status_caption, .bitmap = RV_BITMAP("settings-car")},
     {.caption_text = pane_diag_caption, .bitmap = RV_BITMAP("settings-car")},
@@ -2649,9 +2798,13 @@ static const struct rv_row diag_rows[] = {
 
 static const char *const about_paragraphs[] = {
     "Choose how your iPod talks to car stereos and docks over USB.",
-    "iAP2 (Newer Cars): Works with modern head units like MIB3 and UConnect 4. "
-    "Supports USB digital audio, full library browsing, album artwork, and "
-    "steering wheel controls.",
+    "iAP2 (Newer Cars): Works with modern head units like MIB3, UConnect 4, "
+    "Honda, and Mercedes-Benz. Supports USB digital audio, full library "
+    "browsing, album artwork, and steering wheel controls.",
+    "USB Identity (iAP2 only): Keep iPod for normal PC/Mac sync and most cars. "
+    "Use iPhone (0x12a8) or Car Only (Audio+HID on Config 1, no disk) for head "
+    "units like Ford Sync 4 that ignore iPod Classic. Switch back to iPod to "
+    "sync on a computer.",
     "iAP1 (Older Cars): Uses Apple's classic accessory protocol for older "
     "30-pin car stereos, speaker docks, and legacy cables.",
     "If your iPod is currently plugged in, unplug and reconnect the USB cable "
@@ -2673,6 +2826,7 @@ static const struct rv_menu_entry entries[] = {
 
 static const char *const protocol_labels[] = {"iAP1", "iAP2"};
 static const char *const diag_labels[] = {"Off", "On"};
+static const char *const identity_labels[] = {"iPod", "iPhone", "Car Only"};
 static const struct rv_setting settings[] = {
     {
         .key = KEY_PROTOCOL_MODE,
@@ -2696,6 +2850,17 @@ static const struct rv_setting settings[] = {
         .labels = diag_labels,
         .label_count = RV_COUNT(diag_labels),
     },
+    {
+        .key = KEY_USB_IDENTITY,
+        .type = RV_SETTING_TYPE_INT,
+        .style = RV_SETTING_STYLE_NONE,
+        .fallback = IAP2_USB_ID_IPOD,
+        .minimum = IAP2_USB_ID_IPOD,
+        .maximum = IAP2_USB_ID_CAR_ONLY,
+        .label = "USB Identity",
+        .labels = identity_labels,
+        .label_count = RV_COUNT(identity_labels),
+    },
 };
 
 static const struct rv_hook hooks[] = {
@@ -2706,12 +2871,26 @@ static const struct rv_hook hooks[] = {
     RV_HOOK_FILTER(RV_SITE_USB_HandleVendorDeviceRead_call,
                    on_vendor_device_read),
     RV_HOOK_FILTER(RV_SITE_USB_DispatchNoDataRequest_call, on_no_data_request),
+    RV_HOOK_FILTER(RV_SITE_USB_HandleStandardDeviceRead_call,
+                   on_standard_device_read),
+    RV_HOOK_FILTER(RV_SITE_USBDeviceTask_SelectConfigurationOrder_call,
+                   on_select_config_order),
 };
 
 static void on_setting_changed(uint16_t key) {
   if (key != KEY_PROTOCOL_MODE && key != KEY_DIAG_LOGGING &&
-      key != RV_SETTING_KEY_ALL)
+      key != KEY_USB_IDENTITY && key != RV_SETTING_KEY_ALL)
     return;
+
+  if (key == KEY_USB_IDENTITY || key == RV_SETTING_KEY_ALL) {
+    int id = api->setting_int(self, KEY_USB_IDENTITY);
+    if (id < IAP2_USB_ID_IPOD || id > IAP2_USB_ID_CAR_ONLY)
+      id = IAP2_USB_ID_IPOD;
+    uint32_t irq = api->irq_save();
+    if (!stopping)
+      diag_state.usb_identity = (uint8_t)id;
+    api->irq_restore(irq);
+  }
 
   if (key == KEY_DIAG_LOGGING || key == RV_SETTING_KEY_ALL) {
     uint8_t log_on = (api->setting_int(self, KEY_DIAG_LOGGING) != 0) ? 1U : 0U;
@@ -2846,6 +3025,7 @@ const struct rv_descriptor *rv_module_entry(const struct rv_api *core,
   iap2_diag_init(&diag_state);
   iap2_rx_tap_init(&rx_tap);
 #ifdef __arm__
+  memset(&native_tx_stats, 0, sizeof(native_tx_stats));
   digital_audio_primed = 0U;
   usb_audio_route_wanted = 0U;
   usb_audio_route_applied = 0U;

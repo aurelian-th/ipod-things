@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Extension loader. Each extension is one file /Revola/Extensions/<id>.rvx holding
+/* Extension loader. Each extension is one file /Revision/Extensions/<id>.rvx holding
  * its manifest, modules and assets (loader/rvx.h). At boot the enabled ones are
  * read into the Apple heap, relocated in place and entered through the rv_api
  * table; their descriptor's hooks are bound in order and a collision unloads the
@@ -40,9 +40,10 @@
 #include "ui/format.h"
 #include "ui/panes.h"
 #include "storage.h"
+#include "coverflow_fast.h"
 #include <stddef.h>
 
-#define ROOT "/Revola/Extensions"
+#define ROOT "/Revision/Extensions"
 #define SUFFIX ".rvx"
 #define MANIFEST_MAGIC 0x464d5652u /* RVMF */
 #define MANIFEST_VERSION 3
@@ -65,7 +66,7 @@ static uint8_t chosen_preload_limit(void)
     int32_t mode = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_OPTIMIZE,
                                          CORE_OPTIMIZE_AUTO);
     if (mode == CORE_OPTIMIZE_AUTO)
-        mode = core_storage_is_flash(ATA_Identify) ? CORE_OPTIMIZE_MEMORY
+        mode = core_storage_effective_is_flash(ATA_Identify) ? CORE_OPTIMIZE_MEMORY
                                                    : CORE_OPTIMIZE_PERFORMANCE;
     return mode == CORE_OPTIMIZE_PERFORMANCE ? RVX_PRELOAD_OPTIONAL : RVX_PRELOAD_ALWAYS;
 }
@@ -1153,6 +1154,27 @@ static const void *api_module_service(rv_extension_handle self, uint32_t module)
     return record->modules[module].descriptor->service;
 }
 
+static const void *api_extension_service(const char *id)
+{
+    if (!id || !*id)
+        return NULL;
+    for (struct rv_extension_record *r = core_extensions; r; r = r->next) {
+        if (!r->manifest || r->unloading || !r->module_count || !r->modules[0].loaded ||
+            !r->modules[0].descriptor)
+            continue;
+        const struct manifest_header *header = (const struct manifest_header *)r->manifest;
+        if (same_name(text(r, header->text[CORE_MANIFEST_ID]), id))
+            return r->modules[0].descriptor->service;
+    }
+    return NULL;
+}
+
+static int api_coverflow_set_bg_painter(rv_extension_handle self, rv_coverflow_bg_fn painter)
+{
+    struct rv_extension_record *record = valid_handle(self);
+    return record ? core_coverflow_fast_set_bg_painter(record, painter) : RV_BAD_ARGUMENT;
+}
+
 static void api_module_unload(rv_extension_handle self, uint32_t module)
 {
     struct rv_extension_record *record = valid_handle(self);
@@ -1521,6 +1543,8 @@ static const struct rv_api api = {
     .firmware_open = api_firmware_open,
     .extension_hold = api_extension_hold,
     .extension_release = api_extension_release,
+    .extension_service = api_extension_service,
+    .coverflow_set_bg_painter = api_coverflow_set_bg_painter,
 };
 
 /* Modules */
@@ -1745,6 +1769,7 @@ static void unload_module(struct rv_extension_record *record, uint32_t index)
     }
     module->descriptor = NULL;
     if (index == 0) {
+        core_coverflow_fast_release_bg_painter(record);
         release_raw_sites(record);
         core_bitmaps_release(record);
         drop_preloaded(record);

@@ -3,6 +3,7 @@
 /* What kind of disk the iPod has, from its ATA IDENTIFY data. */
 
 #include "storage.h"
+#include "settings.h"
 
 enum {
     ID_CONFIG = 0,
@@ -83,4 +84,15 @@ int core_storage_is_flash(const uint16_t *identify)
     if (contains(model, "iFlash"))
         return 1;
     return !hard_disk_model(model);
+}
+
+int core_storage_effective_is_flash(const uint16_t *identify)
+{
+    int32_t mode = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_STORAGE_MODE,
+                                         CORE_STORAGE_AUTO);
+    if (mode == CORE_STORAGE_FLASH)
+        return 1;
+    if (mode == CORE_STORAGE_HDD)
+        return 0;
+    return core_storage_is_flash(identify);
 }

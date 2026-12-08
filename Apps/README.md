@@ -11,9 +11,9 @@ Prebuilt `.eapp` utilities ready to copy onto an iPod Classic running RevisionOS
 ## Installation
 
 1. Connect the iPod to your computer and open its storage root.
-2. Copy the `dice/` folder into `/Revola/Apps/dice/`.
+2. Copy the `dice/` folder into `/Revision/Apps/dice/` (or `/Revola/Apps/dice/` on RevolaOS).
 3. Safely eject and unplug the iPod.
-4. Make sure `homebrew.rvx` is enabled under **Settings > Extensions**.
+4. Make sure `homebrew.rvx` (`v0.2.0` or newer) is enabled under **Settings > Utilities > Extensions**.
 5. Open **Extras > Apps** and launch **Dice**.
 
 ## Controls (Dice)

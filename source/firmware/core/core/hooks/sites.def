@@ -878,3 +878,53 @@ SITE(File_SeekLegacyHandle64_entry, SITE_File_SeekLegacyHandle64_entry, ENTRY,
      REPLAY(File_SeekLegacyHandle64_entry), 0xe92d43f8, 0xe1a04000, 1, 4 | STACK(1), 0)
 SITE(FileHandle_Read_entry, SITE_FileHandle_Read_entry, ENTRY,
      REPLAY(FileHandle_Read_entry), 0xe92d47f0, 0xe24dd020, 1, 4 | STACK(1), 0)
+
+/* EP0 standard device-to-host requests (bmRequestType 0x80, including GET_DESCRIPTOR),
+ * on USBDeviceTask: (usb, &length) -> buffer pointer or NULL to stall. */
+SITE(USB_HandleStandardDeviceRead_call, SITE_USB_HandleStandardDeviceRead_call, CALL,
+     ADDR_USB_HandleStandardDeviceRead,
+     BL(SITE_USB_HandleStandardDeviceRead_call, ADDR_USB_HandleStandardDeviceRead), 0, 1, 2, 0)
+/* USB configuration order selection on USBDeviceTask before enumeration:
+ * (usb, accessory_mode) -> 0 on success. accessory_mode=1 exposes Audio+HID as config 1 only. */
+SITE(USBDeviceTask_SelectConfigurationOrder_call, SITE_USBDeviceTask_SelectConfigurationOrder_call,
+     CALL, ADDR_USB_SelectConfigurationOrder,
+     BL(SITE_USBDeviceTask_SelectConfigurationOrder_call, ADDR_USB_SelectConfigurationOrder),
+     0, 1, 2, 0)
+
+/* UI main loop frame timer restart (timer), animation tick (manager, now_ms),
+ * and display 0 layer commit (display), called once per frame on UITask_Main. */
+SITE(UI_FrameTimerStart_call, SITE_UI_FrameTimerStart_call, CALL, ADDR_Timer_Start,
+     BL(SITE_UI_FrameTimerStart_call, ADDR_Timer_Start), 0, 1, 1, 0)
+SITE(UI_AnimationTick_call, SITE_UI_AnimationTick_call, CALL, ADDR_AnimationManager_Tick,
+     BL(SITE_UI_AnimationTick_call, ADDR_AnimationManager_Tick), 0, 1, 2, 0)
+SITE(UI_DisplayCommit_call, SITE_UI_DisplayCommit_call, CALL, ADDR_Display_CommitLayers,
+     BL(SITE_UI_DisplayCommit_call, ADDR_Display_CommitLayers), 0, 1, 1, 0)
+
+/* Cover Flow frame render (view), synchronous artwork load (view, cover), and
+ * cover animation start (anim, start_ms, duration_ms, flags, s0, s1). */
+SITE(CoverFlowView_RenderFrame_entry, SITE_CoverFlowView_RenderFrame_entry, ENTRY,
+     REPLAY(CoverFlowView_RenderFrame_entry), 0xe92d4010, 0xe1a04000, 1, 1, 0)
+SITE(CoverFlowView_LoadCoverArtwork_entry, SITE_CoverFlowView_LoadCoverArtwork_entry, ENTRY,
+     REPLAY(CoverFlowView_LoadCoverArtwork_entry), 0xe92d4070, 0xe24dd088, 1, 2, 0)
+SITE(CoverFlowCover_StartAnim_call, SITE_CoverFlowCover_StartAnim_call, CALL, ADDR_Animation_Start,
+     BL(SITE_CoverFlowCover_StartAnim_call, ADDR_Animation_Start), 0, 1, 4 | STACK(2), 0)
+
+/* ImagePresentation artwork reader vtable slot: (reader, byte_count, dst) -> bytes_read. */
+SITE(ThumbReader_ReadRaw_slot, SITE_ThumbReader_ReadRaw_slot, VTABLE, ADDR_ThumbReader_ReadRaw,
+     ADDR_ThumbReader_ReadRaw, 0, 1, 3, 0)
+
+/* Cover Flow reflection bitmap generator (dst_bmap, src_bmap) and texture upload
+ * (tex, pixels, size, build_reflection). */
+SITE(CoverFlowReflection_Generate_entry, SITE_CoverFlowReflection_Generate_entry, ENTRY,
+     REPLAY(CoverFlowReflection_Generate_entry), 0xe92d4ff0, 0xe1a07000, 1, 2, 0)
+SITE(CoverFlowTexture_Upload_entry, SITE_CoverFlowTexture_Upload_entry, ENTRY,
+     REPLAY(CoverFlowTexture_Upload_entry), 0xe92d41f0, 0xe1a04000, 1, 4, 0)
+
+/* eApp GameRuntime frame period selector (runtime) -> period_ms (33..102 stock). */
+SITE(GameRuntime_ComputeFramePeriod_call, SITE_GameRuntime_ComputeFramePeriod_call, CALL,
+     ADDR_GameRuntime_ComputeFramePeriod,
+     BL(SITE_GameRuntime_ComputeFramePeriod_call, ADDR_GameRuntime_ComputeFramePeriod), 0, 1, 1, 0)
+
+/* IRAM DVFS backlight-on floor instruction in PowerMgmt_Evaluate (stock: mov r0, #0). */
+SITE(PowerMgmt_BacklightFloor_word, SITE_PowerMgmt_BacklightFloor_word, WORD, 0,
+     0xe3a00000, 0, 0, 0, 0)

@@ -150,7 +150,7 @@ int core_file_open(const char *path, int mode, void **out) {
     assert(mode == CORE_FILE_READ);
     for (unsigned i = 0; i < package_count; i++) {
         char expected[96];
-        snprintf(expected, sizeof expected, "/Revola/Extensions/%s.rvx", packages[i].name);
+        snprintf(expected, sizeof expected, "/Revision/Extensions/%s.rvx", packages[i].name);
         if (!strcmp(path, expected)) {
             packages[i].cursor = 0;
             *out = &packages[i];
@@ -221,6 +221,7 @@ void core_resource_tick(void) {}
 static int preload_refresh_pending = 0;
 uint16_t ATA_Identify[256];
 int core_storage_is_flash(const uint16_t *identify) { (void)identify; return 1; }
+int core_storage_effective_is_flash(const uint16_t *identify) { return core_storage_is_flash(identify); }
 static void reload_preloaded(struct rv_extension_record *r) { (void)r; }
 static void keep_modules(struct rv_extension_record *r) { (void)r; }
 static int kept(const struct rv_extension_record *r, uint32_t index) { (void)r; (void)index; return 0; }

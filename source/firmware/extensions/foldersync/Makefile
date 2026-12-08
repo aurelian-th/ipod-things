@@ -6,7 +6,7 @@ main_ARM_SOURCES := sync_bridge.c path_hooks.c lfn_fix.c art_hooks.c artdb.c cov
 OUT ?= build
 
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 
 include $(SDK)/rv.mk

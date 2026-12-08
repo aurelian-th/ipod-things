@@ -102,10 +102,10 @@ const DisclaimerScreen: React.FC<IDisclaimerScreenProps> = ({ onContinue, onQuit
           aria-hidden="true"
         />
         <p className="mx-auto max-w-124 text-[13px] leading-[1.85] text-body">
-          RevisionOS temporarily uses the RevolaOS core and bootloader backbone under{" "}
-          <code className="text-ink">/Revola/</code> paths until upstream RepriseOS adds full support.
-          Proceed at your own risk. The developers accept no responsibility for damage, data loss,
-          or any other consequences of using this software.
+          RevisionOS installs its custom modular firmware and bootloader under{" "}
+          <code className="text-ink">/Revision/</code> on your iPod while keeping Apple 2.0.5
+          firmware intact. Proceed at your own risk. The developers accept no responsibility for
+          damage, data loss, or any other consequences of using this software.
         </p>
         <p className="mt-4 text-[13px] font-bold text-ink">Back up your iPod before continuing.</p>
         <InstallerScreen.Actions>

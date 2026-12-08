@@ -64,9 +64,9 @@ return strcmp(argv[1],"ok") ? 3 : 0;
                 ["cc", "-Wno-int-to-pointer-cast", str(code), "-o", str(binary)],
                 check=True,
             )
-            folder = root / "Revola/Firmware"
+            folder = root / "Revision/Firmware"
             folder.mkdir(parents=True)
-            firmware = folder / "revola.bin"
+            firmware = folder / "revision.bin"
             loader = folder / "loader.bin"
             cases = [
                 (None, None, "File open failed"),

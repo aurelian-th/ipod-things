@@ -77,15 +77,23 @@ static int whole_bmap(const uint8_t *b, uint32_t bytes)
 }
 
 /* The hash a provider knows the owner of an asset by; the core's is the hash
- * of "revola". */
+ * of "revision", with fallback to "revola" for existing .rvt theme packs. */
 static uint32_t owner_hash(struct rv_extension_record *owner)
 {
     static uint32_t core;
     if (owner)
         return owner->owner;
     if (!core)
-        core = core_settings_owner("revola");
+        core = core_settings_owner("revision");
     return core;
+}
+
+static uint32_t legacy_core_hash(void)
+{
+    static uint32_t legacy;
+    if (!legacy)
+        legacy = core_settings_owner("revola");
+    return legacy;
 }
 
 int core_bitmaps_replacement(uint32_t owner, uint32_t name, struct rv_asset_stream *stream)
@@ -158,6 +166,12 @@ static void *fetch(struct rv_extension_record *owner, uint32_t name, uint32_t *b
 {
     uint32_t hash = owner_hash(owner);
     uint8_t *block = replacement(owner, hash, name, bytes);
+    if (!block && !owner) {
+        uint32_t fallback = legacy_core_hash();
+        block = replacement(NULL, fallback, name, bytes);
+        if (block)
+            hash = fallback;
+    }
     if (block) {
         *charged = provider_owner;
         if (provider && provider->adjust)

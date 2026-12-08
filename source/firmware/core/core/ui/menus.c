@@ -13,6 +13,7 @@
 #include "ui/lists.h"
 #include "ui/panes.h"
 #include "ui/clones.h"
+#include "ui/settings_menu.h"
 #include "osos-2.0.5.h"
 #include "ui/resources.h"
 #include "ui/screens.h"
@@ -375,6 +376,47 @@ int core_menus_owns(uint32_t id)
     return 0;
 }
 
+static void emit_row(struct row *r, uint32_t list, const void *fallback_data, uint32_t bytes,
+                     uint32_t metadata, const struct core_next *next)
+{
+    uint32_t *row = r->data;
+    if (!row) {
+        row = core_heap_allocate(r->owner, ROW_BYTES);
+        if (!row)
+            return;
+        const uint32_t *from = (const uint32_t *)fallback_data;
+        if (r->root == RV_MENU_SETTINGS) {
+            uint8_t kind = r->entry ? r->entry->row.kind : RV_ROW_KIND_PUSH;
+            const uint32_t *prototype = (const uint32_t *)core_lists_prototype(
+                kind == RV_ROW_KIND_SETTING || kind == RV_ROW_KIND_INFO);
+            if (prototype)
+                from = prototype;
+        }
+        if (!from) {
+            core_heap_free(r->owner, row, ROW_BYTES);
+            return;
+        }
+        for (uint32_t w = 0; w < ROW_BYTES / 4; w++)
+            row[w] = from[w];
+        row[MenuRow_id / 4] = r->item;
+        row[MenuRow_title / 4] = r->item + 1;
+        ((uint8_t *)row)[MenuRow_title_from_model] = 1;
+        r->data = row;
+        ((uint8_t *)row)[MenuRow_visible] = shown(r);
+    }
+    core_next_call(next, list, (uint32_t)row, bytes, metadata);
+}
+
+static void emit_settings_matching(uint32_t list, uint32_t bytes, uint32_t metadata,
+                                   const struct core_next *next,
+                                   int (*match)(uint32_t after, void *ctx), void *ctx)
+{
+    EACH_ROW(r) {
+        if (r->root == RV_MENU_SETTINGS && r->after && match(r->after, ctx))
+            emit_row(r, list, NULL, bytes, metadata, next);
+    }
+}
+
 /* Appends the rows anchored on the stock row Apple just appended. A row is
  * made on the first build: under Settings a copy of the Legal row, or of Sound
  * Check's for a row with a value, whatever row it follows; elsewhere a copy of
@@ -383,40 +425,24 @@ static uint32_t append_rows(uint32_t list, uint32_t data, uint32_t bytes, uint32
                             const struct core_next *next)
 {
     uint32_t id = bytes == ROW_BYTES ? core_word_at((void *)data, MenuRow_id) : 0;
+    if (bytes == ROW_BYTES &&
+        core_settings_menu_append(list, id, bytes, metadata, next, emit_settings_matching))
+        return 0;
     uint32_t result = core_next_call(next, list, data, bytes, metadata);
     if (bytes != ROW_BYTES)
         return result;
     EACH_ROW(r) {
         if (!r->after || r->after != id) /* stock rows may carry id 0 */
             continue;
-        uint32_t *row = r->data;
-        if (!row) {
-            row = core_heap_allocate(r->owner, ROW_BYTES);
-            if (!row)
-                continue;
-            const uint32_t *from = (const uint32_t *)data;
-            if (r->root == RV_MENU_SETTINGS) {
-                uint8_t kind = r->entry ? r->entry->row.kind : RV_ROW_KIND_PUSH;
-                const uint32_t *prototype = (const uint32_t *)core_lists_prototype(
-                    kind == RV_ROW_KIND_SETTING || kind == RV_ROW_KIND_INFO);
-                if (prototype)
-                    from = prototype;
-            }
-            for (uint32_t w = 0; w < ROW_BYTES / 4; w++)
-                row[w] = from[w];
-            row[MenuRow_id / 4] = r->item;
-            row[MenuRow_title / 4] = r->item + 1;
-            ((uint8_t *)row)[MenuRow_title_from_model] = 1;
-            r->data = row;
-            ((uint8_t *)row)[MenuRow_visible] = shown(r);
-        }
-        core_next_call(next, list, (uint32_t)row, bytes, metadata);
+        emit_row(r, list, (const void *)data, bytes, metadata, next);
     }
     return result;
 }
 
-int core_menus_serves(uint8_t root, uint32_t screen_id)
+int core_menus_serves(uint8_t root, uint32_t screen_id, uint32_t after)
 {
+    if (root == RV_MENU_SETTINGS)
+        return core_settings_menu_serves_row(screen_id, after);
     for (uint32_t i = 0; root < CORE_MENU_COUNT && i < ROOT_SCREENS; i++)
         if (roots[root].screens[i] && roots[root].screens[i] == screen_id)
             return 1;

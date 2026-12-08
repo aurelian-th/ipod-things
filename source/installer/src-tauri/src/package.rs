@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-const RELEASE_PUBLIC_KEY: &str = "9d5d7c2777bd4e22ebac4d759effe8625c1b91b5a3e6aeae33ac64c3984b28ce";
+const RELEASE_PUBLIC_KEY: &str = "7ee882dcef472890ace161463c2da940641bda511942ae817d4ec3e40d772173";
 
 #[derive(Default)]
 pub struct PackageState(pub Mutex<Option<Arc<VerifiedBundle>>>);
@@ -65,8 +65,8 @@ pub async fn choose_local_package(app: AppHandle) -> Result<Option<PackageInfo>,
         let Some(file) = app
             .dialog()
             .file()
-            .set_title("Choose a RepriseOS package")
-            .add_filter("RepriseOS package", &["zip"])
+            .set_title("Choose a RevisionOS firmware package")
+            .add_filter("RevisionOS firmware package", &["zip"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -122,11 +122,15 @@ pub async fn prepare_package(
             require_target(&bundle.manifest().compatibility, target)?;
             return package_info(bundle, None);
         }
-        let url = match option_env!("REPRISE_BUNDLE_MANIFEST_URL") {
+        let url = match option_env!("REVISION_BUNDLE_MANIFEST_URL")
+            .or(option_env!("REPRISE_BUNDLE_MANIFEST_URL"))
+        {
             Some(url) => url.to_owned(),
             None => releases::latest_manifest_url(&target.target)?,
         };
-        let key = option_env!("REPRISE_BUNDLE_PUBLIC_KEY").unwrap_or(RELEASE_PUBLIC_KEY);
+        let key = option_env!("REVISION_BUNDLE_PUBLIC_KEY")
+            .or(option_env!("REPRISE_BUNDLE_PUBLIC_KEY"))
+            .unwrap_or(RELEASE_PUBLIC_KEY);
         let key = TrustedKey::from_hex(key).map_err(|e| e.to_string())?;
         let cache = app
             .path()

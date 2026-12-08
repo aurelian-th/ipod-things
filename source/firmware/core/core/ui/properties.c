@@ -17,6 +17,7 @@
 #include "ui/resources.h"
 #include "ui/screenmenus.h"
 #include "ui/screens.h"
+#include "ui/settings_menu.h"
 #include "ui/toggles.h"
 #include "settings.h"
 #include "hooks/sites.h"
@@ -97,8 +98,11 @@ static uint32_t property(uint32_t model, uint32_t type, uint32_t id, uint32_t ou
         *(uint32_t *)out = 1; /* a hidden row of a gone extension keeps the list's count */
         return 1;
     }
-    if (!s && !row)
+    if (!s && !row) {
+        if (core_settings_menu_property(type, id, out))
+            return 1;
         return core_panes_property(type, id, out) ? 1 : core_next_call(next, model, type, id, out);
+    }
     if (s && s->declaration->kind == RV_SCREEN_KIND_SLIDER && id >= CORE_SCREEN_ROWS(s))
         return core_slider_property(s, type, id, out) ? 1 : core_next_call(next, model, type, id, out);
     if (s && core_indexed_property(s, type, id, out))

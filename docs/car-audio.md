@@ -8,14 +8,14 @@ The extension implements standard wired USB iAP2 media playback, 44.1 kHz UAC1 d
 
 Because it follows standard Apple iAP2 over USB, it should work with most cars and head units that support wired iPhone or iPod USB media playback. CarPlay screen projection is a separate protocol and is not part of this extension.
 
-- Tested and working on MIB3 and UConnect 4 head units. See [CarModeCompatibility.md](../CarModeCompatibility.md) for the full list of verified vehicles and systems currently in testing.
-- If your car fails to connect, refuses digital audio, or shows a USB accessory error, enable **Settings > Car Audio > Diagnostics**, plug into the car for 15 to 20 seconds, and open an issue with `/Revola/Data/Extensions/iap2/diag.txt` attached.
+- Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V Hybrid head units. See [CarModeCompatibility.md](../CarModeCompatibility.md) for the full list of verified vehicles and systems currently in testing.
+- If your car fails to connect, refuses digital audio, or shows a USB accessory error, enable **Settings > Audio & Playback > Car Audio > Diagnostics**, plug into the car for 15 to 20 seconds, and open an issue with `/Revision/Data/Extensions/iap2/diag.txt` attached.
 
 ## How to use
 
-1. Copy `Extensions/iap2.rvx` into `/Revola/Extensions/` on your iPod.
-2. Disconnect safely and open **Settings > Extensions > Car Audio**, then turn **Enabled** to **On**.
-3. Open **Settings > Car Audio** (below Sound Check) to configure the mode:
+1. Copy `Extensions/iap2.rvx` into `/Revision/Extensions/` on your iPod.
+2. Disconnect safely and open **Settings > Utilities > Extensions > Car Audio**, then turn **Enabled** to **On**.
+3. Open **Settings > Audio & Playback > Car Audio** (below Sound Check) to configure the mode:
 
 | Option | Behavior |
 |---|---|

@@ -96,6 +96,7 @@ all: $(OUT)/$(ID)/Manifest.plist
 
 $(OUT)/$(ID)/Manifest.plist: $(OUT)/$(ID).eapp $(ICON) $(FILES) $(NAMES)
 	python3 $(SDK)/eapp-pack --kind $(KIND) --id $(ID) --name "$(NAME)" \
+	    $(if $(VERSION),--version $(VERSION)) \
 	    $(if $(NAMES),--names $(NAMES)) \
 	    --image $< --icon $(ICON) --symbols $(EAPP_SYMBOLS) \
 	    --heap-kib $(HEAP_KIB) --out $(OUT) $(FILES)

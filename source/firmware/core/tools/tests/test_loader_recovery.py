@@ -90,7 +90,7 @@ void core_recovery_clear(void) { retained_owner = 0; clears++; }
 int core_file_open(const char *path, int mode, void **out) {
  assert(mode == CORE_FILE_READ);
  for (unsigned i = 0; i < package_count; i++) {
-  char expected[96]; snprintf(expected, sizeof expected, "/Revola/Extensions/%s.rvx", packages[i].name);
+  char expected[96]; snprintf(expected, sizeof expected, "/Revision/Extensions/%s.rvx", packages[i].name);
   if (!strcmp(path, expected)) { packages[i].cursor = 0; *out = &packages[i]; return 1; }
  }
  return 0;
@@ -118,6 +118,7 @@ static uint32_t held_buttons(void) { return 0; }
 static const struct core_hook disk_mode_exit_hook = {0};
 int core_hook_bind(const struct core_hook *h) { (void)h; return 0; }
 int core_storage_is_flash(const uint16_t *identify) { (void)identify; return 0; }
+int core_storage_effective_is_flash(const uint16_t *identify) { return core_storage_is_flash(identify); }
 uint16_t ATA_Identify[256];
 void core_panes_refresh(void) {}
 int core_bitmaps_replacement(uint32_t owner, uint32_t name, struct rv_asset_stream *stream) { (void)owner; (void)name; (void)stream; return 0; }

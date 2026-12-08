@@ -5,8 +5,7 @@
 
 struct core_screen;
 
-/* Registers the Settings > Extensions row and its screens; after the RevolaOS
- * Info row. */
+/* Registers the Utilities & Extensions > Extensions row and its screens. */
 void core_extensions_register(void);
 /* A core screen left the navigation stack. */
 void core_extensions_closed(const struct core_screen *screen);

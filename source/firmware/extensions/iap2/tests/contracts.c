@@ -18,6 +18,7 @@ static uint32_t fake_irq_save_calls;
 static uint32_t fake_irq_restore_calls;
 static int32_t fake_setting_protocol;
 static int32_t fake_setting_diag;
+static int32_t fake_setting_identity;
 static uint32_t fake_hook_next_called;
 static uint32_t fake_hook_next_arg_usb;
 static uint32_t fake_hook_next_arg_length;
@@ -64,6 +65,8 @@ static int32_t test_setting_int(rv_extension_handle handle, uint16_t key)
         return fake_setting_protocol;
     if (key == 5)
         return fake_setting_diag;
+    if (key == 6)
+        return fake_setting_identity;
     return 0;
 }
 
@@ -139,6 +142,8 @@ typedef uint32_t (*hid_deactivate_hook_fn)(uint8_t *hid, const void *next);
 typedef uint32_t (*hid_ctrl_write_hook_fn)(uint8_t *hid, const uint8_t *setup, uint32_t received, const void *next);
 typedef void *(*vendor_read_hook_fn)(uint8_t *usb, uint32_t *inout_length, const void *next);
 typedef uint32_t (*no_data_hook_fn)(uint8_t *usb, const void *next);
+typedef void *(*std_read_hook_fn)(uint8_t *usb, uint32_t *inout_length, const void *next);
+typedef uint32_t (*select_cfg_order_hook_fn)(void *usb, uint32_t accessory_mode, const void *next);
 
 static void init_fake_usb(uint8_t *usb, uint8_t req_type, uint8_t b_req,
                           uint16_t w_value, uint8_t *ep0_buf)
@@ -200,8 +205,8 @@ static void test_descriptor_and_iap1_passthrough(void)
     rv_extension_handle fake_handle = (rv_extension_handle)0x1234;
     const struct rv_descriptor *desc = rv_module_entry(&fake_api, fake_handle);
     assert(desc != NULL);
-    assert(desc->hook_count == 5);
-    assert(desc->setting_count == 2);
+    assert(desc->hook_count == 7);
+    assert(desc->setting_count == 3);
     assert(desc->screen_count == 3);
     assert(desc->entry_count == 1);
 
@@ -210,6 +215,8 @@ static void test_descriptor_and_iap1_passthrough(void)
     assert(desc->hooks[2].site == RV_SITE_USBHID_HandleControlWrite_slot);
     assert(desc->hooks[3].site == RV_SITE_USB_HandleVendorDeviceRead_call);
     assert(desc->hooks[4].site == RV_SITE_USB_DispatchNoDataRequest_call);
+    assert(desc->hooks[5].site == RV_SITE_USB_HandleStandardDeviceRead_call);
+    assert(desc->hooks[6].site == RV_SITE_USBDeviceTask_SelectConfigurationOrder_call);
 
     assert(desc->settings[0].key == KEY_PROTOCOL_MODE);
     assert(desc->settings[0].type == RV_SETTING_TYPE_INT);
@@ -225,10 +232,18 @@ static void test_descriptor_and_iap1_passthrough(void)
     assert(desc->settings[1].type == RV_SETTING_TYPE_INT);
     assert(desc->settings[1].fallback == 0);
 
+    assert(desc->settings[2].key == KEY_USB_IDENTITY);
+    assert(desc->settings[2].type == RV_SETTING_TYPE_INT);
+    assert(desc->settings[2].fallback == IAP2_USB_ID_IPOD);
+    assert(desc->settings[2].label_count == 3);
+    assert(strcmp(desc->settings[2].labels[0], "iPod") == 0);
+    assert(strcmp(desc->settings[2].labels[1], "iPhone") == 0);
+    assert(strcmp(desc->settings[2].labels[2], "Car Only") == 0);
+
     assert(strcmp(desc->screens[0].id, "car_audio") == 0);
     assert(strcmp(desc->screens[0].title, "Car Audio") == 0);
     assert(desc->screens[0].kind == RV_SCREEN_KIND_LIST);
-    assert(desc->screens[0].list.count == 5);
+    assert(desc->screens[0].list.count == 6);
     assert(desc->screens[0].list.panes != NULL);
 
     assert(strcmp(desc->screens[1].id, "car_diag") == 0);
@@ -239,7 +254,7 @@ static void test_descriptor_and_iap1_passthrough(void)
     assert(strcmp(desc->screens[2].id, "car_about") == 0);
     assert(strcmp(desc->screens[2].title, "Car Audio") == 0);
     assert(desc->screens[2].kind == RV_SCREEN_KIND_TEXT);
-    assert(desc->screens[2].text.count == 4);
+    assert(desc->screens[2].text.count == 5);
 
     assert(desc->entries[0].menu == RV_MENU_SETTINGS);
     assert(desc->entries[0].after == RV_SETTINGS_SOUND_CHECK);
@@ -315,7 +330,7 @@ static void test_iap2_mode_lifecycle_and_replug(void)
     desc->setting_changed(KEY_PROTOCOL_MODE);
     assert(diag_state.protocol_mode == IAP2_MODE_IAP2);
     assert(diag_state.tap_desired == 1);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Ready (iAP2)") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Ready (iAP2)") == 0);
 
     /* 1. Native failure (res == 0) must not acquire hold */
     fake_hook_next_return_val = 0;
@@ -373,8 +388,8 @@ static void test_iap2_mode_lifecycle_and_replug(void)
     assert(diag_state.tap_desired == 0);
     assert(diag_state.tap_active == 1);
     assert(diag_state.hold_acquired == 1);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Replug USB") == 0);
-    assert(strcmp(desc->screens[0].list.panes[1].caption_text(NULL), "Replug to switch") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Replug USB") == 0);
+    assert(strcmp(desc->screens[0].list.panes[2].caption_text(NULL), "Replug to switch") == 0);
 
     assert(hid_act(hid_a, 1, NULL) == 1);
     assert(fake_release_calls == 1);
@@ -384,18 +399,18 @@ static void test_iap2_mode_lifecycle_and_replug(void)
     assert(diag_state.usb_connected == 1);
     assert(active_hid_cookie == (uintptr_t)hid_a);
     assert(diag_state.session_gen == 3);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Classic (iAP1)") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Classic (iAP1)") == 0);
 
     /* 8. Mid-session switch iAP1 -> iAP2 while plugged in prompts replug until deactivate */
     fake_setting_protocol = IAP2_MODE_IAP2;
     desc->setting_changed(KEY_PROTOCOL_MODE);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Replug USB") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Replug USB") == 0);
 
     fake_hook_next_return_val = 0;
     assert(hid_deact(hid_a, NULL) == 0);
     assert(diag_state.usb_connected == 0);
     assert(active_hid_cookie == 0);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Ready (iAP2)") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Ready (iAP2)") == 0);
 
     /* 9. Fresh activate in iAP2, then deactivate with matching cookie */
     fake_hook_next_return_val = 1;
@@ -750,6 +765,7 @@ static void test_consumer_ui_formatters_and_callbacks(void)
 
     /* Verify UI callbacks take IRQ-masked snapshots cleanly */
     fake_setting_protocol = IAP2_MODE_IAP2;
+    fake_setting_identity = IAP2_USB_ID_IPOD;
     const struct rv_descriptor *desc = rv_module_entry(&fake_api, (rv_extension_handle)0x1234);
     desc->setting_changed(RV_SETTING_KEY_ALL);
 
@@ -757,18 +773,28 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     fake_irq_restore_calls = 0;
     assert(strcmp(desc->entries[0].caption_text(NULL), "iAP2 (Newer cars)") == 0);
     assert(strcmp(desc->screens[0].list.panes[0].caption_text(NULL), "Newer cars (USB)") == 0);
-    assert(strcmp(desc->screens[0].list.rows[1].text(NULL), "Ready (iAP2)") == 0);
-    assert(strcmp(desc->screens[0].list.panes[1].caption_text(NULL), "Waiting for car") == 0);
-    assert(strcmp(desc->screens[0].list.panes[2].caption_text(NULL), "Off (no disk writes)") == 0);
-    assert(strcmp(desc->screens[0].list.panes[4].caption, "Older vs. newer") == 0);
-    assert(fake_irq_save_calls == 5);
-    assert(fake_irq_restore_calls == 5);
+    assert(strcmp(desc->screens[0].list.panes[1].caption_text(NULL), "iPod (PC sync + cars)") == 0);
+    assert(strcmp(desc->screens[0].list.rows[2].text(NULL), "Ready (iAP2)") == 0);
+    assert(strcmp(desc->screens[0].list.panes[2].caption_text(NULL), "Waiting for car") == 0);
+    assert(strcmp(desc->screens[0].list.panes[3].caption_text(NULL), "Off (no disk writes)") == 0);
+    assert(strcmp(desc->screens[0].list.panes[5].caption, "Older vs. newer") == 0);
+    assert(fake_irq_save_calls == 6);
+    assert(fake_irq_restore_calls == 6);
 
     fake_setting_diag = 1;
     desc->setting_changed(KEY_DIAG_LOGGING);
     assert(diag_state.diag_logging == 1);
-    assert(strcmp(desc->screens[0].list.panes[2].caption_text(NULL), "Writes Data/.../diag.txt") == 0);
+    assert(strcmp(desc->screens[0].list.panes[3].caption_text(NULL), "Writes Data/.../diag.txt") == 0);
     assert(strcmp(desc->screens[1].list.rows[5].text(NULL), "Data/.../iap2/diag.txt") == 0);
+
+    fake_setting_identity = IAP2_USB_ID_IPHONE;
+    desc->setting_changed(KEY_USB_IDENTITY);
+    assert(strcmp(desc->screens[0].list.panes[1].caption_text(NULL), "iPhone ID (Sync 4)") == 0);
+    fake_setting_identity = IAP2_USB_ID_CAR_ONLY;
+    desc->setting_changed(KEY_USB_IDENTITY);
+    assert(strcmp(desc->screens[0].list.panes[1].caption_text(NULL), "Audio+HID only (no disk)") == 0);
+    fake_setting_identity = IAP2_USB_ID_IPOD;
+    desc->setting_changed(KEY_USB_IDENTITY);
 
     struct iap2_diag_snapshot diag_snap;
     read_ui_snapshot(&diag_snap);
@@ -779,11 +805,13 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     char report[1024];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.2.2") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.3.0") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
     assert(strstr(report, "Vendor:") != NULL);
     assert(strstr(report, "USB Setup:") != NULL);
+    assert(strstr(report, "GetDesc:") != NULL);
+    assert(strstr(report, "TX Ep:") != NULL);
 
     fake_setting_diag = 0;
     desc->setting_changed(KEY_DIAG_LOGGING);
@@ -927,6 +955,125 @@ static void test_ep0_vendor_and_uconnect_quirks(void)
     puts("  [PASS] EP0 vendor 0x53/0x51 hooks, wValue=0x00, & LastBad/LastMal diag verified");
 }
 
+static void test_usb_descriptors_and_identity(void)
+{
+    uint8_t ep0_buf[32];
+    uint8_t usb[USBDevice_bytes];
+    uint32_t inout_len = 0U;
+
+    fake_setting_protocol = IAP2_MODE_IAP1;
+    fake_setting_identity = IAP2_USB_ID_CAR_ONLY;
+    const struct rv_descriptor *desc = rv_module_entry(&fake_api, (rv_extension_handle)0x1234);
+    desc->setting_changed(RV_SETTING_KEY_ALL);
+
+    std_read_hook_fn std_read = (std_read_hook_fn)desc->hooks[5].handler;
+    select_cfg_order_hook_fn sel_cfg = (select_cfg_order_hook_fn)desc->hooks[6].handler;
+
+    /* 1. In iAP1 mode, BOS and iProduct pass straight through and accessory_mode is unchanged */
+    memset(ep0_buf, 0xCC, sizeof(ep0_buf));
+    init_fake_usb(usb, 0x80U, 0x06U, 0x0F00U, ep0_buf);
+    inout_len = 32U;
+    fake_hook_next_called = 0U;
+    fake_hook_next_return_val = 0U;
+    assert(std_read(usb, &inout_len, NULL) == NULL);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.usb_desc_bos_count == 1U);
+
+    fake_hook_next_called = 0U;
+    fake_hook_next_return_val = 0U;
+    assert(sel_cfg(usb, 0U, NULL) == 0U);
+    assert(fake_hook_next_called == 1U);
+    assert(fake_hook_next_arg_length == 0U);
+
+    /* 2. In iAP2 mode with iPod identity: BOS answers 12 bytes (and clamps to 5),
+     *    iProduct passes through, device descriptor gets bcdUSB 2.10 only, config order stays 0 */
+    fake_setting_protocol = IAP2_MODE_IAP2;
+    fake_setting_identity = IAP2_USB_ID_IPOD;
+    desc->setting_changed(RV_SETTING_KEY_ALL);
+
+    memset(ep0_buf, 0xAA, sizeof(ep0_buf));
+    init_fake_usb(usb, 0x80U, 0x06U, 0x0F00U, ep0_buf);
+    inout_len = 5U;
+    fake_hook_next_called = 0U;
+    assert(std_read(usb, &inout_len, NULL) == (void *)ep0_buf);
+    assert(fake_hook_next_called == 0U);
+    assert(inout_len == 5U);
+    assert(ep0_buf[0] == 0x05U && ep0_buf[1] == 0x0FU && ep0_buf[2] == 0x0CU && ep0_buf[4] == 0x01U);
+
+    inout_len = 64U;
+    assert(std_read(usb, &inout_len, NULL) == (void *)ep0_buf);
+    assert(inout_len == 12U);
+    assert(ep0_buf[5] == 0x07U && ep0_buf[6] == 0x10U && ep0_buf[7] == 0x02U && ep0_buf[8] == 0x00U);
+
+    /* String index 2 passes through in iPod identity */
+    init_fake_usb(usb, 0x80U, 0x06U, 0x0302U, ep0_buf);
+    inout_len = 32U;
+    fake_hook_next_called = 0U;
+    fake_hook_next_return_val = 0U;
+    assert(std_read(usb, &inout_len, NULL) == NULL);
+    assert(fake_hook_next_called == 1U);
+    assert(diag_state.usb_desc_str_count == 1U);
+
+    /* Device descriptor patching in iPod identity: only bcdUSB -> 0x0210 */
+    uint8_t dev_desc[18] = {
+        18, 1, 0x00, 0x02, 0, 0, 0, 64,
+        0xAC, 0x05, 0x61, 0x12, 0x01, 0x00, 1, 2, 3, 2,
+    };
+    patch_device_descriptor(dev_desc, 18U, IAP2_USB_ID_IPOD);
+    assert(dev_desc[2] == 0x10U && dev_desc[3] == 0x02U);
+    assert(dev_desc[10] == 0x61U && dev_desc[11] == 0x12U);
+    assert(dev_desc[12] == 0x01U && dev_desc[13] == 0x00U);
+
+    /* 3. iPhone identity: idProduct=0x12a8, bcdDevice=0x0701, iProduct="iPhone", config order=0 */
+    fake_setting_identity = IAP2_USB_ID_IPHONE;
+    desc->setting_changed(KEY_USB_IDENTITY);
+
+    patch_device_descriptor(dev_desc, 18U, IAP2_USB_ID_IPHONE);
+    assert(dev_desc[2] == 0x10U && dev_desc[3] == 0x02U);
+    assert(dev_desc[10] == 0xA8U && dev_desc[11] == 0x12U);
+    assert(dev_desc[12] == 0x01U && dev_desc[13] == 0x07U);
+
+    memset(ep0_buf, 0xEE, sizeof(ep0_buf));
+    init_fake_usb(usb, 0x80U, 0x06U, 0x0302U, ep0_buf);
+    inout_len = 32U;
+    fake_hook_next_called = 0U;
+    assert(std_read(usb, &inout_len, NULL) == (void *)ep0_buf);
+    assert(fake_hook_next_called == 0U);
+    assert(inout_len == 14U);
+    assert(ep0_buf[0] == 14U && ep0_buf[1] == 3U && ep0_buf[2] == 'i' && ep0_buf[4] == 'P' &&
+           ep0_buf[12] == 'e' && ep0_buf[13] == 0U);
+
+    fake_hook_next_called = 0U;
+    assert(sel_cfg(usb, 0U, NULL) == 0U);
+    assert(fake_hook_next_called == 1U);
+    assert(fake_hook_next_arg_length == 0U);
+
+    /* 4. Car Only identity: forces accessory_mode=1 on USB_SelectConfigurationOrder */
+    fake_setting_identity = IAP2_USB_ID_CAR_ONLY;
+    desc->setting_changed(KEY_USB_IDENTITY);
+
+    fake_hook_next_called = 0U;
+    assert(sel_cfg(usb, 0U, NULL) == 0U);
+    assert(fake_hook_next_called == 1U);
+    assert(fake_hook_next_arg_length == 1U);
+
+    /* 5. After unload, both hooks fall back to stock passthrough */
+    desc->unload();
+    init_fake_usb(usb, 0x80U, 0x06U, 0x0F00U, ep0_buf);
+    inout_len = 12U;
+    fake_hook_next_called = 0U;
+    fake_hook_next_return_val = 0U;
+    assert(std_read(usb, &inout_len, NULL) == NULL);
+    assert(fake_hook_next_called == 1U);
+
+    fake_hook_next_called = 0U;
+    assert(sel_cfg(usb, 0U, NULL) == 0U);
+    assert(fake_hook_next_called == 1U);
+    assert(fake_hook_next_arg_length == 0U);
+
+    puts("  [PASS] USB 2.10/BOS, iPhone/Car-Only identity & config-order hooks verified");
+}
+
 int main(void)
 {
     puts("Running Car Audio (iAP1/iAP2) Extension Host Contract Tests...");
@@ -937,6 +1084,7 @@ int main(void)
     test_malformed_inputs_on_production_hooks();
     test_consumer_ui_formatters_and_callbacks();
     test_ep0_vendor_and_uconnect_quirks();
+    test_usb_descriptors_and_identity();
     puts("All Car Audio extension host contracts PASSED cleanly.");
     return 0;
 }

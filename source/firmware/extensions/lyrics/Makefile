@@ -4,7 +4,7 @@ MODULES := main
 main_SOURCES := main.c lrc.c embedded.c
 
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

@@ -249,7 +249,7 @@ const ContentSelectionScreen: React.FC<IContentSelectionScreenProps> = ({
                         </span>
                         {ext.requires_custom_core && (
                           <span className="rounded bg-[#f6ebd8] px-1.5 py-0.5 text-[11px] text-[#704915]">
-                            Needs RevisionOS revola.bin
+                            Needs RevisionOS revision.bin
                           </span>
                         )}
                       </div>
@@ -264,7 +264,7 @@ const ContentSelectionScreen: React.FC<IContentSelectionScreenProps> = ({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="installer-well rounded-lg p-3">
               <h2 className="mb-2 text-[13px] font-semibold text-ink">
-                Games (/Revola/Games/)
+                Games (/Revision/Games/)
               </h2>
               <div className="space-y-2">
                 {catalog.games.map((game) => (
@@ -293,7 +293,7 @@ const ContentSelectionScreen: React.FC<IContentSelectionScreenProps> = ({
             </div>
 
             <div className="installer-well rounded-lg p-3">
-              <h2 className="mb-2 text-[13px] font-semibold text-ink">Apps (/Revola/Apps/)</h2>
+              <h2 className="mb-2 text-[13px] font-semibold text-ink">Apps (/Revision/Apps/)</h2>
               <div className="space-y-2">
                 {catalog.apps.map((app) => (
                   <label

@@ -15,11 +15,11 @@
 #include "libsync.h"
 
 /* Extension data paths on the iPod FAT32 volume. */
-#define FS_DATA_DIR_UNIX  "/Revola/Data/Extensions/foldersync"
-#define FS_ARTDB_FILE     "Revola\\Data\\Extensions\\foldersync\\covers.db"
-#define FS_ARTDB_TMP      "Revola\\Data\\Extensions\\foldersync\\covers.tmp"
-#define FS_ARTDB_NEW      "Revola\\Data\\Extensions\\foldersync\\covers.db.new"
-#define FS_ARTDB_OLD      "Revola\\Data\\Extensions\\foldersync\\covers.db.old"
+#define FS_DATA_DIR_UNIX  "/Revision/Data/Extensions/foldersync"
+#define FS_ARTDB_FILE     "Revision\\Data\\Extensions\\foldersync\\covers.db"
+#define FS_ARTDB_TMP      "Revision\\Data\\Extensions\\foldersync\\covers.tmp"
+#define FS_ARTDB_NEW      "Revision\\Data\\Extensions\\foldersync\\covers.db.new"
+#define FS_ARTDB_OLD      "Revision\\Data\\Extensions\\foldersync\\covers.db.old"
 
 /* Four stock RGB565 cover formats stored per album block in covers.db:
  * 1055 (128x128), 1060 (320x320), 1061 (55x55), 1068 (128x128). */

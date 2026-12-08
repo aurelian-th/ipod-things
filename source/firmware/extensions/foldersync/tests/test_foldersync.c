@@ -336,10 +336,10 @@ static void test_libsync_lifecycle(int signed_mode)
 
     snprintf(p, sizeof p, "%s/iPod_Control", root); mkdir(p, 0755);
     snprintf(p, sizeof p, "%s/iPod_Control/iTunes", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data/Extensions", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data/Extensions/foldersync", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data/Extensions", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data/Extensions/foldersync", root); mkdir(p, 0755);
 
     snprintf(dbp, sizeof dbp, "%s/iPod_Control/iTunes/iTunesDB", root);
     write_minimal_itunesdb(dbp, signed_mode ? fwid : NULL);
@@ -666,10 +666,10 @@ static void test_streaming_tight_ram(void)
     assert(mkdtemp(root) != NULL);
     snprintf(p, sizeof p, "%s/iPod_Control", root); mkdir(p, 0755);
     snprintf(p, sizeof p, "%s/iPod_Control/iTunes", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data/Extensions", root); mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/Revola/Data/Extensions/foldersync", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data/Extensions", root); mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/Revision/Data/Extensions/foldersync", root); mkdir(p, 0755);
     snprintf(p, sizeof p, "%s/Music", root); mkdir(p, 0755);
 
     /* Allocate generous host buffer to synthesize a realistic 5,075-track signed iTunesDB. */

@@ -39,7 +39,7 @@ fn newest_manifest(releases: Vec<Release>, target: &str) -> Result<String, Strin
         .filter(is_firmware_release)
         .max_by(|a, b| a.published_at.cmp(&b.published_at))
         .ok_or(
-            "No RepriseOS release has been published yet. Choose a local package to continue.",
+            "No RevisionOS DFU firmware release has been published yet. Choose a local package to continue.",
         )?;
     let name = format!("{target}-manifest.json");
     release
@@ -47,24 +47,24 @@ fn newest_manifest(releases: Vec<Release>, target: &str) -> Result<String, Strin
         .into_iter()
         .find(|asset| asset.name == name)
         .map(|asset| asset.browser_download_url)
-        .ok_or_else(|| "The latest RepriseOS release doesn’t include a compatible firmware package. Choose a local package to continue.".into())
+        .ok_or_else(|| "The latest RevisionOS release does not include a compatible firmware package. Choose a local package to continue.".into())
 }
 
 pub(super) fn latest_manifest_url(target: &str) -> Result<String, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent(concat!("repriseos-installer/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("revisionos-manager/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| e.to_string())?;
     let mut releases = Vec::new();
     for page in 1.. {
         let response = client
-            .get("https://api.github.com/repos/RepriseOS/repriseos/releases")
+            .get("https://api.github.com/repos/aurelian-th/ipod-things/releases")
             .header("Accept", "application/vnd.github+json")
             .query(&[("per_page", 100), ("page", page)])
             .send()
             .and_then(reqwest::blocking::Response::error_for_status)
-            .map_err(|e| format!("Could not check RepriseOS releases: {e}"))?;
+            .map_err(|e| format!("Could not check RevisionOS releases: {e}"))?;
         let batch: Vec<Release> = serde_json::from_reader(response).map_err(|e| e.to_string())?;
         let last_page = batch.len() < 100;
         releases.extend(batch);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Packages under /Revola/Games/ and /Revola/Apps/ in Apple's Games list. The
+/* Packages under /Revision/Games/ and /Revision/Apps/ in Apple's Games list. The
  * games service builds its one list once, so the build entry clears it whenever
  * what it holds is not what is wanted (games, or apps while the Apps screen is
  * open) and Apple scans again before a screen draws it; Apps scans before its
@@ -32,8 +32,8 @@ struct root {
     const char *content;
     const char *data;
 };
-static const struct root games_root = {"/Revola/Games/", "Games", "/Revola/Data/Games/"};
-static const struct root apps_root = {"/Revola/Apps/", "Apps", "/Revola/Data/Apps/"};
+static const struct root games_root = {"/Revision/Games/", "Games", "/Revision/Data/Games/"};
+static const struct root apps_root = {"/Revision/Apps/", "Apps", "/Revision/Data/Apps/"};
 
 /* The root the last scan listed and its ids, NUL separated, ending in an empty
  * name; what GameFiles_BuildPath redirects. */
@@ -57,7 +57,7 @@ static char *kept_ids;
 static int kept;
 /* The apps scans since the games list was kept. */
 static unsigned apps_scans;
-/* The packages under /Revola/Apps/, counted again whenever a list build reads
+/* The packages under /Revision/Apps/, counted again whenever a list build reads
  * the disk anyway, so the Extras pane does not; -1 until first counted. */
 static int apps_count = -1;
 
@@ -132,7 +132,7 @@ static void count_package(const char *name, int is_folder, void *arg)
         ++*(int *)arg;
 }
 
-/* A pane that showed another count of /Revola/Apps/ reads it again. */
+/* A pane that showed another count of /Revision/Apps/ reads it again. */
 static void set_apps_count(int count)
 {
     int shown = apps_count;
@@ -229,7 +229,7 @@ static const char *data_subfolder(uint32_t kind)
     }
 }
 
-/* A listed id's package is under its RevolaOS root and its saves, stats and
+/* A listed id's package is under its RevisionOS root and its saves, stats and
  * shared data under the root's data folder; Apple's games and a path that
  * does not fit stay Apple's. */
 static uint32_t on_build_path(struct NativeString *out, uint32_t kind, struct NativeString *id,

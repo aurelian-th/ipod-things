@@ -34,9 +34,9 @@ export const mockCatalog: Catalog = {
   website: "https://github.com/aurelian-th/ipod-things",
   branch: "main",
   backbone_disclaimer:
-    "RevisionOS currently uses the RevolaOS core and bootloader backbone under /Revola/ paths until upstream RepriseOS catches up.",
+    "RevisionOS uses native /Revision/ paths (/Revision/Firmware/revision.bin, /Revision/Extensions/, /Revision/Data/) with a dual-path bootloader that falls back to /Revola/ when migrating older installs.",
   custom_build_notice:
-    "Hold Standby Clock, Silent Remote Volume, Car Audio, and Lyrics require RevisionOS revola.bin.",
+    "Hold Standby Clock, Silent Remote Volume, Car Audio, and Lyrics require RevisionOS revision.bin.",
   whats_new: [
     {
       id: "hold-standby-clock",
@@ -278,7 +278,7 @@ export const mockCatalog: Catalog = {
       api: "1.54",
       default_enabled: true,
       requires_custom_core: false,
-      description: "Launch .eapp games and apps from /Revola/Games and /Revola/Apps.",
+      description: "Launch .eapp games and apps from /Revision/Games and /Revision/Apps.",
       changelog: "Homebrew 0.1.0.",
       file: "Extensions/homebrew.rvx",
       bytes: 4096,

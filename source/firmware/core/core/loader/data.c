@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Each extension's data folder, /Revola/Data/Extensions/<id>/, the content
- * folders its manifest names under /Revola/, the booted firmware image, and
+/* Each extension's data folder, /Revision/Data/Extensions/<id>/, the content
+ * folders its manifest names under /Revision/, the booted firmware image, and
  * the files it opened there. Names are paths inside a folder; a content name starts with
  * the folder ("Themes/x").
  * The core keeps every open file on a list so it can close them when the
@@ -14,9 +14,9 @@
 #include "rv_api.h"
 #include <stddef.h>
 
-#define ROOT "/Revola/Data/Extensions/"
-#define CONTENT_ROOT "/Revola/"
-#define FIRMWARE "/Revola/Firmware/revola.bin"
+#define ROOT "/Revision/Data/Extensions/"
+#define CONTENT_ROOT "/Revision/"
+#define FIRMWARE "/Revision/Firmware/revision.bin"
 #define PATH_BYTES 128
 
 struct rv_file {
@@ -165,7 +165,10 @@ int core_data_content_open(struct rv_extension_record *owner, const char *name,
 
 int core_data_firmware_open(struct rv_extension_record *owner, struct rv_file **out)
 {
-    return open_path(owner, FIRMWARE, CORE_FILE_READ, out);
+    int status = open_path(owner, FIRMWARE, CORE_FILE_READ, out);
+    if (status != RV_OK)
+        status = open_path(owner, "/Revola/Firmware/revola.bin", CORE_FILE_READ, out);
+    return status;
 }
 
 /* The owner's open file, or NULL when `file` is not one. */

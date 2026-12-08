@@ -6,10 +6,10 @@
 #define COVER_GRID_SCALE_H
 #include <stdint.h>
 
-enum { SCALE_SOURCE = 128, SCALE_MAX = 87 };
+enum { SCALE_SOURCE = 128, SCALE_MAX = 128 };
 
 /* The source pixels each output pixel covers at one output size: the first of
- * 2 or 3 per axis. */
+ * 1, 2 or 3 per axis. */
 struct scale {
     uint8_t first[SCALE_MAX], span[SCALE_MAX];
 };

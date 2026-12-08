@@ -11,10 +11,12 @@
 
 #define KEY_IN_MUSIC 1 /* Settings > Music Menu and Main Menu flip these two */
 #define KEY_IN_MAIN 2
+#define KEY_SCALE 3    /* Settings > Display & Theme > Cover Grid Size */
 
 struct grid_link {
     void *reference; /* LibraryModelRef on the shared music browser, NULL when none */
     int selected, top;
+    int scale;
 };
 
 /* The shared browser behind a library model, and its album groups. */

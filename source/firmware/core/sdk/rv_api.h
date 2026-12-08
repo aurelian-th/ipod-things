@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 76
+#define RV_API_MINOR 78
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* Whether a table with a leading `size` (rv_api, rv_gfx, rv_debug_info) has
@@ -582,6 +582,15 @@ struct rv_descriptor {
     const void *service;
 };
 
+/* Background painter invoked by the core's native Cover Flow renderer in place
+ * of its flat RGB565 clear. `fb` is the 320x240 RGB565 backbuffer, `center_pixels`
+ * is the centered cover's RGB565 texture (NULL if not yet loaded), `base_bg565`
+ * is the active theme/mode clear colour, and `light_mode` is non-zero in light
+ * Cover Flow mode. Return non-zero when `fb` was filled, or 0 to fall back to
+ * the core's flat clear. */
+typedef int (*rv_coverflow_bg_fn)(uint16_t *fb, const uint16_t *center_pixels, uint32_t tex_w,
+                                  uint32_t tex_h, uint16_t base_bg565, int light_mode);
+
 struct rv_api {
     uint32_t size;    /* bytes of this table */
     uint32_t version; /* RV_API_VERSION of the core */
@@ -784,6 +793,17 @@ struct rv_api {
     /* Releases a hold previously acquired by extension_hold. Bounded underflow
      * returns RV_BAD_ARGUMENT. Does not unload or block. */
     int (*extension_release)(rv_extension_handle self);
+
+    /* Returns the `service` pointer of another loaded extension's main module
+     * by its manifest id (e.g. "ambient-art"), or NULL while that extension is
+     * not loaded or is unloading. UI task. */
+    const void *(*extension_service)(const char *id);
+
+    /* Registers or clears a Cover Flow RGB565 background painter callback for
+     * the core's native Cover Flow renderer. One extension at a time
+     * (RV_ALREADY_BOUND while another holds it); NULL releases. Automatically
+     * released when the extension unloads. UI task. */
+    int (*coverflow_set_bg_painter)(rv_extension_handle self, rv_coverflow_bg_fn painter);
 };
 
 /* Every module exports this as rv_module_entry. The main module returns its

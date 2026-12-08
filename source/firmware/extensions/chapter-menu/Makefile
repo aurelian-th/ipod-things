@@ -3,7 +3,7 @@ ID := chapter-menu
 MODULES := main
 main_SOURCES := main.c chapters.c
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

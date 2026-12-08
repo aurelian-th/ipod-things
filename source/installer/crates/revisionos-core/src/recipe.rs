@@ -392,11 +392,11 @@ mod tests {
     fn reconstructs_real_osos_from_hw_package_if_present() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let fw_json = root.join("ipod-things/Firmware/firmware.json");
-        let revola = root.join("releases/hw-package/revola.bin");
-        if fw_json.is_file() && revola.is_file() {
+        let revision = root.join("releases/hw-package/revision.bin");
+        if fw_json.is_file() && revision.is_file() {
             let recipe_bytes = std::fs::read(&fw_json).unwrap();
-            let revola_bytes = std::fs::read(&revola).unwrap();
-            let recovered = reconstruct_input_from_output(&recipe_bytes, &revola_bytes, "osos").unwrap();
+            let revision_bytes = std::fs::read(&revision).unwrap();
+            let recovered = reconstruct_input_from_output(&recipe_bytes, &revision_bytes, "osos").unwrap();
             let parsed: Recipe = serde_json::from_slice(&recipe_bytes).unwrap();
             assert_eq!(recovered.len(), parsed.inputs["osos"].bytes);
             assert_eq!(sha256_hex(&recovered), parsed.inputs["osos"].sha256);

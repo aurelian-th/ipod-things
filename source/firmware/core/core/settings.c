@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Settings store: /Revola/Settings/system.a and system.b hold the same record stream;
+/* Settings store: /Revision/Settings/system.a and system.b hold the same record stream;
  * a flush writes the file that was not loaded, with the generation advanced, so an
  * interrupted write leaves the other copy intact and the newer valid one wins at
  * boot. Apple's file API has no rename and no size query; the header carries the
@@ -39,7 +39,7 @@ struct record {
     uint8_t size;
 };
 
-#define FOLDER "/Revola/Settings"
+#define FOLDER "/Revision/Settings"
 static const char *const files[2] = {FOLDER "/system.a", FOLDER "/system.b"};
 
 static uint8_t *store; /* header followed by records */

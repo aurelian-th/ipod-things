@@ -82,6 +82,48 @@ static void update_meter(void)
 
 static const char *const optimize_labels[] = {"Auto", "Performance", "Memory"};
 
+static char lower_ascii(char c)
+{
+    return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+static int compare_installed(const struct core_installed *a, const struct core_installed *b)
+{
+    const char *sa = a->name[0] ? a->name : a->file;
+    const char *sb = b->name[0] ? b->name : b->file;
+    while (*sa && *sb) {
+        char ca = lower_ascii(*sa++);
+        char cb = lower_ascii(*sb++);
+        if (ca != cb)
+            return ca < cb ? -1 : 1;
+    }
+    if (*sa != *sb)
+        return *sa ? 1 : -1;
+    return 0;
+}
+
+static void copy_installed(struct core_installed *dst, const struct core_installed *src)
+{
+    uint8_t *d = (uint8_t *)dst;
+    const uint8_t *s = (const uint8_t *)src;
+    for (uint32_t k = 0; k < sizeof *dst; k++)
+        d[k] = s[k];
+}
+
+static void sort_installed(struct core_installed *items, uint32_t count)
+{
+    for (uint32_t i = 1; i < count; i++) {
+        struct core_installed key;
+        copy_installed(&key, &items[i]);
+        uint32_t j = i;
+        while (j > 0 && compare_installed(&key, &items[j - 1]) < 0) {
+            copy_installed(&items[j], &items[j - 1]);
+            j--;
+        }
+        copy_installed(&items[j], &key);
+    }
+}
+
 /* Row 0 is Usage, row 1 Optimize, then one row per installed extension. */
 static uint32_t list_count(const struct rv_context *ctx)
 {
@@ -91,6 +133,8 @@ static uint32_t list_count(const struct rv_context *ctx)
     struct core_screen *s = core_screens_find(NULL, "core.extensions");
     if (!listed_read && !core_loader_core_only && s && s->open) {
         listed_count = core_loader_installed(&listed);
+        if (listed && listed_count > 1)
+            sort_installed(listed, listed_count);
         listed_read = 1;
     }
     update_meter();

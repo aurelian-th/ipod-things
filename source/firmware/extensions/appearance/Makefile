@@ -12,7 +12,7 @@ CLASSIC := build/classic.rvt
 ASSETS := $(wildcard assets/*.png) $(CLASSIC)
 EXTRA_CFLAGS := -I$(OUT)
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

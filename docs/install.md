@@ -5,11 +5,11 @@ RevisionOS runs on the iPod Classic 6G, 6.5G, and 7G with FAT32 storage and Appl
 ## Requirements
 
 - iPod Classic 6G, 6.5G, or 7G formatted as **FAT32** (Windows-formatted iPod is supported; Mac-formatted HFS+ is not supported)
-- Direct 30-pin USB cable (avoid USB hubs during DFU flashing)
+- Direct USB-A 30-pin cable (avoid USB-C hubs and third-party USB-C-to-30-pin cables during DFU flashing, as they can fail BootROM preflight with `os error 31`)
 - Your own copy of Apple's `iPod_38.2.0.5.ipsw`
 - A backup of your music library and iPod data
 
-RevisionOS currently uses the `/Revola/` folder layout on the iPod FAT32 volume (`/Revola/Firmware/revola.bin`, `/Revola/Extensions/`, `/Revola/Games/`, `/Revola/Apps/`, `/Revola/Themes/`) so existing bootloaders and `.rvx` extensions remain drop-in compatible.
+RevisionOS uses the `/Revision/` folder layout on the iPod FAT32 volume (`/Revision/Firmware/revision.bin`, `/Revision/Firmware/loader.bin`, `/Revision/Extensions/`, `/Revision/Games/`, `/Revision/Apps/`, `/Revision/Themes/`, `/Revision/Data/`). The dual-path bootloader checks `/Revision/Firmware/` first and falls back to `/Revola/Firmware/` when migrating older installs.
 
 ## Hardware limitations
 
@@ -25,7 +25,7 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
 2. Open **Revision Manager** and choose your `iPod_38.2.0.5.ipsw` file.
 3. Select the extensions, games, and apps you want to bundle (or start with the recommended preset).
 4. Put your iPod into **DFU mode**: unlock the Hold switch, then hold **Menu + Select (Center)** for about 12 seconds through the Apple logo until the screen goes completely black with the backlight off.
-5. Follow the on-screen DFU steps. Revision Manager backs up your NOR flash first, assembles `revola.bin` and `loader.bin` locally from your IPSW, and installs RevisionOS onto your iPod.
+5. Follow the on-screen DFU steps. Revision Manager backs up your NOR flash first, assembles `revision.bin` and `loader.bin` locally from your IPSW, and installs RevisionOS onto your iPod.
 6. Safely eject and reboot normally.
 
 ---
@@ -37,17 +37,17 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
    - RepriseOS (`/osos-cfw.bin`, `/iPod_Control/Games_RO/`)
    - Legacy root RevolaOS (`/revola.bin`, `/loader.bin`)
    - Existing `/Revola/` installations
-3. Choose what to migrate (copy RepriseOS homebrew games into `/Revola/Games/`, update extensions, write RevisionOS `revola.bin`, and clean up legacy root files), then run the migration or import your selection into the DFU installer.
+3. Choose what to migrate (move `/Revola/` content into `/Revision/`, copy RepriseOS homebrew games into `/Revision/Games/`, update extensions, write RevisionOS `revision.bin`, and clean up legacy root files), then run the migration or import your selection into the DFU installer.
 
 ---
 
 ## Option 3: updating extensions, music, games, and firmware later
 
-- **Using the Store:** Connect your iPod in USB Disk Mode, open **Revision Manager -> Store and updates**, and install, update, or remove extensions, games, apps, or `revola.bin` in place.
-- **Syncing music directly on the iPod (`foldersync.rvx`):** Enable **Folder Sync** (and **FLAC Playback** for `.flac` files) under **Settings > Extensions** on your iPod (requires core API 1.76 `revola.bin`). Connect in USB Disk Mode, copy `.flac`, `.m4a`/`.m4b`/`.mp4` (ALAC and AAC), `.mp3`, `.wav`, or `.aiff` files or album folders into `/Music/` and `.m3u`/`.m3u8` playlists into `/Playlists/`, then safely eject. RevisionOS scans `/Music/` and `/Playlists/`, streams the updated `iTunesDB` directly to disk (supporting 5,000+ track libraries), and caches RGB565 album art from folder covers (`cover.jpg`, `folder.jpg`, `front.jpg`, `cover.jpeg`, `albumart.jpg`) or embedded tags.
-- **Syncing music from your computer (Revision Manager -> Music sync):** Connect your iPod in USB Disk Mode, open **Revision Manager -> Music sync**, drag and drop `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` files or album folders with cover art, and click **Sync to iPod** (enable **FLAC Playback** under **Settings > Extensions** to play `.flac` tracks).
-- **Manual copy:** Copy `.rvx` files from `Extensions/` into `/Revola/Extensions/`, `.eapp` folders from `Games/` and `Apps/` into `/Revola/Games/` and `/Revola/Apps/`, and `.lrc` lyrics files into `/Lyrics/` on the drive root, then safely eject.
+- **Using the Store:** Connect your iPod in USB Disk Mode, open **Revision Manager -> Store and updates**, and install, update, or remove extensions, games, apps, or `revision.bin` in place.
+- **Syncing music directly on the iPod (`foldersync.rvx`):** Enable **Folder Sync** (and **FLAC Playback** for `.flac` files) under **Settings > Utilities > Extensions** on your iPod (requires core API 1.76+ `revision.bin`). Connect in USB Disk Mode, copy `.flac`, `.m4a`/`.m4b`/`.mp4` (ALAC and AAC), `.mp3`, `.wav`, or `.aiff` files or album folders into `/Music/` and `.m3u`/`.m3u8` playlists into `/Playlists/`, then safely eject. RevisionOS scans `/Music/` and `/Playlists/`, streams the updated `iTunesDB` directly to disk (supporting 5,000+ track libraries), and caches RGB565 album art from folder covers (`cover.jpg`, `folder.jpg`, `front.jpg`, `cover.jpeg`, `albumart.jpg`) or embedded tags.
+- **Syncing music from your computer (Revision Manager -> Music sync):** Connect your iPod in USB Disk Mode, open **Revision Manager -> Music sync**, drag and drop `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` files or album folders with cover art, and click **Sync to iPod** (enable **FLAC Playback** under **Settings > Utilities > Extensions** to play `.flac` tracks).
+- **Manual copy:** Copy `.rvx` files from `Extensions/` into `/Revision/Extensions/`, `.eapp` folders from `Games/` and `Apps/` into `/Revision/Games/` and `/Revision/Apps/`, and `.lrc` lyrics files into `/Lyrics/` on the drive root, then safely eject.
 
 ## Advanced: manual CLI assembly
 
-If you prefer building and assembling `revola.bin` or `loader.bin` from the command line without the desktop installer, see [Firmware/README.md](../Firmware/README.md) and [source/README.md](../source/README.md).
+If you prefer building and assembling `revision.bin` or `loader.bin` from the command line without the desktop installer, see [Firmware/README.md](../Firmware/README.md) and [source/README.md](../source/README.md).

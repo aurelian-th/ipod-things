@@ -4,7 +4,7 @@ MODULES := main
 main_SOURCES := main.c iap2.c protocol.c link.c rx_tap.c tx.c control.c session.c native_tx.c artwork.c
 
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

@@ -4,7 +4,7 @@ MODULES := main editor
 main_SOURCES := main.c channels.c modes.c
 editor_SOURCES := editor.c labels.c modes.c
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

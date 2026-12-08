@@ -9,7 +9,7 @@
 	<key>GUID</key>
 	<string>doodlejump</string>
 	<key>Version</key>
-	<string>1.3.0</string>
+	<string>1.4.0</string>
 	<key>HeapSize</key>
 	<integer>5120</integer>
 	<key>UserDataPath</key>
@@ -20,7 +20,7 @@
 			<key>Path</key>
 			<string>doodlejump.eapp</string>
 			<key>Size</key>
-			<integer>48240</integer>
+			<integer>48420</integer>
 			<key>DRM</key>
 			<false/>
 			<key>Verify</key>

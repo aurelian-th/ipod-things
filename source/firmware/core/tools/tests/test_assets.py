@@ -121,7 +121,10 @@ class AssetCatalogTests(unittest.TestCase):
 
     def test_core_icons(self):
         records = assets.core_catalog(ROOT.parent / "core/assets")
-        self.assertEqual([r["asset"] for r in records], ["extensions", "info", "optimize"])
+        self.assertEqual(
+            [r["asset"] for r in records],
+            ["audio", "developer", "display", "extensions", "general", "info", "optimize"],
+        )
         for record in records:
             self.assertEqual(record["id"], manifest.CORE_ID)
             self.assertEqual((record["width"], record["height"]), (78, 121))

@@ -145,7 +145,7 @@ const UninstallScreen: React.FC<IUninstallScreenProps> = ({ onBack }) => {
               onChange={(event) => setKeepUserData(event.target.checked)}
               className="size-4 accent-[#aa7435]"
             />
-            Keep extension settings and game saves (/Revola/Data/)
+            Keep extension settings and game saves (/Revision/Data/)
           </label>
           <Button.Root
             intent="danger"

@@ -7,7 +7,7 @@ main_SOURCES := main.c engine.c biquad.c presets.c
 main_ARM_SOURCES := cascade.c
 editor_SOURCES := editor.c
 ifndef SDK
-$(error set SDK to an unpacked revola SDK)
+$(error set SDK to an unpacked RevisionOS SDK)
 endif
 include $(SDK)/rv.mk
 

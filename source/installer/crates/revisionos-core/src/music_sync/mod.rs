@@ -147,8 +147,13 @@ pub fn scan_music_library(root: &Path) -> Result<MusicLibraryScan, MusicSyncErro
     let has_itunesdb = find_ci_file_in(&itunes_dir, "iTunesDB").is_some();
     let has_artworkdb = find_ci_file_in(&art_dir, "ArtworkDB").is_some();
 
-    let revola_dir = resolve_ci_dir(root, "Revola");
-    let ext_dir = resolve_ci_dir(&revola_dir, "Extensions");
+    let revision_dir = resolve_ci_dir(root, "Revision");
+    let legacy_revola_dir = resolve_ci_dir(root, "Revola");
+    let ext_dir = if resolve_ci_dir(&revision_dir, "Extensions").is_dir() {
+        resolve_ci_dir(&revision_dir, "Extensions")
+    } else {
+        resolve_ci_dir(&legacy_revola_dir, "Extensions")
+    };
     let has_flac_extension = find_ci_file_in(&ext_dir, "flac.rvx").is_some();
 
     let (firewire_guid, guid_source) = match read_firewire_guid_from_ipod(root) {

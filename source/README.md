@@ -8,7 +8,7 @@ This directory contains the GPL-3.0 corresponding source code for the RevisionOS
 |---|---|
 | `firmware/core/` | RevisionOS core firmware, extension loader, UI runtime, settings store, SDK, and recipe generator |
 | `firmware/extensions/` | Loadable `.rvx` modules (`iap2`, `lyrics`, `appearance`, `flac`, `playback-queue`, `hold-standby-clock`, `silent-remote-volume`, and upstream extensions) |
-| `firmware/themes/` | `.rvt` theme compiler and Classic dark theme rules |
+| `firmware/themes/` | `.rvt` theme compiler, Classic dark theme rules, and Flat theme |
 | `games/eapp-sdk/` | Native `.eapp` SDK and packaging tools |
 | `games/homebrew/` | Native `.eapp` homebrew games and apps (`2048`, `dice`) |
 | `games/doodle-jump/` | Native `.eapp` Doodle Jump port source (requires your own extracted J2ME assets) |
@@ -39,7 +39,7 @@ PYTHONPATH=tools pytest -q
 python3 tools/build.py sdk --cross-prefix arm-elf-eabi- --out .build/sdk
 ```
 
-To build non-distributive firmware recipes (`firmware.json`, `firmware.data`) or a local `revola.bin`, pass your decrypted local Apple 2.0.5 inputs via `--inputs` and the `reprise` binary via `--assembler`.
+To build non-distributive firmware recipes (`firmware.json`, `firmware.data`) or a local `revision.bin`, pass your decrypted local Apple 2.0.5 inputs via `--inputs` and the `reprise` binary via `--assembler`.
 
 ### 3. Build `.rvx` extensions
 

@@ -14,6 +14,12 @@ enum iap2_protocol_mode {
     IAP2_MODE_IAP2 = 1,
 };
 
+enum iap2_usb_identity {
+    IAP2_USB_ID_IPOD = 0,     /* Stock 0x1261 + bcdUSB 2.10/BOS + 2 configs */
+    IAP2_USB_ID_IPHONE = 1,   /* 0x12a8 + "iPhone" + bcdUSB 2.10/BOS + 2 configs */
+    IAP2_USB_ID_CAR_ONLY = 2, /* 0x12a8 + "iPhone" + bcdUSB 2.10/BOS + 1 config (Audio+HID) */
+};
+
 #define IAP2_BAD_REASON_NONE          0U
 #define IAP2_BAD_REASON_LEN_CAP       1U
 #define IAP2_BAD_REASON_WVAL_MISMATCH 2U
@@ -21,7 +27,8 @@ enum iap2_protocol_mode {
 
 struct iap2_diag_state {
     uint8_t protocol_mode;      /* enum iap2_protocol_mode */
-    uint8_t diag_logging;       /* 0 = Off, 1 = write /Revola/Data/Extensions/iap2/diag.txt */
+    uint8_t usb_identity;       /* enum iap2_usb_identity */
+    uint8_t diag_logging;       /* 0 = Off, 1 = write /Revision/Data/Extensions/iap2/diag.txt */
     uint8_t usb_connected;      /* 1 = USBHID Activate currently connected */
     uint8_t tap_desired;        /* 0 = iAP1 passthrough, 1 = arm iAP2 on HID activate */
     uint8_t tap_active;         /* 1 = active session currently tapping HID SET_REPORT */
@@ -45,6 +52,14 @@ struct iap2_diag_state {
     uint32_t usb_set_cfg_count;
     uint32_t usb_set_iface_count;
     uint32_t hid_act_count;
+    uint32_t usb_desc_dev_count;
+    uint32_t usb_desc_cfg_count;
+    uint32_t usb_desc_bos_count;
+    uint32_t usb_desc_str_count;
+    uint32_t tx_ep_sub_count;
+    uint32_t tx_ep_ok_count;
+    uint32_t tx_ep_err_count;
+    uint32_t tx_open_fail_count;
     uint8_t usb_cfg_hist[8];
     uint8_t usb_cfg_hist_len;
     uint8_t last_vendor_req;
@@ -68,6 +83,7 @@ struct iap2_diag_state {
 /* Coherent snapshot copied under IRQ mask for safe UI formatting outside lock */
 struct iap2_diag_snapshot {
     uint8_t protocol_mode;
+    uint8_t usb_identity;
     uint8_t diag_logging;
     uint8_t usb_connected;
     uint8_t tap_desired;
@@ -92,6 +108,14 @@ struct iap2_diag_snapshot {
     uint32_t usb_set_cfg_count;
     uint32_t usb_set_iface_count;
     uint32_t hid_act_count;
+    uint32_t usb_desc_dev_count;
+    uint32_t usb_desc_cfg_count;
+    uint32_t usb_desc_bos_count;
+    uint32_t usb_desc_str_count;
+    uint32_t tx_ep_sub_count;
+    uint32_t tx_ep_ok_count;
+    uint32_t tx_ep_err_count;
+    uint32_t tx_open_fail_count;
     uint8_t usb_cfg_hist[8];
     uint8_t usb_cfg_hist_len;
     uint8_t last_vendor_req;
@@ -119,6 +143,7 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
 /* Consumer Settings UI text formatting from coherent snapshot (outside IRQ lock) */
 const char *iap2_ui_settings_caption(const struct iap2_diag_snapshot *snap);
 const char *iap2_ui_protocol_caption(const struct iap2_diag_snapshot *snap);
+const char *iap2_ui_identity_caption(const struct iap2_diag_snapshot *snap);
 const char *iap2_ui_status_row(const struct iap2_diag_snapshot *snap);
 const char *iap2_ui_status_caption(const struct iap2_diag_snapshot *snap);
 const char *iap2_ui_diag_caption(const struct iap2_diag_snapshot *snap);

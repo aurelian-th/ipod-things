@@ -43,7 +43,7 @@ static void write_bindings(struct core_writer *w, uint32_t screen_id, uint32_t l
             count++;
         }
     EACH_ROW(r) {
-        if (!core_menus_serves(r->root, screen_id))
+        if (!core_menus_serves(r->root, screen_id, r->after))
             continue;
         char name[40], handler[11], *n;
         core_screens_handler_name(handler, r->item);

@@ -41,6 +41,11 @@ void ArtworkGeo_Get(void *out_geo, void *geo_ctx, int format);
 void ArtworkGeo_Free(void *geo_ctx);
 void *ArtworkAlloc_A(void *alloc, int bytes, int a2, int a3);
 void *ArtworkAlloc_B(int bytes, int a1);
+int ArtworkThumb_GetPath(void *thumb, void *out_path, int flags);
+int ArtworkPath_ToUtf16(void *path, int flags, void *out_utf16);
+uint32_t ThumbReader_ReadRaw(void *reader, uint32_t byte_count, void *dst);
+uint32_t ChunkList_GetOffset(void *chunks, uint32_t index);
+uint32_t ChunkList_GetSize(void *chunks, uint32_t index);
 void EQ_LoadPresetCoefficients(struct ThreeBandEQ *eq);
 void EQ_ResetAllBiquadStates(struct ThreeBandEQ *eq);
 void EQ_ResetBiquadState(struct ThreeBandEQ *eq, uint32_t stage);
@@ -108,6 +113,7 @@ int32_t GameSettings_GetValue(const char *name, void *out_value, uint32_t *size)
 int GameRuntime_RequestLaunch(void *runtime, struct NativeString *identifier, uint8_t storage, uint32_t notification);
 int GameRuntime_LoadManifestAndLaunch(void *runtime);
 void GameRuntime_InvokeFrameCallback(void *runtime);
+uint32_t GameRuntime_ComputeFramePeriod(void *runtime);
 int GameRuntime_ShouldContinueFrames(void *runtime);
 void GameRuntime_AppendInputEvent(void *runtime, uint8_t button, uint8_t type, uint32_t timestamp);
 void GameFiles_BuildPath(struct NativeString *out, uint32_t directory_kind, struct NativeString *identifier, uint32_t storage, const char *relative_path);
@@ -926,6 +932,21 @@ void App_StartMusicLoading(void *app);
 void App_PollMusicLoading(void *app);
 void *MusicLoadingTask_Create(void *memory);
 int MusicLoadingTask_Run(void *task);
+int Clock_SetCpuAhbDiv(uint32_t cpu_div, uint32_t ahb_div);
+int Clock_SetPeriphEnable(uint32_t clock_id, int enabled);
+int Clock_GetPowerGates(uint32_t pwrcon0_mask, uint32_t pwrcon1_mask, uint32_t *out_enabled);
+int Clock_SetPowerGates(uint32_t pwrcon0_mask, uint32_t pwrcon1_mask, int enabled);
+uint32_t Clock_GetFreq(uint32_t clock_id);
+int PMU_SetCoreVoltageMv(uint32_t millivolts);
+void PowerMgmt_SetSpeedState(uint32_t state);
+void PowerMgmt_TransitionToState(uint32_t state);
+void PowerMgmt_Evaluate(void);
+void PowerMgmt_RunTask(void);
+void PowerMgmt_Boost(uint32_t milliseconds);
+void PowerMgmt_SetFlag(int set, uint32_t mask);
+void *PowerService_Get(void);
+int Battery_ReadRawAdc(uint32_t *out_raw);
+int Battery_GetChargingState(void);
 void ResourceBank_InitOverrides(void *bank);
 void ResourceBank_SetResource(void *bank, uint32_t type, uint32_t id, const void *data, uint32_t bytes);
 void *ResourceBank_GetResource(void *bank, uint32_t type, uint32_t id, uint32_t *out_bytes);
@@ -995,6 +1016,7 @@ int FileHandle_OpenNative(void *handle);
 int FileHandle_IsOpen(void *handle);
 int FileHandle_Read(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count, uint32_t flags);
 int FileHandle_Write(void *handle, uint32_t byte_count, const void *buffer, uint32_t *out_count, uint32_t flags);
+void FileHandle_Close(void *handle);
 void File_StoreLegacyHandleSize(void *handle, uint32_t *out_bytes);
 uint32_t Preferences_GetLanguage(void);
 void App_StoreBrightness(void *app, int value);
@@ -1206,14 +1228,45 @@ void *SelectionGradient_GetBitmap(void);
 void *MediaArtworkProvider_Get(void);
 void *MediaArtworkProvider_GetSlotArtwork(void *provider, uint32_t slot);
 int NowPlaying_HandleVolumeChanged(void *controller, void *event);
+void AnimationManager_Tick(void *manager, uint32_t now_ms);
+int CoverFlowView_RenderFrame(void *view);
+void CoverFlowView_UpdateVisibleCovers(void *view);
+void CoverFlowView_LoadCoverArtwork(void *view, void *cover);
+void CoverFlowCover_Draw(void *cover);
+void CoverFlowReflection_Generate(void *dst_bitmap, const void *src_bitmap);
+void CoverFlowTexture_Upload(void *tex, const void *pixels, uint32_t size, int build_reflection);
+void *GL_GetContext(void);
+void GL_GetBackbuffer(uint16_t **out_pixels);
+void *GL_FindTexture(void *tex_map, uint32_t tex_id);
+const int32_t *GLMatrixStack_Top(void *stack);
+int EGL_SwapBuffers(void *display, void *surface);
+int32_t Fixed_Cos(int32_t angle);
+int32_t Fixed_Sin(int32_t angle);
+void Animation_Start(void *anim, uint32_t start_ms, uint32_t duration_ms, int flags, uint32_t s0, uint32_t s1);
+void UI_RenderAnimatedViews(int pass);
+void Display_CommitLayers(void *display);
+void *Display_Get(int index);
+void *Display_CreateLayer(void *display, uint32_t layer_index);
+void LayerConfig_Init(void *config);
+int Layer_SetConfig(void *layer, const void *config);
+int Layer_AllocateSurfaces(void *layer, int count);
+void Layer_Show(void *layer);
+void Layer_Hide(void *layer);
+void *Layer_GetSurface(void *layer);
+int Layer_Present(void *layer, void *surface);
+void Layer_Destroy(void *layer);
+void *Surface_GetPixels(void *surface, int mode);
+int UI_DrawDebugOverlay(void *pixels, uint32_t width);
 void USB_HandleSetupPacket(void *usb);
 void *USB_DispatchControlRead(void *usb, uint32_t *inout_length);
+void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length);
 void *USB_HandleVendorDeviceRead(void *usb, uint32_t *inout_length);
 int USB_DispatchNoDataRequest(void *usb);
 int USB_HandleAppleVendorCommand(void *usb, uint32_t setup0, uint32_t setup1);
 void *USB_GetControlWriteBuffer(void *usb, uint32_t length);
 void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length);
 void USB_ContinueControlWrite(void *usb, uint32_t short_rem);
+int USB_SelectConfigurationOrder(void *usb, uint32_t accessory_mode);
 int USB_IsAccessoryMode(void);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
 void USB_AbortEndpoint(void *usb, uint32_t endpoint);
@@ -1302,11 +1355,22 @@ extern void *const DiskClient_vtable[];
 extern void *const ScsiDiskClient_vtable[];
 extern void *const MusicLoadingTask_vtable[];
 extern void *App;
+extern volatile uint32_t ClockRegisters[];
+extern volatile uint32_t PowerMgmt_PllMhz;
+extern volatile uint32_t PowerMgmt_CurrentState;
+extern uint32_t PowerMgmt_SpeedTable[4][4];
+extern volatile uint32_t PowerMgmt_State[];
+extern volatile uint32_t PowerMgmt_StateCounts[4];
+extern volatile uint8_t PowerMgmt_ProfileLogEnabled;
+extern const uint16_t Battery_AdcTable[15];
 extern uint8_t ResourceNameMap[];
 extern const uint8_t ResourceRomImage[];
 extern const uint8_t TimeZones[];
 extern uint32_t ClickerRoute;
 extern uint8_t IRQ_Nesting;
+extern uint8_t System_ConfiguredTaskDescriptors[];
+extern uint8_t Kernel_TaskTable[];
+extern volatile uint32_t Kernel_TaskMaxIndex;
 extern uint32_t MainMenuSettingsRows[];
 extern uint32_t MusicMenuSettingsRows[];
 extern void *const ScreenController_vtable[];
@@ -1338,6 +1402,12 @@ extern uint8_t SelectionBar_RamHighlight[4];
 extern uint8_t SelectionGradient_Bitmap[];
 extern void *MediaArtworkProvider;
 extern void *const NowPlayingController_vtable[];
+extern void *AnimationManager;
+extern volatile uint8_t UI_DebugMemoryBarEnabled;
+extern volatile uint8_t UI_DebugFpsOverlayEnabled;
+extern volatile uint8_t CoverFlow_LightBgFlag;
+extern void *volatile EGL_Display;
+extern void *volatile EGL_Surface;
 extern void *const USBHID_vtable[];
 extern const uint8_t USBHID_HsOutReports[];
 extern const uint8_t USBHID_FsOutReports[];
@@ -1371,6 +1441,11 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_ArtworkGeo_Free 0x082509b4
 #define ADDR_ArtworkAlloc_A 0x0826610c
 #define ADDR_ArtworkAlloc_B 0x080e085c
+#define ADDR_ArtworkThumb_GetPath 0x08047504
+#define ADDR_ArtworkPath_ToUtf16 0x0804fa04
+#define ADDR_ThumbReader_ReadRaw 0x0812cb28
+#define ADDR_ChunkList_GetOffset 0x081cbdc0
+#define ADDR_ChunkList_GetSize 0x081cbdd4
 #define ADDR_EQ_LoadPresetCoefficients 0x082734c0
 #define ADDR_EQ_ResetAllBiquadStates 0x08273630
 #define ADDR_EQ_ResetBiquadState 0x08273594
@@ -1460,6 +1535,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_GameRuntime_RequestLaunch 0x0828c3e4
 #define ADDR_GameRuntime_LoadManifestAndLaunch 0x0828d2a0
 #define ADDR_GameRuntime_InvokeFrameCallback 0x0828c72c
+#define ADDR_GameRuntime_ComputeFramePeriod 0x0828cf3c
 #define ADDR_GameRuntime_ShouldContinueFrames 0x0828d610
 #define ADDR_GameRuntime_AppendInputEvent 0x0828c644
 #define ADDR_GameFiles_BuildPath 0x08096f58
@@ -2301,6 +2377,21 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_MusicLoadingTask_Create 0x081aec48
 #define ADDR_MusicLoadingTask_Run 0x081aec04
 #define ADDR_System_CheckVolumeOrRestart 0x081dc1d0
+#define ADDR_Clock_SetCpuAhbDiv 0x08361724
+#define ADDR_Clock_SetPeriphEnable 0x083617dc
+#define ADDR_Clock_GetPowerGates 0x083618f8
+#define ADDR_Clock_SetPowerGates 0x22000318
+#define ADDR_Clock_GetFreq 0x0836193c
+#define ADDR_PMU_SetCoreVoltageMv 0x082dc41c
+#define ADDR_PowerMgmt_SetSpeedState 0x2200284c
+#define ADDR_PowerMgmt_TransitionToState 0x22002948
+#define ADDR_PowerMgmt_Evaluate 0x220029ac
+#define ADDR_PowerMgmt_RunTask 0x22002a58
+#define ADDR_PowerMgmt_Boost 0x2200443c
+#define ADDR_PowerMgmt_SetFlag 0x22004470
+#define ADDR_PowerService_Get 0x082502b4
+#define ADDR_Battery_ReadRawAdc 0x082b33c0
+#define ADDR_Battery_GetChargingState 0x080498b8
 #define ADDR_ResourceBank_InitOverrides 0x08111f00
 #define ADDR_ResourceBank_SetResource 0x08111e20
 #define ADDR_ResourceBank_GetResource 0x08111d74
@@ -2382,6 +2473,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_FileHandle_IsOpen 0x0829be9c
 #define ADDR_FileHandle_Read 0x0826eecc
 #define ADDR_FileHandle_Write 0x0826f3b0
+#define ADDR_FileHandle_Close 0x0826f958
 #define ADDR_File_StoreLegacyHandleSize 0x0806d198
 #define ADDR_Preferences_GetLanguage 0x0816748c
 #define ADDR_App_StoreBrightness 0x081069b0
@@ -2637,8 +2729,39 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_MediaArtworkProvider_Get 0x081adae8
 #define ADDR_MediaArtworkProvider_GetSlotArtwork 0x081ac834
 #define ADDR_NowPlaying_HandleVolumeChanged 0x082146c0
+#define ADDR_AnimationManager_Tick 0x0826a338
+#define ADDR_CoverFlowView_RenderFrame 0x081380a0
+#define ADDR_CoverFlowView_UpdateVisibleCovers 0x08137cb4
+#define ADDR_CoverFlowView_LoadCoverArtwork 0x08137b60
+#define ADDR_CoverFlowCover_InitializeAnimation 0x08147c44
+#define ADDR_CoverFlowCover_Draw 0x08147f3c
+#define ADDR_CoverFlowReflection_Generate 0x0826a7c0
+#define ADDR_CoverFlowTexture_Upload 0x08272584
+#define ADDR_GL_GetContext 0x08249578
+#define ADDR_GL_GetBackbuffer 0x082c7f14
+#define ADDR_GL_FindTexture 0x083ab500
+#define ADDR_GLMatrixStack_Top 0x08239850
+#define ADDR_EGL_SwapBuffers 0x082c1b80
+#define ADDR_Fixed_Cos 0x0824dc70
+#define ADDR_Fixed_Sin 0x0824dd54
+#define ADDR_Animation_Start 0x0815609c
+#define ADDR_UI_RenderAnimatedViews 0x08289048
+#define ADDR_Display_CommitLayers 0x081cea28
+#define ADDR_Display_Get 0x081ce7a0
+#define ADDR_Display_CreateLayer 0x081cef94
+#define ADDR_LayerConfig_Init 0x08115920
+#define ADDR_Layer_SetConfig 0x08115c94
+#define ADDR_Layer_AllocateSurfaces 0x08115454
+#define ADDR_Layer_Show 0x08115bd8
+#define ADDR_Layer_Hide 0x08115c24
+#define ADDR_Layer_GetSurface 0x0811506c
+#define ADDR_Layer_Present 0x08114f68
+#define ADDR_Layer_Destroy 0x081153b0
+#define ADDR_Surface_GetPixels 0x0828e2c8
+#define ADDR_UI_DrawDebugOverlay 0x08288d04
 #define ADDR_USB_HandleSetupPacket 0x0828a404
 #define ADDR_USB_DispatchControlRead 0x0828a7d4
+#define ADDR_USB_HandleStandardDeviceRead 0x08289bac
 #define ADDR_USB_HandleVendorDeviceRead 0x0828a27c
 #define ADDR_USB_DispatchNoDataRequest 0x0828a780
 #define ADDR_USB_HandleAppleVendorCommand 0x0828a054
@@ -2735,11 +2858,22 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_ScsiDiskClient_vtable 0x0898c96c
 #define ADDR_MusicLoadingTask_vtable 0x08994174
 #define ADDR_App 0x089d2cb4
+#define ADDR_ClockRegisters 0x3c500000
+#define ADDR_PowerMgmt_PllMhz 0x2200adcc
+#define ADDR_PowerMgmt_CurrentState 0x2200add4
+#define ADDR_PowerMgmt_SpeedTable 0x2200add8
+#define ADDR_PowerMgmt_State 0x2200af7c
+#define ADDR_PowerMgmt_StateCounts 0x22010308
+#define ADDR_PowerMgmt_ProfileLogEnabled 0x089d35c5
+#define ADDR_Battery_AdcTable 0x089d34da
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceRomImage 0x084020dc
 #define ADDR_TimeZones 0x083eb96c
 #define ADDR_ClickerRoute 0x089d2bdc
 #define ADDR_IRQ_Nesting 0x22008af4
+#define ADDR_System_ConfiguredTaskDescriptors 0x08a7dab0
+#define ADDR_Kernel_TaskTable 0x08a2cbc8
+#define ADDR_Kernel_TaskMaxIndex 0x22008af8
 #define ADDR_MainMenuSettingsRows 0x08a815f0
 #define ADDR_MusicMenuSettingsRows 0x08a81898
 #define ADDR_ScreenController_vtable 0x0899d3fc
@@ -2771,6 +2905,12 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_SelectionGradient_Bitmap 0x08a82324
 #define ADDR_MediaArtworkProvider 0x089d4c74
 #define ADDR_NowPlayingController_vtable 0x089a2cec
+#define ADDR_AnimationManager 0x089d4e38
+#define ADDR_UI_DebugMemoryBarEnabled 0x089d3599
+#define ADDR_UI_DebugFpsOverlayEnabled 0x089d35c9
+#define ADDR_CoverFlow_LightBgFlag 0x089d8730
+#define ADDR_EGL_Display 0x089d8794
+#define ADDR_EGL_Surface 0x089d8798
 #define ADDR_USBHID_vtable 0x08996b20
 #define ADDR_USBHID_HsOutReports 0x08a16df8
 #define ADDR_USBHID_FsOutReports 0x08a16e70
@@ -2798,6 +2938,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_FindImageForTrack_entry 0x080457d8
 #define SITE_ArtworkThumb_Load_entry 0x080f33a4
 #define SITE_Artwork_GetThumbLocation_entry 0x08133ec4
+#define SITE_ThumbReader_ReadRaw_slot 0x0898c860
 #define SITE_AudioOutputQueue_SilenceFill_call 0x22006e80
 #define SITE_AudioOutputQueue_Get_call 0x0818cd7c
 #define SITE_EQ_Process_slot 0x089ae0e0
@@ -2842,6 +2983,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_GamesService_GetArtworkPath_entry 0x080f6264
 #define SITE_GamesService_GetArtworkStorage_entry 0x080f55cc
 #define SITE_GamesService_ResetAfterGame_call 0x080f5974
+#define SITE_GameRuntime_ComputeFramePeriod_call 0x0828c734
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_ArtworkReflection_Blend_call 0x0826a890
@@ -2909,6 +3051,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_PowerController_EnterStandbyClock_entry 0x0819bf68
 #define SITE_MusicLoadingTask_Run_slot 0x0899417c
 #define SITE_DiskModeExit_PopToMainScreen_call 0x0810b65c
+#define SITE_PowerMgmt_BacklightFloor_word 0x22002a4c
 #define SITE_ResourceBlockList_AppendBorrowedBlock_call 0x0817a88c
 #define SITE_ResourceBank_InitOverrides_call 0x081c7ea8
 #define SITE_ResourceBank_NextTemplate_call 0x081af75c
@@ -3018,6 +3161,16 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_TVEpisodes_Action_slot 0x089a5c60
 #define SITE_NestedVideoPlaylists_Action_slot 0x089a6d10
 #define SITE_UI_LoadLayoutEvents_call 0x081d63f8
+#define SITE_UI_FramePeriod_word 0x08288ac4
+#define SITE_UI_FrameTimerStart_call 0x08288bd4
+#define SITE_UI_AnimationTick_call 0x08288c04
+#define SITE_UI_DisplayCommit_call 0x08288c3c
+#define SITE_CoverFlowView_RenderFrame_entry 0x081380a0
+#define SITE_CoverFlowView_LoadCoverArtwork_entry 0x08137b60
+#define SITE_CoverFlowCover_InitAnimDuration_word 0x08147cdc
+#define SITE_CoverFlowCover_StartAnim_call 0x08147ce0
+#define SITE_CoverFlowReflection_Generate_entry 0x0826a7c0
+#define SITE_CoverFlowTexture_Upload_entry 0x08272584
 #define SITE_UI_TemplateEventsGet_call 0x081d6218
 #define SITE_UI_LayoutEventsGet_call 0x081d62b4
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
@@ -3078,9 +3231,11 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_NowPlaying_VolumeChanged_call 0x08215a6c
 #define SITE_USB_AbortEndpoint_Signal_tail 0x08289c68
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
+#define SITE_USB_HandleStandardDeviceRead_call 0x0828a828
 #define SITE_USB_HandleVendorDeviceRead_call 0x0828a820
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
+#define SITE_USBDeviceTask_SelectConfigurationOrder_call 0x0813e624
 #define SITE_USBHID_Activate_slot 0x08996b38
 #define SITE_USBHID_Deactivate_slot 0x08996b3c
 #define SITE_USBHID_HandleControlWrite_slot 0x08996b4c
@@ -3114,6 +3269,17 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ArtworkThumb_size 0x1c
 #define ArtworkThumb_file 0x20
 #define ArtworkThumb_bytes 0x24
+#define ArtworkThumbView_bmap 0x4
+#define ArtworkThumbView_raw_buf 0x8
+#define ArtworkThumbView_custom_alloc 0xc
+#define ArtworkThumbView_alloc 0x10
+#define ArtworkThumbView_thumb 0x14
+#define ArtworkThumbView_format 0x18
+#define ThumbReader_artwork_id 0xc
+#define ThumbReader_format_slot 0x10
+#define ThumbReader_chunks 0x24
+#define ThumbReader_chunk_count 0x30
+#define ThumbReader_cur_offset 0x50
 #define AudioOutputQueue_underruns_since_reset 0x28
 #define AudioOutputQueue_underruns 0x2c
 #define ThreeBandEQ_enable_method 0x8
@@ -3220,6 +3386,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define GameSurface_height 0x98
 #define GameRuntime_frame_input 0x0
 #define GameRuntime_frame_output 0x100
+#define GameRuntime_last_frame_us 0x220
+#define GameRuntime_frame_period_ms 0x228
 #define GameRuntime_identifier 0x24c
 #define GameRuntime_storage 0x254
 #define GameRuntime_entry_count 0x268
@@ -3716,6 +3884,14 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ScsiDiskClient_context 0x8
 #define ScsiDiskClient_wanted 0xc
 #define ScsiDiskClient_state 0xd
+#define PowerMgmtState_flags 0x0
+#define PowerMgmtState_busy_ticks 0x4
+#define PowerMgmtState_idle_ticks 0x8
+#define PowerMgmtState_boost_ms 0xc
+#define PowerMgmtState_requested_min_state 0x10
+#define PowerMgmtState_auto_state 0x14
+#define ClockRegisters_pwrcon0 0x48
+#define ClockRegisters_pwrcon1 0x4c
 #define I2C0Controller_control 0x0
 #define I2C0Controller_status 0x4
 #define I2C0Controller_data 0xc
@@ -3783,6 +3959,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define FileHandle_size 0x20
 #define FileHandle_position 0x34
 #define FileHandle_buffered 0x38
+#define FileHandle_bytes 0x54
+#define KernelTask_priority 0x24
+#define KernelTask_run_ticks 0x30
 #define MenuSettingsRow_item 0x0
 #define MenuSettingsRow_title 0x4
 #define MenuSettingsRow_layout_kind 0x8
@@ -4043,6 +4222,30 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define NestedVideoPlaylistsController_context_row 0xe8
 #define NestedVideoPlaylistsController_layout_cache 0xf4
 #define NestedVideoPlaylistsController_layout 0x124
+#define CoverFlowTexture_prop_x 0x34
+#define CoverFlowTexture_prop_y 0x38
+#define CoverFlowTexture_prop_z 0x3c
+#define CoverFlowTexture_prop_rx 0x40
+#define CoverFlowTexture_prop_ry 0x44
+#define CoverFlowTexture_prop_rz 0x48
+#define CoverFlowTexture_gl_tex 0x54
+#define CoverFlowTexture_gl_refl 0x94
+#define CoverFlowTexture_gl_back_tex 0xd4
+#define CoverFlowTexture_gl_back_refl 0xd8
+#define CoverFlowView_active 0xa8
+#define CoverFlowView_scene_head 0xac
+#define CoverFlowView_delay_until 0xc4
+#define CoverFlowView_delay_flag 0xc8
+#define CoverFlowCover_state 0x4
+#define CoverFlowCover_renderer 0x128
+#define CoverFlowCover_slot_offset 0x130
+#define CoverFlowCover_next 0x134
+#define CoverFlowCover_prev 0x138
+#define AnimationManager_now_ms 0x30
+#define GLContext_proj_stack 0x10
+#define GLContext_mvp 0xc0
+#define GLContext_clear_color 0x8a4
+#define GLContext_tex_map 0xab8
 #define AudioOutputRouteState_initialized 0x0
 #define AudioOutputRouteState_usb_selected 0x1
 #define USBAudioState_streaming 0x1
@@ -4475,6 +4678,14 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ScsiDiskClientState_Refused 0x0
 #define ScsiDiskClientState_Pending 0x1
 #define ScsiDiskClientState_Granted 0x2
+#define PowerMgmtFlag_CapMode 0x1
+#define PowerMgmtFlag_HighSpeedA 0x2
+#define PowerMgmtFlag_HighSpeedB 0x4
+#define PowerMgmtFlag_MedSpeed 0x8
+#define PowerMgmtFlag_MedToMax 0x10
+#define PowerMgmtFlag_BacklightOn 0x20
+#define PowerMgmtFlag_HighSpeedC 0x40
+#define PowerMgmtFlag_AllowMax 0x80
 #define Resource_BMap 0x424d6170
 #define Resource_Draw 0x44726177
 #define Resource_SORC 0x534f5243
@@ -4542,6 +4753,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define WarmBootMode_SoftwareUpdate 0x3
 #define WarmBootMode_RetailOS 0x4
 #define FileObject_Bytes 0x114
+#define System_ConfiguredTaskCount 0x15
+#define Kernel_TaskRecordBytes 0x34
 #define MainMenuSettings_row_count 0x22
 #define MusicMenuSettings_row_count 0xd
 #define SettingsProperty_ClickerValue 0x8912
@@ -4797,7 +5010,18 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
 #define RES_Settings_Legal_Template 0x0dad0041
 #define RES_StatusBarWhite_Template 0x0dad01a1
+#define RES_StatusBarWhite_Battery 0x0dad01a3
+#define RES_StatusBarWhite_PlayStatus 0x0dad01a4
+#define RES_StatusBarWhite_Lock 0x0dad01a5
 #define RES_StatusBarWhite_Text 0x0dad01a6
+#define RES_StatusBarWhite_Battery_Image_0 0x0dad0143
+#define RES_StatusBarWhite_Battery_Image_22 0x0dad0159
+#define RES_StatusBarWhite_Battery_Image_Plug 0x0dad015a
+#define RES_StatusBarWhite_Battery_Image_Charge 0x0dad015b
+#define RES_StatusBarBlack_Battery_Image_0 0x0dad015c
+#define RES_StatusBarBlack_Battery_Image_22 0x0dad0172
+#define RES_StatusBarBlack_Battery_Image_Plug 0x0dad0173
+#define RES_StatusBarBlack_Battery_Image_Charge 0x0dad0174
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
 #define RES_FullScreenImage_Template 0x0dad06b4
