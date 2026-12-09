@@ -382,11 +382,13 @@ static void sess_on_rx_payload(void *ctx, uint8_t sess_id,
 
 static void sess_on_rx_reset(void *ctx) {
   (void)ctx;
-  iap2_session_reset(&ctrl_session);
-  iap2_session_mark_media_pending(&ctrl_session);
   uint32_t irq = api->irq_save();
+  if (!stopping)
+    iap2_diag_record_session(&diag_state, &ctrl_session.summary);
   media_polled_session_gen = 0U;
   api->irq_restore(irq);
+  iap2_session_reset(&ctrl_session);
+  iap2_session_mark_media_pending(&ctrl_session);
 }
 
 static uint32_t sess_random32(void *ctx) {
@@ -564,6 +566,7 @@ static void usb_publish_state(void) {
     diag_state.shared_rx_stats = rx_tap.stats;
     diag_state.shared_link_summary = rx_tap.summary;
     diag_state.shared_session_summary = ctrl_session.summary;
+    iap2_diag_record_session(&diag_state, &ctrl_session.summary);
     diag_state.tx_ep_sub_count = native_tx_stats.sub_count;
     diag_state.tx_ep_ok_count = native_tx_stats.ok_count;
     diag_state.tx_ep_err_count = native_tx_stats.err_count;
@@ -926,6 +929,10 @@ static uint32_t on_hid_activate(uint8_t *hid, uint32_t high_speed,
       blocked_hid = (uintptr_t)hid;
       api->irq_restore(irq);
     }
+    irq = api->irq_save();
+    if (!stopping)
+      iap2_diag_record_session(&diag_state, &ctrl_session.summary);
+    api->irq_restore(irq);
     iap2_session_reset(&ctrl_session);
     iap2_session_mark_media_pending(&ctrl_session);
     if (iap2_native_tx_open(&native_tx, api, self, &rx_tap.link, hid,
@@ -1150,6 +1157,7 @@ static uint32_t on_hid_control_write(uint8_t *hid, const uint8_t *setup,
     diag_state.shared_link_summary = rx_tap.summary;
 #ifdef __arm__
     diag_state.shared_session_summary = ctrl_session.summary;
+    iap2_diag_record_session(&diag_state, &ctrl_session.summary);
 #endif
   }
   api->irq_restore(irq);
@@ -2422,11 +2430,11 @@ static void arm_maybe_flush_diag(uint8_t force) {
   }
 
   if (diag_file_buf == NULL && RV_HAS(api, alloc) && api->alloc)
-    diag_file_buf = api->alloc(self, 1024U);
+    diag_file_buf = api->alloc(self, 1536U);
   if (diag_file_buf == NULL)
     return;
 
-  size_t len = iap2_format_diag_report(&snap, diag_file_buf, 1024U);
+  size_t len = iap2_format_diag_report(&snap, diag_file_buf, 1536U);
   uint32_t h = 2166136261U;
   for (size_t i = 0U; i < len; i++)
     h = (h ^ (uint8_t)diag_file_buf[i]) * 16777619U;
@@ -2853,7 +2861,7 @@ static const struct rv_setting settings[] = {
     {
         .key = KEY_USB_IDENTITY,
         .type = RV_SETTING_TYPE_INT,
-        .style = RV_SETTING_STYLE_NONE,
+        .style = RV_SETTING_STYLE_CHOICE,
         .fallback = IAP2_USB_ID_IPOD,
         .minimum = IAP2_USB_ID_IPOD,
         .maximum = IAP2_USB_ID_CAR_ONLY,

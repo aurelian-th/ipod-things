@@ -26,6 +26,12 @@ static void clear_rx_stats(struct iap2_rx_stats *stats)
     stats->last_mal_len = 0;
     for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++)
         stats->last_mal_bytes[i] = 0;
+    stats->peak_link_state = 0;
+    stats->last_pkt_hist_len = 0;
+    for (size_t i = 0; i < IAP2_PKT_HIST_MAX; i++) {
+        stats->last_pkt_ctl[i] = 0;
+        stats->last_pkt_sess[i] = 0;
+    }
 }
 
 static void clear_link_summary(struct iap2_link_summary *summary)
@@ -136,9 +142,42 @@ void iap2_diag_init(struct iap2_diag_state *state)
     state->bad_reason = IAP2_BAD_REASON_NONE;
     for (size_t i = 0; i < sizeof(state->bad_bytes); i++)
         state->bad_bytes[i] = 0;
+    state->last_sess_phase = 0;
+    state->last_sess_rx_msgs = 0;
+    state->last_sess_tx_msgs = 0;
+    state->last_sess_rx_id = 0;
+    state->last_sess_tx_id = 0;
+    state->last_sess_head_count = 0;
+    for (size_t i = 0; i < IAP2_RX_LOG_HEAD; i++)
+        state->last_sess_head_ids[i] = 0;
+    state->last_sess_tail_count = 0;
+    for (size_t i = 0; i < IAP2_RX_LOG_TAIL; i++)
+        state->last_sess_tail_ids[i] = 0;
     clear_rx_stats(&state->shared_rx_stats);
     clear_link_summary(&state->shared_link_summary);
     clear_session_summary(&state->shared_session_summary);
+}
+
+void iap2_diag_record_session(struct iap2_diag_state *state,
+                              const struct iap2_session_summary *ss)
+{
+    if (!state || !ss)
+        return;
+    if (ss->phase == IAP2_SESSION_PHASE_IDLE &&
+        ss->rx_messages == 0U && ss->tx_messages == 0U &&
+        ss->rx_head_count == 0U && ss->rx_tail_count == 0U)
+        return;
+    state->last_sess_phase = (uint8_t)ss->phase;
+    state->last_sess_rx_msgs = ss->rx_messages;
+    state->last_sess_tx_msgs = ss->tx_messages;
+    state->last_sess_rx_id = ss->last_rx_msg_id;
+    state->last_sess_tx_id = ss->last_tx_msg_id;
+    state->last_sess_head_count = ss->rx_head_count;
+    for (size_t i = 0; i < IAP2_RX_LOG_HEAD; i++)
+        state->last_sess_head_ids[i] = ss->rx_head_ids[i];
+    state->last_sess_tail_count = ss->rx_tail_count;
+    for (size_t i = 0; i < IAP2_RX_LOG_TAIL; i++)
+        state->last_sess_tail_ids[i] = ss->rx_tail_ids[i];
 }
 
 void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_snapshot *out)
@@ -197,6 +236,17 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
         out->bad_reason = IAP2_BAD_REASON_NONE;
         for (size_t i = 0; i < sizeof(out->bad_bytes); i++)
             out->bad_bytes[i] = 0;
+        out->last_sess_phase = 0;
+        out->last_sess_rx_msgs = 0;
+        out->last_sess_tx_msgs = 0;
+        out->last_sess_rx_id = 0;
+        out->last_sess_tx_id = 0;
+        out->last_sess_head_count = 0;
+        for (size_t i = 0; i < IAP2_RX_LOG_HEAD; i++)
+            out->last_sess_head_ids[i] = 0;
+        out->last_sess_tail_count = 0;
+        for (size_t i = 0; i < IAP2_RX_LOG_TAIL; i++)
+            out->last_sess_tail_ids[i] = 0;
         clear_rx_stats(&out->rx_stats);
         clear_link_summary(&out->link_summary);
         clear_session_summary(&out->session_summary);
@@ -253,6 +303,17 @@ void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_sn
     out->bad_reason = state->bad_reason;
     for (size_t i = 0; i < sizeof(out->bad_bytes); i++)
         out->bad_bytes[i] = state->bad_bytes[i];
+    out->last_sess_phase = state->last_sess_phase;
+    out->last_sess_rx_msgs = state->last_sess_rx_msgs;
+    out->last_sess_tx_msgs = state->last_sess_tx_msgs;
+    out->last_sess_rx_id = state->last_sess_rx_id;
+    out->last_sess_tx_id = state->last_sess_tx_id;
+    out->last_sess_head_count = state->last_sess_head_count;
+    for (size_t i = 0; i < IAP2_RX_LOG_HEAD; i++)
+        out->last_sess_head_ids[i] = state->last_sess_head_ids[i];
+    out->last_sess_tail_count = state->last_sess_tail_count;
+    for (size_t i = 0; i < IAP2_RX_LOG_TAIL; i++)
+        out->last_sess_tail_ids[i] = state->last_sess_tail_ids[i];
     out->rx_stats = state->shared_rx_stats;
     out->link_summary = state->shared_link_summary;
     out->session_summary = state->shared_session_summary;
@@ -427,7 +488,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.1\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.2\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s Id:%u USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_identity,
@@ -558,6 +619,36 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
                     (unsigned)rx->last_mal_len);
         for (size_t i = 0; i < n; i++)
             APPEND_DIAG(buf, pos, cap, "%02x", (unsigned)rx->last_mal_bytes[i]);
+        APPEND_DIAG(buf, pos, cap, "\r\n");
+    }
+
+    if (rx->peak_link_state > 0U || rx->last_pkt_hist_len > 0U) {
+        APPEND_DIAG(buf, pos, cap, "LastLink: Peak=%u Pkt=[",
+                    (unsigned)rx->peak_link_state);
+        for (size_t i = 0; i < rx->last_pkt_hist_len && i < IAP2_PKT_HIST_MAX; i++) {
+            APPEND_DIAG(buf, pos, cap, "%s%02x/%02x",
+                        i ? "," : "",
+                        (unsigned)rx->last_pkt_ctl[i],
+                        (unsigned)rx->last_pkt_sess[i]);
+        }
+        APPEND_DIAG(buf, pos, cap, "]\r\n");
+    }
+
+    if ((snap->last_sess_phase > 0U || snap->last_sess_rx_msgs > 0U ||
+         snap->last_sess_tx_msgs > 0U) &&
+        ss->phase == IAP2_SESSION_PHASE_IDLE &&
+        ss->rx_messages == 0U && ss->tx_messages == 0U) {
+        APPEND_DIAG(buf, pos, cap, "LastSess: P=%u RX=%lu TX=%lu Last=%04x/%04x H=",
+                    (unsigned)snap->last_sess_phase,
+                    (unsigned long)snap->last_sess_rx_msgs,
+                    (unsigned long)snap->last_sess_tx_msgs,
+                    (unsigned)snap->last_sess_rx_id,
+                    (unsigned)snap->last_sess_tx_id);
+        for (size_t i = 0; i < snap->last_sess_head_count && i < IAP2_RX_LOG_HEAD; i++)
+            APPEND_DIAG(buf, pos, cap, "%s%04x", i ? "," : "", (unsigned)snap->last_sess_head_ids[i]);
+        APPEND_DIAG(buf, pos, cap, " T=");
+        for (size_t i = 0; i < snap->last_sess_tail_count && i < IAP2_RX_LOG_TAIL; i++)
+            APPEND_DIAG(buf, pos, cap, "%s%04x", i ? "," : "", (unsigned)snap->last_sess_tail_ids[i]);
         APPEND_DIAG(buf, pos, cap, "\r\n");
     }
 

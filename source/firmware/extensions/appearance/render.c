@@ -13,7 +13,6 @@
 #include "render.h"
 #include "catalog.h"
 #include "ext.h"
-#include "flat_cover.h"
 #include "osos-2.0.5.h"
 #include "pixel.h"
 #include "rv_sites.h"
@@ -349,9 +348,6 @@ static const struct rv_hook themed_hooks[] = {
     RV_HOOK_FILTER(RV_SITE_MenuRowBitmapView_TileBlit_call, view_blit),
     RV_HOOK_FILTER(RV_SITE_CalendarDayCell_TopMarkerBlit_call, marker_blit),
     RV_HOOK_FILTER(RV_SITE_CalendarDayCell_BottomMarkerBlit_call, marker_blit),
-    RV_HOOK_FILTER(RV_SITE_GLAlbumArtView_Draw_slot, flat_cover_view_draw),
-    RV_HOOK_FILTER(RV_SITE_AlbumArt_RendererDraw_call, flat_cover_renderer_draw),
-    RV_HOOK_FILTER(RV_SITE_AlbumArt_EdgeLines_call, flat_cover_edge_lines),
 };
 #define THEMED_HOOKS (sizeof themed_hooks / sizeof *themed_hooks)
 

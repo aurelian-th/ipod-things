@@ -13,6 +13,7 @@
 #include "crc.h"
 #include "ext.h"
 #include "assets.h"
+#include "flat_cover.h"
 #include "look.h"
 #include "lz.h"
 #include "menu_covers.h"
@@ -54,6 +55,7 @@ static const struct rv_setting settings[] = {
     RV_SETTING_BOOL(KEY_DARK, "Dark Mode", 0),
     RV_SETTING_CHOICE(KEY_ACCENT, "Accent Color", ACCENT_DEFAULT, accent_labels),
     RV_SETTING_CHOICE(KEY_MENU_COVERS, "Menu Covers", COVERS_THEME, menu_covers_labels),
+    RV_SETTING_CHOICE(KEY_FLAT_COVER, "Flat Covers", FLAT_COVERS_THEME, flat_cover_labels),
     RV_SETTING_BOOL(KEY_AVAILABLE, "Appearance", 1),
 };
 
@@ -71,6 +73,7 @@ static void setting_changed(uint16_t key)
         if (!api->setting_int(self, KEY_AVAILABLE) && !look_theming_off())
             api->setting_set_int(self, KEY_AVAILABLE, 1);
         menu_covers_set(api->setting_int(self, KEY_MENU_COVERS));
+        flat_cover_set(api->setting_int(self, KEY_FLAT_COVER));
         memset(id, 0, sizeof id);
         api->setting_read(self, KEY_THEME, id, sizeof id - 1);
         if (memcmp(id, active->id, RVT_ID_BYTES) || dark != active->dark || accent != active->accent)
@@ -92,6 +95,10 @@ static void setting_changed(uint16_t key)
         break;
     case KEY_MENU_COVERS:
         menu_covers_set(api->setting_int(self, KEY_MENU_COVERS));
+        break;
+    case KEY_FLAT_COVER:
+        flat_cover_set(api->setting_int(self, KEY_FLAT_COVER));
+        api->ui_redraw(self);
         break;
     default:
         break;
@@ -135,10 +142,19 @@ static const char *covers_caption(const struct rv_context *ctx)
     return menu_covers_enabled() ? "On" : "Off";
 }
 
+static const char *flat_covers_caption(const struct rv_context *ctx)
+{
+    (void)ctx;
+    int32_t c = api->setting_int(self, KEY_FLAT_COVER);
+    if (c >= 0 && c < 3)
+        return flat_cover_labels[c];
+    return flat_cover_enabled() ? "On" : "Off";
+}
+
 static uint32_t appearance_rows(const struct rv_context *ctx)
 {
     (void)ctx;
-    return ambient_service() ? 6u : 4u;
+    return ambient_service() ? 7u : 5u;
 }
 
 static const char *appearance_row(const struct rv_context *ctx, uint32_t index,
@@ -159,9 +175,12 @@ static const char *appearance_row(const struct rv_context *ctx, uint32_t index,
         *detail = covers_caption(ctx);
         return "Menu Covers";
     case 4:
+        *detail = flat_covers_caption(ctx);
+        return "Flat Covers";
+    case 5:
         *detail = (amb && amb->get_coverflow && amb->get_coverflow()) ? "On" : "Off";
         return "Cover Glow";
-    case 5:
+    case 6:
         *detail = (amb && amb->get_now_playing && amb->get_now_playing()) ? "On" : "Off";
         return "Art Glow";
     default:
@@ -188,12 +207,15 @@ static int appearance_select(const struct rv_context *ctx, uint32_t index)
         api->ui_push(self, "menu-covers", NULL);
         break;
     case 4:
+        api->ui_push(self, "flat-covers", NULL);
+        break;
+    case 5:
         if (amb && amb->toggle_coverflow) {
             amb->toggle_coverflow();
             api->ui_refresh(self, "appearance");
         }
         break;
-    case 5:
+    case 6:
         if (amb && amb->toggle_now_playing) {
             amb->toggle_now_playing();
             api->ui_refresh(self, "appearance");
@@ -220,6 +242,8 @@ static const struct rv_screen screens[] = {
                            .caption = "Make it your own",
                            .bitmap = RV_BITMAP("settings-appearance")),
     RV_SCREEN_CHOICE("menu-covers", "Menu Covers", KEY_MENU_COVERS, menu_covers_labels,
+                     .bitmap = RV_BITMAP("settings-covers")),
+    RV_SCREEN_CHOICE("flat-covers", "Flat Covers", KEY_FLAT_COVER, flat_cover_labels,
                      .bitmap = RV_BITMAP("settings-covers")),
     THEME_PICKER_SCREEN,
     ACCENT_PICKER_SCREEN,

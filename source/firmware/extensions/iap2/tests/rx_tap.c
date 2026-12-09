@@ -518,6 +518,43 @@ static void test_short_unpadded_and_unlisted_reports(void)
     assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
                                       report, 2U + (pkt_len - split)) == IAP2_TAP_CLAIMED_ACK);
     assert(tap.summary.link_state == IAP2_LINK_STATE_SYN_RCVD);
+    assert(tap.stats.peak_link_state == IAP2_LINK_STATE_SYN_RCVD);
+    assert(tap.stats.last_pkt_hist_len == 1U);
+    assert(tap.stats.last_pkt_ctl[0] == IAP2_CTL_SYN);
+
+    /* 5. Listed report ID 0x11 carrying oversized 31-byte iAP2 SYN (Tacoma Panasonic DCU) */
+    assert(iap2_rx_tap_init(&tap) == IAP2_STATUS_OK);
+    static const uint8_t tacoma_syn_body[] = {
+        0x01, 0x04, 0x04, 0x00, 0x03, 0xE8, 0x00, 0x64, 0x1E, 0x03,
+        0x0A, 0x00, 0x01, /* Control session */
+        0x0B, 0x01, 0x01, /* File transfer session */
+        0x0C, 0x02, 0x01, /* EA session -> 19-byte payload -> 29-byte iAP2 SYN */
+    };
+    assert(iap2_encode_packet(pkt, sizeof(pkt), IAP2_CTL_SYN, 0x01, 0x00, 0x00,
+                              tacoma_syn_body, sizeof(tacoma_syn_body), &pkt_len) == IAP2_STATUS_OK);
+    assert(pkt_len == 29U);
+    wrap_single_report(report, 31U, 0x11, 0x00, pkt, pkt_len);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 31U) == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.stats.rx_bad_report == 0U);
+    assert(tap.summary.link_state == IAP2_LINK_STATE_SYN_RCVD);
+    assert(tap.stats.peak_link_state == IAP2_LINK_STATE_SYN_RCVD);
+    test_only_drain_tx(&tap);
+
+    /* Bring link UP and confirm peak_link_state and pkt history persist across disconnect */
+    assert(iap2_encode_packet(pkt, sizeof(pkt), IAP2_CTL_ACK, 0x01, tap.summary.my_seq,
+                              0x00, NULL, 0, &pkt_len) == IAP2_STATUS_OK);
+    wrap_single_report(report, 2U + pkt_len, 0x11, 0x00, pkt, pkt_len);
+    assert(iap2_rx_tap_process_report(&tap, hs_out_table, 10, IAP2_HID_HS_MAX_REPORT_LEN,
+                                      report, 2U + pkt_len) == IAP2_TAP_CLAIMED_ACK);
+    assert(tap.summary.link_state == IAP2_LINK_STATE_UP);
+    assert(tap.stats.peak_link_state == IAP2_LINK_STATE_UP);
+    assert(tap.stats.last_pkt_hist_len == 2U);
+    assert(tap.stats.last_pkt_ctl[0] == IAP2_CTL_SYN && tap.stats.last_pkt_ctl[1] == IAP2_CTL_ACK);
+    iap2_rx_tap_disconnect(&tap);
+    assert(tap.summary.link_state == IAP2_LINK_STATE_DOWN);
+    assert(tap.stats.peak_link_state == IAP2_LINK_STATE_UP);
+    assert(tap.stats.last_pkt_hist_len == 2U);
     assert_zero_tx_in_flight(&tap);
 }
 

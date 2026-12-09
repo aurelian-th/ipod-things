@@ -31,6 +31,23 @@ static uint8_t enabled;
 static uint8_t bound;
 static void *drawing_view;
 
+#define FLAT_COVER_SERVICE_MAGIC 0x464c4331u /* "FLC1" */
+
+struct flat_cover_service {
+    uint32_t magic;
+    int (*is_enabled)(void);
+};
+
+static int svc_is_enabled(void)
+{
+    return enabled ? 1 : 0;
+}
+
+static const struct flat_cover_service service = {
+    .magic = FLAT_COVER_SERVICE_MAGIC,
+    .is_enabled = svc_is_enabled,
+};
+
 static int copyable_cover(const uint8_t *image)
 {
     const int32_t *bounds = (const int32_t *)(image + Bitmap_bounds);
@@ -142,6 +159,7 @@ static const struct rv_descriptor extension = {
     .unload = unload,
     .setting_changed = setting_changed,
     RV_ENTRIES(entries),
+    .service = &service,
 };
 
 const struct rv_descriptor *rv_module_entry(const struct rv_api *core, rv_extension_handle handle)

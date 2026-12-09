@@ -3,6 +3,7 @@
 #include "look.h"
 #include "ext.h"
 #include "assets.h"
+#include "flat_cover.h"
 #include "latch.h"
 #include "render.h"
 #include "rv_libc.h"
@@ -160,6 +161,7 @@ static void finish(enum switch_result result, int accent, enum look_pane pane)
         problem = "Not enough memory";
         problem_at = pane;
     }
+    flat_cover_sync();
     selection_bar_apply();
     api->ui_refresh(self, "theme");
     api->ui_redraw(self);
@@ -251,6 +253,7 @@ void look_unload(void)
     assets_drop();
     latch_unload();
     render_bind(0);
+    flat_cover_unload();
     selection_bar_restore();
     api->ui_set_colors(self, NULL);
     api->ui_redraw(self);

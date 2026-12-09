@@ -75,6 +75,15 @@ struct iap2_diag_state {
     uint8_t bad_hs;
     uint8_t bad_reason;
     uint8_t bad_bytes[8];
+    uint8_t last_sess_phase;
+    uint32_t last_sess_rx_msgs;
+    uint32_t last_sess_tx_msgs;
+    uint16_t last_sess_rx_id;
+    uint16_t last_sess_tx_id;
+    uint16_t last_sess_head_ids[IAP2_RX_LOG_HEAD];
+    uint8_t last_sess_head_count;
+    uint16_t last_sess_tail_ids[IAP2_RX_LOG_TAIL];
+    uint8_t last_sess_tail_count;
     struct iap2_rx_stats shared_rx_stats;
     struct iap2_link_summary shared_link_summary;
     struct iap2_session_summary shared_session_summary;
@@ -131,6 +140,15 @@ struct iap2_diag_snapshot {
     uint8_t bad_hs;
     uint8_t bad_reason;
     uint8_t bad_bytes[8];
+    uint8_t last_sess_phase;
+    uint32_t last_sess_rx_msgs;
+    uint32_t last_sess_tx_msgs;
+    uint16_t last_sess_rx_id;
+    uint16_t last_sess_tx_id;
+    uint16_t last_sess_head_ids[IAP2_RX_LOG_HEAD];
+    uint8_t last_sess_head_count;
+    uint16_t last_sess_tail_ids[IAP2_RX_LOG_TAIL];
+    uint8_t last_sess_tail_count;
     struct iap2_rx_stats rx_stats;
     struct iap2_link_summary link_summary;
     struct iap2_session_summary session_summary;
@@ -138,6 +156,8 @@ struct iap2_diag_snapshot {
 
 /* Core state lifecycle and snapshot */
 void iap2_diag_init(struct iap2_diag_state *state);
+void iap2_diag_record_session(struct iap2_diag_state *state,
+                              const struct iap2_session_summary *ss);
 void iap2_diag_snapshot(const struct iap2_diag_state *state, struct iap2_diag_snapshot *out);
 
 /* Consumer Settings UI text formatting from coherent snapshot (outside IRQ lock) */

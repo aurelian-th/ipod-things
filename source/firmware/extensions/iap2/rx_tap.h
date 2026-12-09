@@ -16,6 +16,7 @@
 #define IAP2_MAL_STAGE_REASM 1U
 #define IAP2_MAL_STAGE_LINK  2U
 #define IAP2_MAL_SAMPLE_MAX  24U
+#define IAP2_PKT_HIST_MAX    8U
 
 /*
  * Apple iPod HID report table row (8 bytes, little-endian in Apple DRAM).
@@ -51,6 +52,10 @@ struct iap2_rx_stats {
     uint8_t last_mal_status;
     uint16_t last_mal_len;
     uint8_t last_mal_bytes[IAP2_MAL_SAMPLE_MAX];
+    uint8_t peak_link_state;
+    uint8_t last_pkt_hist_len;
+    uint8_t last_pkt_ctl[IAP2_PKT_HIST_MAX];
+    uint8_t last_pkt_sess[IAP2_PKT_HIST_MAX];
 };
 
 struct iap2_link_summary {

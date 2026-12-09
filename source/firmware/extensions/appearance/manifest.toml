@@ -1,7 +1,7 @@
 id = "appearance"
 name = "Appearance"
 description = "Dark Mode, Accent Color and themes that recolour the screens and replace the artwork."
-version = "0.2.1"
+version = "0.2.2"
 author = "0xAu"
 note = "Adapted from RevolaOS and RepriseOS"
 license = "GPL-3.0-only"

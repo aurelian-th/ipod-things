@@ -391,7 +391,20 @@ static const void *module_service(rv_extension_handle s, uint32_t module)
     assert(module == 0);
     return &host_service;
 }
+static int fake_flat_ext_loaded, fake_flat_ext_enabled;
+static int fake_flat_ext_is_enabled(void) { return fake_flat_ext_enabled; }
+static const struct flat_cover_service fake_flat_svc = {
+    .magic = FLAT_COVER_SERVICE_MAGIC,
+    .is_enabled = fake_flat_ext_is_enabled,
+};
+static const void *fake_extension_service(const char *id)
+{
+    if (fake_flat_ext_loaded && id && !strcmp(id, "flat-cover"))
+        return &fake_flat_svc;
+    return NULL;
+}
 static struct rv_api fake = {
+    .size = sizeof fake,
     .hook_bind = hook_bind,
     .hook_unbind = hook_unbind,
     .hook_next = hook_next,
@@ -417,6 +430,7 @@ static struct rv_api fake = {
     .ui_redraw = ui_redraw,
     .asset_set_provider = asset_set_provider,
     .firmware_open = firmware_open,
+    .extension_service = fake_extension_service,
 };
 
 static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
@@ -2212,12 +2226,37 @@ static void cover_contracts(void)
     assert(!copyable(cover_image));
     prefix_custom(prefix, roles, RVT_FLAG_FLAT_NOW_PLAYING, 0, NULL);
     style_set(prefix);
+    flat_cover_set(FLAT_COVERS_THEME);
+    assert(flat_cover_enabled() && flat_bound == 3u);
     assert(flat_cover_edge_lines(2, NULL) == 0);
     drawing_view = &cover_view; /* inside the view's draw, but the image is not copyable */
     assert(flat_cover_renderer_draw(1, NULL) == 0x600d && passed[0] == 1);
     drawing_view = NULL;
     assert(flat_cover_renderer_draw(1, NULL) == 0x600d);
+
+    /* Turning Flat Covers Off in Appearance overrides theme flag and unbinds hooks. */
+    flat_cover_set(FLAT_COVERS_OFF);
+    assert(!flat_cover_enabled() && flat_bound == 0u);
+    assert(flat_cover_renderer_draw(1, NULL) == 0x600d && flat_cover_edge_lines(2, NULL) == 0x600d);
+
+    /* Turning flat-cover.rvx Off in Settings also disables flat cover under Theme mode. */
+    flat_cover_set(FLAT_COVERS_THEME);
+    assert(flat_cover_enabled());
+    fake_flat_ext_loaded = 1;
+    fake_flat_ext_enabled = 0;
+    assert(!flat_cover_enabled());
+    assert(flat_cover_edge_lines(2, NULL) == 0x600d);
+    fake_flat_ext_enabled = 1;
+    assert(flat_cover_enabled() && flat_cover_edge_lines(2, NULL) == 0);
+    fake_flat_ext_loaded = 0;
+
+    /* Turning Flat Covers On works even on stock Classic Light without the theme flag. */
     style_reset();
+    flat_cover_set(FLAT_COVERS_ON);
+    assert(flat_cover_enabled() && flat_bound == 3u && flat_cover_edge_lines(2, NULL) == 0);
+
+    flat_cover_unload();
+    assert(!flat_cover_enabled() && flat_bound == 0u);
     assert(flat_cover_renderer_draw(1, NULL) == 0x600d && flat_cover_edge_lines(2, NULL) == 0x600d);
 }
 

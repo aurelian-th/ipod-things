@@ -194,16 +194,22 @@ uint32_t core_screens_action(void *controller, const char *name, uint32_t argume
             core_context_pushed(controller, pushed);
         break;
     }
-    case RV_ROW_KIND_SETTING:
+    case RV_ROW_KIND_SETTING: {
         target = core_screens_find_setting(owner, row->key);
         if (target) {
             core_screens_push(target, controller, NULL);
             break;
         }
-        core_settings_set_int(settings_owner(owner), row->key,
-                              !core_screens_setting_value(owner, row->key));
+        const struct rv_setting *setting = core_screens_setting(owner, row->key);
+        int32_t cur = core_screens_setting_value(owner, row->key);
+        int32_t next_val = !cur;
+        if (setting && setting->labels && setting->label_count > 2) {
+            next_val = (cur < 0 || cur + 1 >= (int32_t)setting->label_count) ? 0 : cur + 1;
+        }
+        core_settings_set_int(settings_owner(owner), row->key, next_val);
         core_screens_setting_changed(owner, row->key);
         break;
+    }
     case RV_ROW_KIND_ACTION:
         if (row->action) {
             struct rv_context ctx;

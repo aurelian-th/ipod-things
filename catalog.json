@@ -17,9 +17,9 @@
     },
     {
       "id": "appearance",
-      "title": "Appearance 0.2.1",
-      "summary": "Appearance 0.2.1 built for RevisionOS API 1.47.",
-      "version": "0.2.1"
+      "title": "Appearance 0.2.2",
+      "summary": "Appearance 0.2.2 built for RevisionOS API 1.47.",
+      "version": "0.2.2"
     },
     {
       "id": "flac",
@@ -41,9 +41,9 @@
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.3.1",
-      "summary": "Accepted incoming SYN+ACK (0xC0) link synchronization responses from Toyota GR86 and Subaru Crosstrek head units when our SYN+ACK is live and session IDs match, and supported SYN+ACK renegotiation cleanly.",
-      "version": "1.3.1"
+      "title": "Car Audio 1.3.2",
+      "summary": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
+      "version": "1.3.2"
     },
     {
       "id": "lyrics",
@@ -114,13 +114,13 @@
       "firmware.json": {
         "path": "Firmware/firmware.json",
         "bytes": 21980,
-        "sha256": "693ab9a5cb1885acfe3618de26a90863c7eb76e5cff58822f909e590b99bd5ae",
+        "sha256": "c7a7725167589de6999336a870a8bc0e62f6fbce66b3226c42327ef3223e4f21",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 112138,
-        "sha256": "8d7156e4cf1bf35a5a749b053fe165c98aadd26648853660230668976fa9ba7a",
+        "bytes": 112178,
+        "sha256": "68a79cb47dc4c87710b4d53278022726e2a181eef6bb9f79e20159e9f4088b99",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -208,7 +208,7 @@
       "id": "appearance",
       "name": "Appearance",
       "type": "customization",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "0xAu",
       "note": "Adapted from RevolaOS and RepriseOS",
       "stability": "alpha",
@@ -219,20 +219,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Dark Mode, Accent Color and themes that recolour the screens and replace the artwork.",
-      "changelog": "Appearance 0.2.1 built for RevisionOS API 1.47.",
+      "changelog": "Appearance 0.2.2 built for RevisionOS API 1.47.",
       "file": "Extensions/appearance.rvx",
-      "bytes": 127992,
-      "sha256": "c526508cffba9fd43a7a7dd9323fe6ad3154eeb54e710e3bbc96211eb75235e8",
+      "bytes": 128708,
+      "sha256": "9e8e9abc7d358fc437e059dc23f7ad15b5adecfa4a14e3caffceeab65385eace",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx",
       "versions": [
         {
-          "version": "0.2.1",
+          "version": "0.2.2",
           "date": "",
-          "changelog": "Appearance 0.2.1 built for RevisionOS API 1.47.",
+          "changelog": "Appearance 0.2.2 built for RevisionOS API 1.47.",
           "api": "1.47",
           "file": "Extensions/appearance.rvx",
-          "bytes": 127992,
-          "sha256": "c526508cffba9fd43a7a7dd9323fe6ad3154eeb54e710e3bbc96211eb75235e8",
+          "bytes": 128708,
+          "sha256": "9e8e9abc7d358fc437e059dc23f7ad15b5adecfa4a14e3caffceeab65385eace",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx"
         }
       ]
@@ -670,7 +670,7 @@
       "id": "flat-cover",
       "name": "Flat Album Cover",
       "type": "customization",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -681,20 +681,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Display Now Playing album art flat and straight without 3D tilt or reflection, with an On/Off toggle in Display & Theme.",
-      "changelog": "Flat Album Cover 0.1.0 built for RevisionOS API 1.74.",
+      "changelog": "Flat Album Cover 0.1.1 built for RevisionOS API 1.74.",
       "file": "Extensions/flat-cover.rvx",
-      "bytes": 1124,
-      "sha256": "6c6f903966fbfdd7ee669aed98d017a113ef296afb0812e419da02a136a44d80",
+      "bytes": 1160,
+      "sha256": "7e5dc31ac32f5b1ada34b6b617c8990adb62f90915fee6687b0acd8c13d8ca6e",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flat-cover.rvx",
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "date": "",
-          "changelog": "Flat Album Cover 0.1.0 built for RevisionOS API 1.74.",
+          "changelog": "Flat Album Cover 0.1.1 built for RevisionOS API 1.74.",
           "api": "1.74",
           "file": "Extensions/flat-cover.rvx",
-          "bytes": 1124,
-          "sha256": "6c6f903966fbfdd7ee669aed98d017a113ef296afb0812e419da02a136a44d80",
+          "bytes": 1160,
+          "sha256": "7e5dc31ac32f5b1ada34b6b617c8990adb62f90915fee6687b0acd8c13d8ca6e",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flat-cover.rvx"
         }
       ]
@@ -835,7 +835,7 @@
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
@@ -846,20 +846,20 @@
       "default_enabled": true,
       "requires_custom_core": true,
       "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; testing in progress on Subaru, Alpine, Suzuki, and Mercedes-Benz systems.",
-      "changelog": "Accepted incoming SYN+ACK (0xC0) link synchronization responses from Toyota GR86 and Subaru Crosstrek head units when our SYN+ACK is live and session IDs match, and supported SYN+ACK renegotiation cleanly.",
+      "changelog": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 55364,
-      "sha256": "02a8a7f4472d3fbdc5548d4a980b008acff9777a943dd3945a7664b70f7ac8b3",
+      "bytes": 56664,
+      "sha256": "440aa26b3314974468ba0cdd4d2fc4763afc1f3d3296af4552ddd7ee5c4c6d30",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
         {
-          "version": "1.3.1",
-          "date": "2026-12-08",
-          "changelog": "Accepted incoming SYN+ACK (0xC0) link synchronization responses from Toyota GR86 and Subaru Crosstrek head units when our SYN+ACK is live and session IDs match, and supported SYN+ACK renegotiation cleanly.",
+          "version": "1.3.2",
+          "date": "",
+          "changelog": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
           "api": "1.77",
           "file": "Extensions/iap2.rvx",
-          "bytes": 55364,
-          "sha256": "02a8a7f4472d3fbdc5548d4a980b008acff9777a943dd3945a7664b70f7ac8b3",
+          "bytes": 56664,
+          "sha256": "440aa26b3314974468ba0cdd4d2fc4763afc1f3d3296af4552ddd7ee5c4c6d30",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
         }
       ]

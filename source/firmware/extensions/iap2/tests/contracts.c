@@ -802,10 +802,14 @@ static void test_consumer_ui_formatters_and_callbacks(void)
     diag_snap.session_summary.car_manufacturer[1] = 'W';
     diag_snap.session_summary.car_manufacturer[2] = '\0';
     diag_snap.session_summary.play_cmd_suppressed = 3U;
-    char report[1024];
+    assert(desc->settings[2].key == KEY_USB_IDENTITY);
+    assert(desc->settings[2].style == RV_SETTING_STYLE_CHOICE);
+    assert(desc->settings[2].label_count == 3U);
+
+    char report[1536];
     size_t rlen = iap2_format_diag_report(&diag_snap, report, sizeof(report));
     assert(rlen > 0U);
-    assert(strstr(report, "RevisionOS Car Audio v1.3.1") != NULL);
+    assert(strstr(report, "RevisionOS Car Audio v1.3.2") != NULL);
     assert(strstr(report, "Mfr:VW") != NULL);
     assert(strstr(report, "Suppressed:3") != NULL);
     assert(strstr(report, "Vendor:") != NULL);
@@ -943,13 +947,30 @@ static void test_ep0_vendor_and_uconnect_quirks(void)
     snap.rx_stats.last_mal_len = 28U;
     for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++)
         snap.rx_stats.last_mal_bytes[i] = (uint8_t)i;
-    char report[1024];
+    snap.rx_stats.peak_link_state = IAP2_LINK_STATE_UP;
+    snap.rx_stats.last_pkt_hist_len = 2U;
+    snap.rx_stats.last_pkt_ctl[0] = IAP2_CTL_SYN;
+    snap.rx_stats.last_pkt_sess[0] = 0x00U;
+    snap.rx_stats.last_pkt_ctl[1] = IAP2_CTL_ACK;
+    snap.rx_stats.last_pkt_sess[1] = 0x0AU;
+    snap.last_sess_phase = IAP2_SESSION_PHASE_AUTH_WAIT;
+    snap.last_sess_rx_msgs = 2U;
+    snap.last_sess_tx_msgs = 1U;
+    snap.last_sess_rx_id = 0xAA00U;
+    snap.last_sess_tx_id = 0xAA01U;
+    snap.last_sess_head_count = 1U;
+    snap.last_sess_head_ids[0] = 0xAA00U;
+    snap.last_sess_tail_count = 1U;
+    snap.last_sess_tail_ids[0] = 0xAA02U;
+    char report[1536];
     size_t rlen = iap2_format_diag_report(&snap, report, sizeof(report));
     assert(rlen > 0U && rlen < sizeof(report));
     assert(strstr(report, "Vendor: 53=2 51=1 40=1(01f4/0320)") != NULL);
     assert(strstr(report, "USB Setup: Addr=1 Cfg=2[1,2] If=0 HidAct=") != NULL);
     assert(strstr(report, "LastBad: r=2 hs=1 wv=0201 len=8/64 b=0200ff550200ee10") != NULL);
     assert(strstr(report, "LastMal: st=2/4 len=28 b=00010203") != NULL);
+    assert(strstr(report, "LastLink: Peak=2 Pkt=[80/00,40/0a]") != NULL);
+    assert(strstr(report, "LastSess: P=1 RX=2 TX=1 Last=aa00/aa01 H=aa00 T=aa02") != NULL);
 
     assert(hid_deact(hid, NULL) == 0U);
     puts("  [PASS] EP0 vendor 0x53/0x51 hooks, wValue=0x00, & LastBad/LastMal diag verified");
