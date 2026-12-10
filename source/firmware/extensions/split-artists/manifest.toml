@@ -1,0 +1,13 @@
+id = "split-artists"
+name = "Split Artists"
+description = "Split multi-artist tracks across Music > Artists on ;, feat., ft., with, &, /, and optional delimiters."
+version = "0.1.0"
+author = "0xAu"
+license = "GPL-3.0-only"
+api = "1.74"
+stability = "beta"
+type = "media"
+
+[[module]]
+name = "main"
+trigger = "always"

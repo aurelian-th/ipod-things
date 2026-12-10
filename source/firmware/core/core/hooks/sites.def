@@ -779,10 +779,11 @@ SITE(MediaBrowser_ReadArtistJumpLabel_entry, SITE_MediaBrowser_ReadArtistJumpLab
 
 /* Artist filter UTF-16 compare in MediaBrowser_EvaluateEntryFilters:
  * Apple passes (0, left, left_units, browser + 0x22e, right_units) with entry in r5.
- * COPY(0, 5) passes entry in r0; handlers for stock browsers pass 0 in r0 to hook_next. */
+ * COPY(0, 5) passes entry in r0; priority-0 handlers needing entry run first, and
+ * priority > 0 string-only handlers pass 0 in r0 to hook_next. */
 SITE(MediaBrowser_ArtistFilterCompare_call, SITE_MediaBrowser_ArtistFilterCompare_call, CALL,
      ADDR_SongText_CompareUtf16,
-     BL(SITE_MediaBrowser_ArtistFilterCompare_call, ADDR_SongText_CompareUtf16), 0, 0,
+     BL(SITE_MediaBrowser_ArtistFilterCompare_call, ADDR_SongText_CompareUtf16), 0, 1,
      4 | STACK(1), COPY(0, 5))
 
 /* Album group callback pointer literal loaded by MediaBrowser_BuildAlbums. */

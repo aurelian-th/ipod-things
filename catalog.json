@@ -114,13 +114,13 @@
       "firmware.json": {
         "path": "Firmware/firmware.json",
         "bytes": 21980,
-        "sha256": "c7a7725167589de6999336a870a8bc0e62f6fbce66b3226c42327ef3223e4f21",
+        "sha256": "0d476ce4c4eed90eebde860b7239b774c7d9bba0e91815d20bf21b1ba6b8cc22",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
         "bytes": 112178,
-        "sha256": "68a79cb47dc4c87710b4d53278022726e2a181eef6bb9f79e20159e9f4088b99",
+        "sha256": "8261bf4b692b2894642604e37874bcf16c9101baa111686f6de68150d3ca6b7a",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -1059,6 +1059,39 @@
           "bytes": 496,
           "sha256": "151a6b3639ddb8e9402aa1b94bc8c4cde8d990f2f9c1b30b2c897d67be657400",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/silent-remote-volume.rvx"
+        }
+      ]
+    },
+    {
+      "id": "split-artists",
+      "name": "Split Artists",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.74",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Split multi-artist tracks across Music > Artists on ;, feat., ft., with, &, /, and optional delimiters.",
+      "changelog": "Split Artists 0.1.0 built for RevisionOS API 1.74.",
+      "file": "Extensions/split-artists.rvx",
+      "bytes": 11184,
+      "sha256": "24ed627cbd3e85c863a1247c5872e5c0c74569db942f88b996ac52b3d384e545",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Split Artists 0.1.0 built for RevisionOS API 1.74.",
+          "api": "1.74",
+          "file": "Extensions/split-artists.rvx",
+          "bytes": 11184,
+          "sha256": "24ed627cbd3e85c863a1247c5872e5c0c74569db942f88b996ac52b3d384e545",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx"
         }
       ]
     },
