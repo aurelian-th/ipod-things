@@ -601,6 +601,7 @@ static const struct rv_bitmap icon_optimize = {"optimize"};
 static const struct rv_bitmap icon_developer = {"developer"};
 
 static const char *storage_labels[3] = {"Auto (HDD)", "Flash", "HDD"};
+static const char *flash_awake_labels[3] = {"Auto (Flash)", "Always On", "Off (Stock)"};
 static const char *const optimize_labels[3] = {"Auto", "Performance", "Memory"};
 static const char *const game_60fps_labels[2] = {"Off (Stock 30 Hz)", "On (Some run 2x)"};
 
@@ -610,7 +611,7 @@ static char detail_buf[32];
 static uint32_t perf_count(const struct rv_context *ctx)
 {
     (void)ctx;
-    return 6;
+    return 7;
 }
 
 static const char *perf_row(const struct rv_context *ctx, uint32_t index, const char **detail)
@@ -624,12 +625,18 @@ static const char *perf_row(const struct rv_context *ctx, uint32_t index, const 
         return "Storage Mode";
     }
     case 1: {
+        int32_t f = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_FLASH_AWAKE,
+                                          CORE_FLASH_AWAKE_AUTO);
+        *detail = flash_awake_labels[f >= 0 && f < 3 ? f : 0];
+        return "Keep Flash Awake";
+    }
+    case 2: {
         int32_t r = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_UI_REFRESH,
                                           CORE_UI_REFRESH_SMOOTH);
         *detail = r == CORE_UI_REFRESH_STANDARD ? "Standard (30 Hz)" : "Smooth (60 Hz)";
         return "Animations";
     }
-    case 2: {
+    case 3: {
         int32_t r = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_UI_REFRESH,
                                           CORE_UI_REFRESH_SMOOTH);
         if (r == CORE_UI_REFRESH_STANDARD)
@@ -638,15 +645,15 @@ static const char *perf_row(const struct rv_context *ctx, uint32_t index, const 
             *detail = core_perf_ui_game_60fps() ? "On (Experimental)" : "Off (30 Hz)";
         return "60 FPS in Games";
     }
-    case 3:
+    case 4:
         *detail = core_artwork_cache_enabled() ? "On (Auto RAM)" : "Off";
         return "Artwork Cache";
-    case 4: {
+    case 5: {
         int32_t p = core_power_gov_profile();
         *detail = power_profile_names[p >= 0 && p < 3 ? p : 0];
         return "Power Profile";
     }
-    case 5: {
+    case 6: {
         int32_t o = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_OPTIMIZE,
                                           CORE_OPTIMIZE_AUTO);
         *detail = optimize_labels[o >= 0 && o < 3 ? o : 0];
@@ -661,7 +668,7 @@ static const char *perf_row(const struct rv_context *ctx, uint32_t index, const 
 static int perf_select(const struct rv_context *ctx, uint32_t index)
 {
     (void)ctx;
-    if (index == 1) {
+    if (index == 2) {
         int32_t r = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_UI_REFRESH,
                                           CORE_UI_REFRESH_SMOOTH);
         int32_t next_mode = r == CORE_UI_REFRESH_STANDARD ? CORE_UI_REFRESH_SMOOTH
@@ -673,7 +680,7 @@ static int perf_select(const struct rv_context *ctx, uint32_t index)
             core_screens_refresh(perf);
         return 0;
     }
-    if (index == 2) {
+    if (index == 3) {
         int next_en = !core_perf_ui_game_60fps();
         core_settings_set_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_GAME_60FPS, next_en);
         core_perf_ui_set_game_60fps(next_en);
@@ -682,7 +689,7 @@ static int perf_select(const struct rv_context *ctx, uint32_t index)
             core_screens_refresh(perf);
         return 0;
     }
-    if (index == 3) {
+    if (index == 4) {
         int next_en = !core_artwork_cache_enabled();
         core_settings_set_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_ARTWORK_CACHE, next_en);
         core_artwork_cache_set_enabled(next_en);
@@ -692,8 +699,9 @@ static int perf_select(const struct rv_context *ctx, uint32_t index)
         return 0;
     }
     const char *target = index == 0 ? "core.storage_mode"
-                         : index == 4 ? "core.power_profile"
-                         : index == 5 ? "core.optimize"
+                         : index == 1 ? "core.flash_awake"
+                         : index == 5 ? "core.power_profile"
+                         : index == 6 ? "core.optimize"
                                       : NULL;
     if (!target)
         return 0;
@@ -880,6 +888,9 @@ static const struct rv_screen screens[] = {
     {.id = "core.storage_mode", .title = "Storage Mode", .kind = RV_SCREEN_KIND_CHOICE,
      .choice = {.key = CORE_KEY_STORAGE_MODE, .labels = storage_labels, .count = 3},
      .caption = "Applies on restart", .bitmap = &icon_optimize},
+    {.id = "core.flash_awake", .title = "Keep Flash Awake", .kind = RV_SCREEN_KIND_CHOICE,
+     .choice = {.key = CORE_KEY_FLASH_AWAKE, .labels = flash_awake_labels, .count = 3},
+     .caption = "Skips ATA power-cuts on flash", .bitmap = &icon_optimize},
     {.id = "core.game_60fps", .title = "60 FPS in Games", .kind = RV_SCREEN_KIND_CHOICE,
      .choice = {.key = CORE_KEY_GAME_60FPS, .labels = game_60fps_labels, .count = 2},
      .caption = "Some games may run at 2x speed", .bitmap = &icon_optimize},
@@ -917,5 +928,7 @@ void core_profiler_init(void)
 void core_profiler_register(void)
 {
     storage_labels[0] = core_storage_is_flash(ATA_Identify) ? "Auto (Flash)" : "Auto (HDD)";
+    flash_awake_labels[0] =
+        core_storage_effective_is_flash(ATA_Identify) ? "Auto (Flash)" : "Auto (HDD)";
     core_screens_register(NULL, 0, screens, sizeof screens / sizeof screens[0]);
 }

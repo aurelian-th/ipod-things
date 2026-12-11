@@ -3,7 +3,11 @@
 /* What kind of disk the iPod has, from its ATA IDENTIFY data. */
 
 #include "storage.h"
+#include "hooks/sites.h"
+#include "osos-2.0.5.h"
+#include "rv_api.h"
 #include "settings.h"
+#include <stddef.h>
 
 enum {
     ID_CONFIG = 0,
@@ -95,4 +99,37 @@ int core_storage_effective_is_flash(const uint16_t *identify)
     if (mode == CORE_STORAGE_HDD)
         return 0;
     return core_storage_is_flash(identify);
+}
+
+int core_storage_keep_flash_awake(const uint16_t *identify)
+{
+    int32_t mode = core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_FLASH_AWAKE,
+                                         CORE_FLASH_AWAKE_AUTO);
+    if (mode == CORE_FLASH_AWAKE_ON)
+        return 1;
+    if (mode == CORE_FLASH_AWAKE_OFF)
+        return 0;
+    return core_storage_effective_is_flash(identify);
+}
+
+static uint32_t disk_idle_power_hook(void *manager, uint32_t idle, const struct core_next *next)
+{
+    if (idle == 1u && core_storage_keep_flash_awake(ATA_Identify)) {
+        /* Never block disk flush/power-off when entering USB Disk Mode or deep sleep. */
+        int disk_mode = App && (RV_FIELD(App, App_in_disk_mode, uint8_t) ||
+                                RV_FIELD(App, App_disk_mode_requested, uint8_t));
+        void *pc = PowerController_Get();
+        int sleeping = pc && RV_FIELD(pc, PowerController_sleeping, uint8_t);
+        if (!disk_mode && !sleeping)
+            return 0u;
+    }
+    return core_next_call(next, (uint32_t)manager, idle, 0, 0);
+}
+
+static const struct core_hook disk_idle_hook = {
+    CORE_SITE_DiskIdleManager_SetPowerState_slot, CORE_HOOK_FILTER, 0, disk_idle_power_hook};
+
+void core_storage_init(void)
+{
+    core_hook_bind(&disk_idle_hook);
 }

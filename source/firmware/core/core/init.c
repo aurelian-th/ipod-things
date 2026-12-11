@@ -21,6 +21,7 @@
 #include "profiler.h"
 #include "ui/screens.h"
 #include "settings.h"
+#include "storage.h"
 #include "recovery.h"
 #include "hooks/sites.h"
 #include "mikey.h"
@@ -41,6 +42,7 @@ static uint32_t core_preferences_init(void *preferences, const struct core_next 
     core_timer_init();
     core_mikey_init();
     core_power_gov_init();
+    core_storage_init();
     core_perf_ui_init();
     core_artwork_cache_init();
     core_profiler_init();

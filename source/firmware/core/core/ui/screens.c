@@ -275,7 +275,8 @@ void core_screens_setting_changed(struct rv_extension_record *owner, uint16_t ke
             core_perf_ui_set_game_60fps(
                 core_settings_get_int(CORE_SETTINGS_OWNER_CORE, CORE_KEY_GAME_60FPS, 0) != 0);
         if (key == CORE_KEY_POWER_PROFILE || key == CORE_KEY_GAME_60FPS ||
-            key == CORE_KEY_STORAGE_MODE || key == CORE_KEY_OPTIMIZE) {
+            key == CORE_KEY_STORAGE_MODE || key == CORE_KEY_FLASH_AWAKE ||
+            key == CORE_KEY_OPTIMIZE) {
             struct core_screen *perf = core_screens_find(NULL, "core.performance");
             if (perf)
                 core_screens_refresh(perf);

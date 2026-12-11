@@ -22,10 +22,11 @@
 #define IAP2_LINK_SYN_FIXED_LEN  10
 #define IAP2_LINK_MIN_RX_PACKET  (IAP2_HEADER_LEN + IAP2_LINK_SYN_ACK_MAX + 1)
 
-#define IAP2_LINK_PENDING_ECHO    (1U << 0)
-#define IAP2_LINK_PENDING_SYN_ACK (1U << 1)
-#define IAP2_LINK_PENDING_ACK     (1U << 2)
-#define IAP2_LINK_PENDING_RST     (1U << 3)
+#define IAP2_LINK_PENDING_ECHO         (1U << 0)
+#define IAP2_LINK_PENDING_SYN_ACK      (1U << 1)
+#define IAP2_LINK_PENDING_ACK          (1U << 2)
+#define IAP2_LINK_PENDING_RST          (1U << 3)
+#define IAP2_LINK_PENDING_SYN_DONE_ACK (1U << 4)
 
 typedef enum {
     IAP2_LINK_STATE_DOWN = 0,

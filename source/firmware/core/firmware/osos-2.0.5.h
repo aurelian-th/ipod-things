@@ -909,6 +909,9 @@ void TaskMessage_PostBegin(uint32_t client, uint32_t flag);
 void TaskMessage_PostBeginSynced(uint32_t client);
 void TaskMessage_PostEndAfter(uint32_t client, int milliseconds);
 int Disk_GetPowerState(uint32_t *out_powered);
+int Disk_SetBusPower(int on);
+int Disk_SetStandby(int standby);
+int DiskIdleManager_SetPowerState(void *manager, int idle);
 void *StorageArbiter_Get(void);
 void StorageArbiter_Activate(void *arbiter, void *owner);
 void StorageArbiter_SetOwner(void *arbiter, void *client);
@@ -2351,6 +2354,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_TaskMessage_PostEndAfter 0x0803d064
 #define ADDR_System_SaveAll 0x080638d8
 #define ADDR_Disk_GetPowerState 0x082b3630
+#define ADDR_Disk_SetBusPower 0x082b3754
+#define ADDR_Disk_SetStandby 0x082b3874
+#define ADDR_DiskIdleManager_SetPowerState 0x0827a34c
 #define ADDR_StorageArbiter_Get 0x0807bf3c
 #define ADDR_StorageArbiter_Activate 0x0815dde4
 #define ADDR_StorageArbiter_SetOwner 0x0815dc00
@@ -3044,6 +3050,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_Sleep_Request_call 0x0819bba8
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_DiskClient_Yield_slot 0x08996ba0
+#define SITE_DiskIdleManager_SetPowerState_slot 0x089ae454
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_SystemUI_HandleHoldChange_call 0x0810af14
 #define SITE_PowerController_FilterEvent_entry 0x0819b10c

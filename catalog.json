@@ -41,9 +41,9 @@
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.3.2",
-      "summary": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
-      "version": "1.3.2"
+      "title": "Car Audio 1.3.3",
+      "summary": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
+      "version": "1.3.3"
     },
     {
       "id": "lyrics",
@@ -107,20 +107,20 @@
     "version": "1.78.0",
     "api": "1.78",
     "target": "classic7g",
-    "checks": 291,
-    "output_bytes": 10761472,
+    "checks": 292,
+    "output_bytes": 10765568,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 21980,
-        "sha256": "0d476ce4c4eed90eebde860b7239b774c7d9bba0e91815d20bf21b1ba6b8cc22",
+        "bytes": 22031,
+        "sha256": "354a685438f28f5d8359e1d4d7acd104743f19737891481b2fe8eaba679d109b",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 112178,
-        "sha256": "8261bf4b692b2894642604e37874bcf16c9101baa111686f6de68150d3ca6b7a",
+        "bytes": 112658,
+        "sha256": "68f6d3a1f898ec891b5409daef8fde050310f7ec6674a1d336a5821d39c3b230",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -835,7 +835,7 @@
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.3.2",
+      "version": "1.3.3",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
@@ -846,20 +846,20 @@
       "default_enabled": true,
       "requires_custom_core": true,
       "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; testing in progress on Subaru, Alpine, Suzuki, and Mercedes-Benz systems.",
-      "changelog": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
+      "changelog": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 56664,
-      "sha256": "440aa26b3314974468ba0cdd4d2fc4763afc1f3d3296af4552ddd7ee5c4c6d30",
+      "bytes": 57028,
+      "sha256": "3325d9e64eac1c5dff55dce9e38eed16c7990fb7350f1762e49337c641e38841",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
         {
-          "version": "1.3.2",
+          "version": "1.3.3",
           "date": "",
-          "changelog": "Car Audio 1.3.2 built for RevisionOS API 1.77.",
+          "changelog": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
           "api": "1.77",
           "file": "Extensions/iap2.rvx",
-          "bytes": 56664,
-          "sha256": "440aa26b3314974468ba0cdd4d2fc4763afc1f3d3296af4552ddd7ee5c4c6d30",
+          "bytes": 57028,
+          "sha256": "3325d9e64eac1c5dff55dce9e38eed16c7990fb7350f1762e49337c641e38841",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
         }
       ]

@@ -299,13 +299,10 @@ static iap2_status_t parse_syn_payload(const struct iap2_link *link,
     size_t syn_ack_len = 10;
     for (size_t s = 0; s < num_sessions; s++) {
         size_t off = IAP2_LINK_SYN_FIXED_LEN + s * 3;
-        uint8_t s_type = payload[off + 1];
-        if (s_type == 0 || s_type == 1) {
-            if (syn_ack_len + 3 <= sizeof(out->syn_ack)) {
-                out->syn_ack[syn_ack_len++] = payload[off];
-                out->syn_ack[syn_ack_len++] = payload[off + 1];
-                out->syn_ack[syn_ack_len++] = payload[off + 2];
-            }
+        if (syn_ack_len + 3 <= sizeof(out->syn_ack)) {
+            out->syn_ack[syn_ack_len++] = payload[off];
+            out->syn_ack[syn_ack_len++] = payload[off + 1];
+            out->syn_ack[syn_ack_len++] = payload[off + 2];
         }
     }
 
@@ -495,6 +492,9 @@ iap2_status_t iap2_link_receive_packet(struct iap2_link *link,
                 link->cack_ms = ps.cack_ms;
                 link->max_cacks = ps.max_cacks;
                 take_ack(link, ack);
+                /* Complete 3-way SYN -> SYN|ACK -> ACK before sending 0xAA00. */
+                link->pending |= IAP2_LINK_PENDING_SYN_DONE_ACK;
+                link->ack_req_seq++;
                 out_result->packet_handled = true;
                 return IAP2_STATUS_OK;
             }
@@ -744,6 +744,37 @@ iap2_status_t iap2_link_peek_tx(struct iap2_link *link,
         return IAP2_STATUS_OK;
     }
 
+    if (link->link_up && (link->pending & IAP2_LINK_PENDING_SYN_DONE_ACK)) {
+        size_t enc_len = 0;
+        iap2_status_t st = iap2_encode_packet(link->ctl_buf,
+                                              sizeof(link->ctl_buf),
+                                              IAP2_CTL_ACK,
+                                              link->my_seq,
+                                              link->peer_seq,
+                                              0,
+                                              NULL,
+                                              0,
+                                              &enc_len);
+        if (st != IAP2_STATUS_OK) {
+            return st;
+        }
+        link->tx_peer_ack = link->peer_seq;
+        link->tx_ack_req_seq = link->ack_req_seq;
+        link->tx_rx_ack = link->rx_accepted;
+        link->tx_unacked = link->unacked;
+        link->tx_unacked_since_ms = link->unacked_since_ms;
+        link->unacked = 0;
+        link->unacked_since_ms = 0;
+        link->tx_type = TX_TYPE_ACK;
+        link->tx_frame = link->ctl_buf;
+        link->tx_len = enc_len;
+        link->tx_in_flight = true;
+        link->tx_submitted = false;
+        *out_frame = link->tx_frame;
+        *out_len = link->tx_len;
+        return IAP2_STATUS_OK;
+    }
+
     struct iap2_link_slot *s = next_queued(link);
     if (s != NULL) {
         s->packet[6] = link->peer_seq;
@@ -864,6 +895,7 @@ iap2_status_t iap2_link_finish_tx(struct iap2_link *link, bool success)
             link->last_sent_rx_ack = link->tx_rx_ack;
             link->tx_unacked = 0;
             link->tx_unacked_since_ms = 0;
+            link->pending &= ~IAP2_LINK_PENDING_SYN_DONE_ACK;
             if (link->ack_req_seq == link->tx_ack_req_seq) {
                 link->pending &= ~IAP2_LINK_PENDING_ACK;
             }

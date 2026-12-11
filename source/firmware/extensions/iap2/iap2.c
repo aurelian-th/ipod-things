@@ -488,7 +488,7 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
     const struct iap2_link_summary *lk = &snap->link_summary;
     size_t pos = 0U;
 
-    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.2\r\n");
+    APPEND_DIAG(buf, pos, cap, "RevisionOS Car Audio v1.3.3\r\n");
     APPEND_DIAG(buf, pos, cap, "Mode:%s Id:%u USB:%u Tap:%u TX:%u Phase:%u\r\n",
                 (snap->protocol_mode == IAP2_MODE_IAP1) ? "iAP1" : "iAP2",
                 (unsigned)snap->usb_identity,
@@ -632,6 +632,16 @@ size_t iap2_format_diag_report(const struct iap2_diag_snapshot *snap, char *buf,
                         (unsigned)rx->last_pkt_sess[i]);
         }
         APPEND_DIAG(buf, pos, cap, "]\r\n");
+    }
+
+    if (rx->last_syn_len > 0U) {
+        size_t n = rx->last_syn_len;
+        if (n > IAP2_MAL_SAMPLE_MAX)
+            n = IAP2_MAL_SAMPLE_MAX;
+        APPEND_DIAG(buf, pos, cap, "LastSyn: len=%u b=", (unsigned)rx->last_syn_len);
+        for (size_t i = 0; i < n; i++)
+            APPEND_DIAG(buf, pos, cap, "%02x", (unsigned)rx->last_syn_bytes[i]);
+        APPEND_DIAG(buf, pos, cap, "\r\n");
     }
 
     if ((snap->last_sess_phase > 0U || snap->last_sess_rx_msgs > 0U ||

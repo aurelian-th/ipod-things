@@ -929,3 +929,8 @@ SITE(GameRuntime_ComputeFramePeriod_call, SITE_GameRuntime_ComputeFramePeriod_ca
 /* IRAM DVFS backlight-on floor instruction in PowerMgmt_Evaluate (stock: mov r0, #0). */
 SITE(PowerMgmt_BacklightFloor_word, SITE_PowerMgmt_BacklightFloor_word, WORD, 0,
      0xe3a00000, 0, 0, 0, 0)
+
+/* DiskIdleManager::SetPowerState vtable slot: (manager, idle) -> status.
+ * idle=1 flushes and cuts ATA bus power between RAM buffer refills. */
+SITE(DiskIdleManager_SetPowerState_slot, SITE_DiskIdleManager_SetPowerState_slot, VTABLE,
+     ADDR_DiskIdleManager_SetPowerState, ADDR_DiskIdleManager_SetPowerState, 0, 1, 2, 0)

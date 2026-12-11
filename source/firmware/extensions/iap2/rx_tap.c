@@ -160,6 +160,14 @@ static void record_link_pkt_hist(struct iap2_rx_tap *tap,
     if (data == NULL || len < IAP2_HEADER_LEN) {
         return;
     }
+    if ((data[4] & IAP2_CTL_SYN) != 0U && len > IAP2_HEADER_LEN + 1U) {
+        size_t plen = len - IAP2_HEADER_LEN - 1U;
+        tap->stats.last_syn_len = (plen > 0xFFFFU) ? 0xFFFFU : (uint16_t)plen;
+        for (size_t i = 0; i < IAP2_MAL_SAMPLE_MAX; i++) {
+            tap->stats.last_syn_bytes[i] =
+                (i < plen) ? data[IAP2_HEADER_LEN + i] : 0U;
+        }
+    }
     if (tap->stats.last_pkt_hist_len < IAP2_PKT_HIST_MAX) {
         uint8_t idx = tap->stats.last_pkt_hist_len++;
         tap->stats.last_pkt_ctl[idx] = data[4];

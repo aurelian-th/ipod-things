@@ -35,6 +35,7 @@ enum core_setting_key {
     CORE_KEY_UI_REFRESH = 15,     /* int: Settings > Performance > Animations, CORE_UI_REFRESH_ */
     CORE_KEY_ARTWORK_CACHE = 16,  /* bool: Settings > Performance > Artwork Cache */
     CORE_KEY_GAME_60FPS = 17,     /* bool: Settings > Performance > 60 FPS in Games */
+    CORE_KEY_FLASH_AWAKE = 18,    /* int: Settings > Performance > Keep Flash Awake, CORE_FLASH_AWAKE_ */
 };
 
 /* Whether optional modules and assets are kept with main: Auto decides by the
@@ -43,6 +44,9 @@ enum { CORE_OPTIMIZE_AUTO, CORE_OPTIMIZE_PERFORMANCE, CORE_OPTIMIZE_MEMORY };
 
 /* Storage media override: Auto uses ATA IDENTIFY, Flash/HDD force the mode. */
 enum { CORE_STORAGE_AUTO, CORE_STORAGE_FLASH, CORE_STORAGE_HDD };
+
+/* Prevent idle ATA bus power-cuts between RAM buffer refills on flash adapters. */
+enum { CORE_FLASH_AWAKE_AUTO, CORE_FLASH_AWAKE_ON, CORE_FLASH_AWAKE_OFF };
 
 /* DVFS power governor profile (consumed by Phase 4 governor). */
 enum { CORE_POWER_BALANCED, CORE_POWER_PERFORMANCE, CORE_POWER_BATTERY_SAVER };
