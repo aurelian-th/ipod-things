@@ -839,6 +839,7 @@ void MediaBrowser_ClearSongs(void *browser);
 uint32_t MediaBrowser_GetRecordArtworkId(void *owner, void *record);
 int MediaBrowser_AccumulateArtistGroup(void *browser, void *callback, uint32_t field_low, uint32_t field_high, uint32_t index, struct MediaEntry *entry, void *record, int first);
 int MediaBrowser_AccumulateAlbumGroup(void *browser, void *callback, uint32_t field_low, uint32_t field_high, uint32_t index, struct MediaEntry *entry, void *record, int first);
+int MediaBrowser_BuildGroupedValues(void *browser, int unused, uint32_t field_low, uint32_t field_high, void *callback);
 uint32_t MediaBrowser_BuildArtists(void *browser);
 int MediaBrowser_BuildSongs(void *browser);
 int MediaBrowser_ReadArtistName(void *browser, int index, uint16_t *counted_out);
@@ -2275,6 +2276,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_MediaBrowser_GetRecordArtworkId 0x080464b0
 #define ADDR_MediaBrowser_AccumulateArtistGroup 0x080c6bf0
 #define ADDR_MediaBrowser_AccumulateAlbumGroup 0x080bf518
+#define ADDR_MediaBrowser_BuildGroupedValues 0x08082088
 #define ADDR_MediaBrowser_BuildArtists 0x08048fe8
 #define ADDR_MediaBrowser_BuildSongs 0x0807b858
 #define ADDR_MediaBrowser_ReadArtistName 0x08047b54
@@ -3019,7 +3021,13 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_MediaBrowser_ReadArtistName_entry 0x08047b54
 #define SITE_MediaBrowser_ReadArtistJumpLabel_entry 0x08047bc8
 #define SITE_MediaBrowser_ArtistFilterCompare_call 0x080d7bd8
+#define SITE_MediaBrowser_AlbumFilterCompare_call 0x080d7c90
 #define SITE_AlbumGroup_literal 0x08048fe4
+#define SITE_AlbumGroup_Compilations_literal 0x080490b4
+#define SITE_AlbumGroup_MergedAlbums_literal 0x0804927c
+#define SITE_MediaBrowser_BuildGroupedValues_Albums_call 0x08048fc8
+#define SITE_MediaBrowser_BuildGroupedValues_Compilations_call 0x08049098
+#define SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call 0x08049138
 #define SITE_LibraryBrowser_Destroy_entry 0x08133c30
 #define SITE_MediaListSelection_SelectArtworkSource_call 0x08169e30
 #define SITE_AlbumArtworkProvider_Create_call 0x08138c34
@@ -3615,7 +3623,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define MediaBrowser_slot 0x1
 #define MediaBrowser_active_list 0x4
 #define MediaBrowser_selected_artist 0x10
+#define MediaBrowser_selected_album 0x18
 #define MediaBrowser_filter_text 0x22e
+#define MediaBrowser_album_filter_text 0x62e
 #define MediaBrowser_preferences 0xf00
 #define MediaBrowser_library_list 0xf40
 #define MediaBrowser_library 0xf64
@@ -3627,6 +3637,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define MediaBrowser_artist_tokens 0xe4c
 #define MediaBrowser_artist_jump 0xe50
 #define MediaBrowser_artist_count 0xe54
+#define MediaBrowser_album_tokens 0xe7c
+#define MediaBrowser_album_jump 0xe80
+#define MediaBrowser_album_count 0xe88
 #define MediaBrowser_order_flag 0xe3c
 #define MediaBrowser_order_selector 0xe38
 #define LibraryBrowser_browser 0x40

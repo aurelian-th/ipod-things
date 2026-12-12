@@ -11,9 +11,9 @@
   "whats_new": [
     {
       "id": "album-artists",
-      "title": "Album Artists 0.1.0",
-      "summary": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
-      "version": "0.1.0"
+      "title": "Album Artists 0.2.0",
+      "summary": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
+      "version": "0.2.0"
     },
     {
       "id": "appearance",
@@ -107,20 +107,20 @@
     "version": "1.78.0",
     "api": "1.78",
     "target": "classic7g",
-    "checks": 292,
+    "checks": 298,
     "output_bytes": 10765568,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 22031,
-        "sha256": "354a685438f28f5d8359e1d4d7acd104743f19737891481b2fe8eaba679d109b",
+        "bytes": 22325,
+        "sha256": "02550a7c9686845f8d48665516ee30c67ac7e900ea0e1864ac27711dcc31435a",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 112658,
-        "sha256": "68f6d3a1f898ec891b5409daef8fde050310f7ec6674a1d336a5821d39c3b230",
+        "bytes": 113041,
+        "sha256": "19fed322516bd5af2ac227b36971c924c8442f11e7bbf371579218eb420aa8ed",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -142,31 +142,31 @@
       "id": "album-artists",
       "name": "Album Artists",
       "type": "media",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": "0xAu",
       "note": "Adapted from RepriseOS",
       "stability": "beta",
       "models": [
         "classic7g"
       ],
-      "api": "1.74",
+      "api": "1.79",
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, sort-tag ordering, album artwork, and long-press artist context menu.",
-      "changelog": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
+      "changelog": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
       "file": "Extensions/album-artists.rvx",
-      "bytes": 10048,
-      "sha256": "a3c2d7ac6bb07b0683509d1d2a4298f475852f286fc503334fa14d36a78e92d1",
+      "bytes": 11284,
+      "sha256": "8647408928b0a5697e115352250724bcbe8284f1c530b072524d56bcacf5f7bc",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx",
       "versions": [
         {
-          "version": "0.1.0",
-          "date": "2026-11-27",
-          "changelog": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, TSO2/TSOP sort ordering, jump letters, album subtitles, and artist context menu support.",
-          "api": "1.74",
+          "version": "0.2.0",
+          "date": "",
+          "changelog": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
+          "api": "1.79",
           "file": "Extensions/album-artists.rvx",
-          "bytes": 10048,
-          "sha256": "a3c2d7ac6bb07b0683509d1d2a4298f475852f286fc503334fa14d36a78e92d1",
+          "bytes": 11284,
+          "sha256": "8647408928b0a5697e115352250724bcbe8284f1c530b072524d56bcacf5f7bc",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx"
         }
       ]

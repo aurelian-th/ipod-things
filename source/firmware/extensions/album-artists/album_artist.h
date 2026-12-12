@@ -6,6 +6,7 @@
 
 /* Tokens belong to the native TrackData string cache and expire on library reload.
  * Zero means absent. */
+int album_artist_imported(void);
 uint32_t album_artist_token(const void *record);
 uint32_t album_artist_sort_token(const void *record, int album_artist);
 uint32_t album_artist_read(const void *record, uint16_t *text, uint32_t max_units);

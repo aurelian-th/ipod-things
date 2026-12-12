@@ -349,6 +349,11 @@ void album_artist_unload(void)
     clear_table();
 }
 
+int album_artist_imported(void)
+{
+    return owner != NULL && finalized;
+}
+
 uint32_t album_artist_token(const void *record)
 {
     return record_token(record, COL_ALBUM_ARTIST);

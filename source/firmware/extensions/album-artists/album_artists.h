@@ -22,6 +22,11 @@ uint32_t album_artists_filter_compare_hook(uint32_t entry, uint32_t left, uint32
 RV_ARM int album_artists_album_group(void *browser, void *callback, uint32_t field_low,
                                      uint32_t field_high, uint32_t index, struct MediaEntry *entry,
                                      void *record, int first);
+uint32_t album_artists_album_build_hook(uint32_t browser, uint32_t unused, uint32_t field_low,
+                                        uint32_t field_high, const void *next, uint32_t callback);
+uint32_t album_artists_album_filter_compare_hook(uint32_t entry, uint32_t left, uint32_t left_units,
+                                                 uint32_t right, const void *next,
+                                                 uint32_t right_units);
 uint32_t album_artists_album_subtitle_hook(uint32_t model, uint32_t index, uint32_t out,
                                            const void *next);
 uint32_t album_artists_select_artwork_hook(uint32_t selection, uint32_t category, const void *next);

@@ -786,9 +786,41 @@ SITE(MediaBrowser_ArtistFilterCompare_call, SITE_MediaBrowser_ArtistFilterCompar
      BL(SITE_MediaBrowser_ArtistFilterCompare_call, ADDR_SongText_CompareUtf16), 0, 1,
      4 | STACK(1), COPY(0, 5))
 
-/* Album group callback pointer literal loaded by MediaBrowser_BuildAlbums. */
+/* Album group callback pointer literals loaded by MediaBrowser_BuildAlbums,
+ * Compilations, and MergedAlbums (Cover Flow). */
 SITE(AlbumGroup_literal, SITE_AlbumGroup_literal, WORD, 0,
      ADDR_MediaBrowser_AccumulateAlbumGroup, 0, 0, 0, 0)
+SITE(AlbumGroup_Compilations_literal, SITE_AlbumGroup_Compilations_literal, WORD, 0,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, 0, 0, 0, 0)
+SITE(AlbumGroup_MergedAlbums_literal, SITE_AlbumGroup_MergedAlbums_literal, WORD, 0,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, 0, 0, 0, 0)
+
+/* MediaBrowser_BuildGroupedValues calls in the three album builders:
+ * (browser, unused, field_low, field_high, callback). */
+SITE(MediaBrowser_BuildGroupedValues_Albums_call,
+     SITE_MediaBrowser_BuildGroupedValues_Albums_call, CALL,
+     ADDR_MediaBrowser_BuildGroupedValues,
+     BL(SITE_MediaBrowser_BuildGroupedValues_Albums_call, ADDR_MediaBrowser_BuildGroupedValues),
+     0, 1, 4 | STACK(1), 0)
+SITE(MediaBrowser_BuildGroupedValues_Compilations_call,
+     SITE_MediaBrowser_BuildGroupedValues_Compilations_call, CALL,
+     ADDR_MediaBrowser_BuildGroupedValues,
+     BL(SITE_MediaBrowser_BuildGroupedValues_Compilations_call,
+        ADDR_MediaBrowser_BuildGroupedValues),
+     0, 1, 4 | STACK(1), 0)
+SITE(MediaBrowser_BuildGroupedValues_MergedAlbums_call,
+     SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call, CALL,
+     ADDR_MediaBrowser_BuildGroupedValues,
+     BL(SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call,
+        ADDR_MediaBrowser_BuildGroupedValues),
+     0, 1, 4 | STACK(1), 0)
+
+/* Album filter UTF-16 compare in MediaBrowser_EvaluateEntryFilters:
+ * Apple passes (0, left, left_units, browser + 0x62e, right_units) with entry in r5. */
+SITE(MediaBrowser_AlbumFilterCompare_call, SITE_MediaBrowser_AlbumFilterCompare_call, CALL,
+     ADDR_SongText_CompareUtf16,
+     BL(SITE_MediaBrowser_AlbumFilterCompare_call, ADDR_SongText_CompareUtf16), 0, 1,
+     4 | STACK(1), COPY(0, 5))
 
 /* LibraryBrowser album artist subtitle vtable slot: (model, index, out). */
 SITE(AlbumSubtitle_slot, SITE_AlbumSubtitle_slot, VTABLE,

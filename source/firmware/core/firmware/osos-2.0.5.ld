@@ -848,6 +848,7 @@ MediaBrowser_ClearSongs = 0x0804ebe8;
 MediaBrowser_GetRecordArtworkId = 0x080464b0;
 MediaBrowser_AccumulateArtistGroup = 0x080c6bf0;
 MediaBrowser_AccumulateAlbumGroup = 0x080bf518;
+MediaBrowser_BuildGroupedValues = 0x08082088;
 MediaBrowser_BuildArtists = 0x08048fe8;
 MediaBrowser_BuildSongs = 0x0807b858;
 MediaBrowser_ReadArtistName = 0x08047b54;

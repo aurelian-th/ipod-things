@@ -106,7 +106,9 @@ const InstallationScreen: React.FC<IInstallationScreenProps> = ({ onComplete, on
         <p className="mt-4 text-[12px] leading-5 text-muted">
           {state.cancelling
             ? "Finishing the current operation…"
-            : "Keep your iPod connected and your computer awake."}
+            : state.event.stage.startsWith("upload")
+              ? "Keep your iPod connected and your computer awake. Your iPod will disconnect and reconnect every few seconds while files upload. This is normal and can take a few minutes."
+              : "Keep your iPod connected and your computer awake."}
         </p>
       )}
       {state.error && (

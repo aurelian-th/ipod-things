@@ -443,36 +443,207 @@ uint32_t album_artists_filter_compare_hook(uint32_t entry_arg, uint32_t left, ui
                                 resolved_artist_token(record)) != 0;
 }
 
+enum {
+    ALBUM_FLAG_COMPILATION = 1u,
+    ALBUM_FLAG_PLACEHOLDER = 2u,
+    ALBUM_ONLY_FLAGS = ALBUM_FLAG_COMPILATION | ALBUM_FLAG_PLACEHOLDER,
+    MEDIA_FIELD_COMPILATION = 0x80000000u,
+    KEY_NO_ARTIST = 0xffffffffu,
+};
+
+struct album_row {
+    uint32_t token, artist, display_artist, artwork, tracks, flags;
+};
+
+_Static_assert(sizeof(struct album_row) == AlbumGroup_bytes, "Album group layout");
+
+static uint32_t *album_row_index;
+static uint32_t album_row_index_slots, album_row_index_used;
+static int album_regrouped;
+
+static void drop_album_row_index(void)
+{
+    if (album_row_index)
+        api->free(self, album_row_index);
+    album_row_index = NULL;
+    album_row_index_slots = 0;
+    album_row_index_used = 0;
+}
+
+static uint8_t record_album_flags(const void *record)
+{
+    return (uint8_t)(((RV_FIELD(record, MediaRecord_flags_15, uint8_t) & 2u) >> 1) |
+                     ((RV_FIELD(record, MediaRecord_flags_8f, uint8_t) >> 7) << 1));
+}
+
+static int album_only(uint8_t flags)
+{
+    return (flags & ALBUM_ONLY_FLAGS) || !album_artist_imported();
+}
+
+static uint32_t album_key_artist(const void *record, uint8_t flags)
+{
+    if (album_only(flags))
+        return 0;
+    uint32_t artist = resolved_artist_token(record);
+    return artist ? artist : KEY_NO_ARTIST;
+}
+
+static uint32_t album_row_key(const struct album_row *row)
+{
+    if (album_only((uint8_t)row->flags))
+        return 0;
+    return row->artist ? row->artist : KEY_NO_ARTIST;
+}
+
+static int album_row_matches(const struct album_row *row, uint32_t album, uint32_t artist)
+{
+    return row->token == album && album_row_key(row) == artist;
+}
+
+static uint32_t album_slot_of(uint32_t album, uint32_t artist)
+{
+    return ((album * 0x9e3779b1u) ^ (artist * 0x85ebca6bu)) & (album_row_index_slots - 1);
+}
+
+static struct album_row *find_album_row(struct album_row *rows, uint32_t album, uint32_t artist)
+{
+    if (!album_row_index)
+        return NULL;
+    for (uint32_t slot = album_slot_of(album, artist);;
+         slot = (slot + 1) & (album_row_index_slots - 1)) {
+        uint32_t entry = album_row_index[slot];
+        if (!entry)
+            return NULL;
+        if (album_row_matches(&rows[entry - 1], album, artist))
+            return &rows[entry - 1];
+    }
+}
+
+static void put_album_row(uint32_t row, uint32_t album, uint32_t artist)
+{
+    uint32_t slot = album_slot_of(album, artist);
+    while (album_row_index[slot])
+        slot = (slot + 1) & (album_row_index_slots - 1);
+    album_row_index[slot] = row + 1;
+    album_row_index_used++;
+}
+
+static void index_album_row(struct album_row *rows, uint32_t count)
+{
+    if (count * 4 > album_row_index_slots * 3) {
+        uint32_t slots = 64;
+        while (count * 4 > slots * 3)
+            slots *= 2;
+        drop_album_row_index();
+        uint32_t *grown = api->alloc(self, slots * sizeof(*grown));
+        if (!grown)
+            return;
+        for (uint32_t i = 0; i < slots; i++)
+            grown[i] = 0;
+        album_row_index = grown;
+        album_row_index_slots = slots;
+        for (uint32_t i = 0; i + 1 < count; i++)
+            put_album_row(i, rows[i].token, album_row_key(&rows[i]));
+    }
+    put_album_row(count - 1, rows[count - 1].token, album_row_key(&rows[count - 1]));
+}
+
 RV_ARM int album_artists_album_group(void *browser, void *callback, uint32_t field_low,
                                      uint32_t field_high, uint32_t index, struct MediaEntry *entry,
                                      void *record, int first)
 {
-    if (!context_for(browser))
+    if (!album_artist_imported())
         return MediaBrowser_AccumulateAlbumGroup(browser, callback, field_low, field_high, index,
                                                  entry, record, first);
-    uint8_t *begin = RV_FIELD(browser, MediaBrowser_albums, uint8_t *);
-    uint8_t *end = RV_FIELD(browser, MediaBrowser_albums_end, uint8_t *);
-    if (first && begin != end)
+    struct album_row *begin = RV_FIELD(browser, MediaBrowser_albums, struct album_row *);
+    struct album_row *end = RV_FIELD(browser, MediaBrowser_albums_end, struct album_row *);
+    if (first) {
+        if (begin != end)
+            return 0;
+        drop_album_row_index();
+        album_regrouped = 0;
+    }
+    uint8_t flags = record_album_flags(record);
+    if (field_low == MEDIA_FIELD_COMPILATION && !field_high && !(flags & ALBUM_FLAG_COMPILATION))
         return 0;
     uint32_t album = RV_FIELD(record, MediaRecord_album_token, uint32_t);
     if (!album)
         return 1;
-    if (begin == end || RV_FIELD(end - AlbumGroup_bytes, AlbumGroup_token, uint32_t) != album) {
-        uint8_t row[AlbumGroup_bytes];
-        for (unsigned i = 0; i < AlbumGroup_bytes; i++)
-            row[i] = 0;
-        RV_FIELD(row, AlbumGroup_token, uint32_t) = album;
-        RV_FIELD(row, AlbumGroup_artist, uint32_t) = resolved_artist_token(record);
-        RV_FIELD(row, AlbumGroup_artwork, uint32_t) =
-            MediaBrowser_GetRecordArtworkId(MediaBrowser_GetOwner(browser), record);
-        RV_FIELD(row, AlbumGroup_flags, uint32_t) =
-            ((RV_FIELD(record, MediaRecord_flags_15, uint8_t) & 2u) >> 1) |
-            ((RV_FIELD(record, MediaRecord_flags_8f, uint8_t) >> 7) << 1);
-        AlbumGroupVector_Append((uint8_t *)browser + MediaBrowser_albums, row);
-        end = RV_FIELD(browser, MediaBrowser_albums_end, uint8_t *);
+    uint32_t artist = album_key_artist(record, flags);
+    struct album_row *row = (begin != end && album_row_matches(&end[-1], album, artist))
+                                ? &end[-1]
+                                : find_album_row(begin, album, artist);
+    if (row ? row != &end[-1] : (begin != end && end[-1].token == album))
+        album_regrouped = 1;
+    if (!row) {
+        struct album_row added = {
+            .token = album,
+            .artist = resolved_artist_token(record),
+            .display_artist = 0,
+            .artwork = MediaBrowser_GetRecordArtworkId(MediaBrowser_GetOwner(browser), record),
+            .tracks = 0,
+            .flags = flags,
+        };
+        AlbumGroupVector_Append((uint8_t *)browser + MediaBrowser_albums, &added);
+        begin = RV_FIELD(browser, MediaBrowser_albums, struct album_row *);
+        end = RV_FIELD(browser, MediaBrowser_albums_end, struct album_row *);
+        if (begin == end)
+            return 1;
+        index_album_row(begin, (uint32_t)(end - begin));
+        row = &end[-1];
     }
-    RV_FIELD(end - AlbumGroup_bytes, AlbumGroup_tracks, uint32_t)++;
+    row->tracks++;
     return 1;
+}
+
+static void match_album_jump_table(void *browser)
+{
+    struct album_row *begin = RV_FIELD(browser, MediaBrowser_albums, struct album_row *);
+    uint32_t rows =
+        (uint32_t)(RV_FIELD(browser, MediaBrowser_albums_end, struct album_row *) - begin);
+    if (!album_regrouped && RV_FIELD(browser, MediaBrowser_album_count, uint32_t) == rows)
+        return;
+    RV_FIELD(browser, MediaBrowser_album_count, uint32_t) = rows;
+    release_native(RV_FIELD(browser, MediaBrowser_album_jump, void *));
+    RV_FIELD(browser, MediaBrowser_album_jump, void *) = NULL;
+}
+
+uint32_t album_artists_album_build_hook(uint32_t browser_arg, uint32_t unused, uint32_t field_low,
+                                        uint32_t field_high, const void *next, uint32_t callback)
+{
+    void *browser = (void *)(uintptr_t)browser_arg;
+    int built = RV_FIELD(browser, MediaBrowser_album_tokens, void *) != NULL;
+    uint32_t result = api->hook_next(next, browser_arg, unused, field_low, field_high, callback, 0);
+    drop_album_row_index();
+    if (!result && !built && RV_FIELD(browser, MediaBrowser_album_tokens, void *)) {
+        match_album_jump_table(browser);
+        album_regrouped = 0;
+    }
+    return result;
+}
+
+uint32_t album_artists_album_filter_compare_hook(uint32_t entry_arg, uint32_t left,
+                                                 uint32_t left_units, uint32_t right,
+                                                 const void *next, uint32_t right_units)
+{
+    uint32_t result = api->hook_next(next, 0, left, left_units, right, right_units, 0);
+    if (result || !album_artist_imported())
+        return result;
+    void *browser = (uint8_t *)(uintptr_t)right - MediaBrowser_album_filter_text;
+    int selected = RV_FIELD(browser, MediaBrowser_selected_album, int);
+    struct album_row *begin = RV_FIELD(browser, MediaBrowser_albums, struct album_row *);
+    struct album_row *end = RV_FIELD(browser, MediaBrowser_albums_end, struct album_row *);
+    const void *entry = (const void *)(uintptr_t)entry_arg;
+    const void *record = entry ? RV_FIELD(entry, MediaEntry_song_record, const void *) : NULL;
+    if (selected < 0 || selected >= end - begin || !record)
+        return 0;
+    const struct album_row *row = &begin[selected];
+    uint32_t album = RV_FIELD(record, MediaRecord_album_token, uint32_t);
+    uint8_t flags = record_album_flags(record);
+    if (row->token != album || (flags & ALBUM_FLAG_PLACEHOLDER))
+        return 0;
+    return !album_row_matches(row, album, album_key_artist(record, flags));
 }
 
 uint32_t album_artists_album_subtitle_hook(uint32_t model_arg, uint32_t index_arg, uint32_t out_arg,
@@ -687,6 +858,7 @@ done:
 
 void album_artists_unload(void)
 {
+    drop_album_row_index();
     album_artists_release_artwork();
     release_cached_selection();
     album_artist_unload();
