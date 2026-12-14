@@ -82,9 +82,9 @@ const App: React.FC<AppProps> = ({ initial }) => {
       <div
         className={`flex flex-col items-center px-6 sm:px-10 ${
           screen === "store" || screen === "music"
-            ? "h-full overflow-hidden py-4"
+            ? "h-full overflow-hidden pt-13 pb-10"
             : screen === "dfu"
-              ? "min-h-full py-8"
+              ? "min-h-full pt-13 pb-10"
               : "min-h-full py-12"
         }`}
       >

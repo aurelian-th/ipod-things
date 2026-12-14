@@ -114,13 +114,13 @@
       "firmware.json": {
         "path": "Firmware/firmware.json",
         "bytes": 22325,
-        "sha256": "02550a7c9686845f8d48665516ee30c67ac7e900ea0e1864ac27711dcc31435a",
+        "sha256": "a0aed552f89985d9464a9e11b44d29c26c5088201545038cc6c205a0157f13b9",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 113041,
-        "sha256": "19fed322516bd5af2ac227b36971c924c8442f11e7bbf371579218eb420aa8ed",
+        "bytes": 113021,
+        "sha256": "04a2952aeef71aa8cae6601ed477748bb418e244a537fe476c7f417875faf698",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -1191,6 +1191,674 @@
               "bytes": 1478,
               "sha256": "dd505286ae9d9970efa4fc670654c1515b635fcab6ffcbbc7c02e88da9e15dca",
               "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/2048/Manifest.plist"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "angrybirds",
+      "folder": "angrybirds",
+      "kind": "game",
+      "name": "Angry Birds",
+      "version": "1.0.0",
+      "author": "0xAu",
+      "note": "",
+      "description": "Beta full-screen 320x240 Angry Birds port with all 10 classic episodes (431 levels), 8 bird types, Rovio textures, music, and Click Wheel slingshot controls. Beta: not all 431 levels have been played through yet.",
+      "changelog": "Initial beta release with all 10 episodes (431 levels), 8 bird types, 3-star scoring, music and 24 SFX, and adjustable wheel sensitivity.",
+      "total_bytes": 5620346,
+      "files": [
+        {
+          "name": "Angry Birds.raw.lcd5",
+          "path": "Games/angrybirds/Angry Birds.raw.lcd5",
+          "bytes": 6176,
+          "sha256": "35216074b4106bef6564d2b6684f4ceb6bcdd87be00e39761d3ed1a2f2b7884d",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Angry Birds.raw.lcd5"
+        },
+        {
+          "name": "Manifest.plist",
+          "path": "Games/angrybirds/Manifest.plist",
+          "bytes": 9168,
+          "sha256": "4a8c15c7cc0b43c26f86e5703c20e2beaabfb717aeeff253e37e9c77842a5f4b",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Manifest.plist"
+        },
+        {
+          "name": "angrybirds.eapp",
+          "path": "Games/angrybirds/angrybirds.eapp",
+          "bytes": 43932,
+          "sha256": "39ad8e72bb1340d638764625ed625084f672ef7c1b790d0134bec73bf6641da5",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/angrybirds.eapp"
+        },
+        {
+          "name": "bg00.bin",
+          "path": "Games/angrybirds/bg00.bin",
+          "bytes": 230400,
+          "sha256": "4dff96344bb3a28824def32fd7624e18bfa05d32d69f9630d6adb7ed8a50804b",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg00.bin"
+        },
+        {
+          "name": "bg01.bin",
+          "path": "Games/angrybirds/bg01.bin",
+          "bytes": 230400,
+          "sha256": "97570d92df3e7c94708d8e15cd77035473e650d4420bd48797b8077c5d766d59",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg01.bin"
+        },
+        {
+          "name": "bg02.bin",
+          "path": "Games/angrybirds/bg02.bin",
+          "bytes": 230400,
+          "sha256": "57f7c44b6ee35b0c3f07a0271b777c5ab36f4bb64736e141456cb5080a40a773",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg02.bin"
+        },
+        {
+          "name": "bg03.bin",
+          "path": "Games/angrybirds/bg03.bin",
+          "bytes": 230400,
+          "sha256": "0183bdc0c01cca0048e04862ad33c397ded33f06ba719a8a19ff0480be18ecd7",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg03.bin"
+        },
+        {
+          "name": "bg04.bin",
+          "path": "Games/angrybirds/bg04.bin",
+          "bytes": 230400,
+          "sha256": "1946db30b5e3b6f86aedbd6ca4766602fa4e2fd40b7490508adc39aba741ae72",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg04.bin"
+        },
+        {
+          "name": "bg05.bin",
+          "path": "Games/angrybirds/bg05.bin",
+          "bytes": 230400,
+          "sha256": "5b208c28fc9b709b559c2ee4d21d2f6c4e71e8fbd77a84b85380e590792678b1",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg05.bin"
+        },
+        {
+          "name": "bg06.bin",
+          "path": "Games/angrybirds/bg06.bin",
+          "bytes": 230400,
+          "sha256": "cf0116232fa71bd36c5eaf2a9e1e5a60885be21fff2da1d6e2b4543d41454339",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg06.bin"
+        },
+        {
+          "name": "bg07.bin",
+          "path": "Games/angrybirds/bg07.bin",
+          "bytes": 230400,
+          "sha256": "1aef1add5f03dc6199c3044cd90cb924d05d7cebcae9b8bf148ff105f75638cf",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg07.bin"
+        },
+        {
+          "name": "bg08.bin",
+          "path": "Games/angrybirds/bg08.bin",
+          "bytes": 230400,
+          "sha256": "5c329e437ba492c96b67394b8ee8c424b862f33675173864d85d0732a9ff3fea",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg08.bin"
+        },
+        {
+          "name": "bg09.bin",
+          "path": "Games/angrybirds/bg09.bin",
+          "bytes": 230400,
+          "sha256": "adb6ae0e328d5c6eac681e508f6feae22f657624f1ca2730727dfe2e66bd1122",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg09.bin"
+        },
+        {
+          "name": "bg10.bin",
+          "path": "Games/angrybirds/bg10.bin",
+          "bytes": 230400,
+          "sha256": "85fce71246dbc08e7429690a95f113cd06df86a1ba4984634377767648b0a9d5",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg10.bin"
+        },
+        {
+          "name": "bg11.bin",
+          "path": "Games/angrybirds/bg11.bin",
+          "bytes": 230400,
+          "sha256": "c3529bcc5a43174c06f1727230276a0821d3e50a8713ca3e280a672cbc9774fe",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg11.bin"
+        },
+        {
+          "name": "bgm_game.wav",
+          "path": "Games/angrybirds/bgm_game.wav",
+          "bytes": 264678,
+          "sha256": "2e1c296f2696a6e2e5155ff1eecf1f7a8f32387e03752ae7ccdd180d1f1623f5",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bgm_game.wav"
+        },
+        {
+          "name": "bgm_menu.wav",
+          "path": "Games/angrybirds/bgm_menu.wav",
+          "bytes": 485178,
+          "sha256": "ff361aa8643938690c1bcd4f0264a1bb15e39fb1a036c9ed910554abcebb56e1",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bgm_menu.wav"
+        },
+        {
+          "name": "epcards.bin",
+          "path": "Games/angrybirds/epcards.bin",
+          "bytes": 275280,
+          "sha256": "9bd7484516582249c2e6ea5a5e15db22940ac105dad6cebbb27695206e963997",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/epcards.bin"
+        },
+        {
+          "name": "font.bin",
+          "path": "Games/angrybirds/font.bin",
+          "bytes": 39448,
+          "sha256": "dd938423bf098e4bc511f9039bfc7b88520ae46d373001e97628ff77a6b5c1e1",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/font.bin"
+        },
+        {
+          "name": "levels.bin",
+          "path": "Games/angrybirds/levels.bin",
+          "bytes": 741666,
+          "sha256": "f43344bbbe56a31e33891b9ddfb25fca1e468509a1d6aaf4b1eab16c0bf0cdcb",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/levels.bin"
+        },
+        {
+          "name": "s00.wav",
+          "path": "Games/angrybirds/s00.wav",
+          "bytes": 21678,
+          "sha256": "e6923ca21661df59e5de1fd4e29fe3d518914307a21fc2791154273057ffbe3f",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s00.wav"
+        },
+        {
+          "name": "s01.wav",
+          "path": "Games/angrybirds/s01.wav",
+          "bytes": 26478,
+          "sha256": "99da210a7239c3ca9379a5b8e66dcd16a1c13d82b8655fbf34befc56d07debb0",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s01.wav"
+        },
+        {
+          "name": "s02.wav",
+          "path": "Games/angrybirds/s02.wav",
+          "bytes": 26478,
+          "sha256": "0a712dc8234ce2816890229b8a81fa9009164830603628af187d462512324540",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s02.wav"
+        },
+        {
+          "name": "s03.wav",
+          "path": "Games/angrybirds/s03.wav",
+          "bytes": 26478,
+          "sha256": "8ec494438cf0be82a13573aea2f8580ef8e3ccd2e319e31051580e40f0699a02",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s03.wav"
+        },
+        {
+          "name": "s04.wav",
+          "path": "Games/angrybirds/s04.wav",
+          "bytes": 26478,
+          "sha256": "ee704ea211898f504ca5cca409c92db9532458398e85ebd4b11565535d78ae15",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s04.wav"
+        },
+        {
+          "name": "s05.wav",
+          "path": "Games/angrybirds/s05.wav",
+          "bytes": 26478,
+          "sha256": "ad78ac5c224ba6e73bbcda799629ea25df7e7272b6274597b13e42462b939fdd",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s05.wav"
+        },
+        {
+          "name": "s06.wav",
+          "path": "Games/angrybirds/s06.wav",
+          "bytes": 7926,
+          "sha256": "2033e44172ba240bdce56a951d03394c1a820d967524f83cb7cdc7dc41c3efb7",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s06.wav"
+        },
+        {
+          "name": "s07.wav",
+          "path": "Games/angrybirds/s07.wav",
+          "bytes": 19158,
+          "sha256": "b6047f155727d823283990f9ce0a909611d1a73fba97b84e308902995052a5cc",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s07.wav"
+        },
+        {
+          "name": "s08.wav",
+          "path": "Games/angrybirds/s08.wav",
+          "bytes": 26478,
+          "sha256": "d92a17d23eedc9c4906f820b1585775b3411b9acbc85be8c7109fed7f4b56abb",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s08.wav"
+        },
+        {
+          "name": "s09.wav",
+          "path": "Games/angrybirds/s09.wav",
+          "bytes": 21678,
+          "sha256": "78aed5826a497fac26d85cbb20fc7e0a3fa7a4c7f2b029f89e01d2dcafc57a87",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s09.wav"
+        },
+        {
+          "name": "s10.wav",
+          "path": "Games/angrybirds/s10.wav",
+          "bytes": 16566,
+          "sha256": "5378939e518fc46ac01b257982b407fa8d02f5b9aef3e69de72e795487f88992",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s10.wav"
+        },
+        {
+          "name": "s11.wav",
+          "path": "Games/angrybirds/s11.wav",
+          "bytes": 33678,
+          "sha256": "77911266e8b09dd853a948e38841d2288306bce382db5dd7d9e0bdd0ac3b625c",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s11.wav"
+        },
+        {
+          "name": "s12.wav",
+          "path": "Games/angrybirds/s12.wav",
+          "bytes": 13974,
+          "sha256": "316b311b7bd1d4c2a1730ca27d08c05585d22441f0c264c510d14a7d3c2a76e9",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s12.wav"
+        },
+        {
+          "name": "s13.wav",
+          "path": "Games/angrybirds/s13.wav",
+          "bytes": 14838,
+          "sha256": "50dd10183b9196a26d5672619760af000c99340bb5507d35f8dc46bcc499b57b",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s13.wav"
+        },
+        {
+          "name": "s14.wav",
+          "path": "Games/angrybirds/s14.wav",
+          "bytes": 24078,
+          "sha256": "adeaf927bfeadf87f0eb80d46c163a81dff69d3adff7dad605da43b0e21307db",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s14.wav"
+        },
+        {
+          "name": "s15.wav",
+          "path": "Games/angrybirds/s15.wav",
+          "bytes": 14478,
+          "sha256": "a92de620b5fdda6781f3599387b31f58520b585c4330fa30174c16d6887d82be",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s15.wav"
+        },
+        {
+          "name": "s16.wav",
+          "path": "Games/angrybirds/s16.wav",
+          "bytes": 19278,
+          "sha256": "13128edb2b34a5a6dc030956a991c7e4450d4b908201b4c79f0206a0d31174f0",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s16.wav"
+        },
+        {
+          "name": "s17.wav",
+          "path": "Games/angrybirds/s17.wav",
+          "bytes": 19278,
+          "sha256": "6b4776504a902f021d7b0b4cb39202fe12f8fa7f7549b9a41ef2bd72946ba0c0",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s17.wav"
+        },
+        {
+          "name": "s18.wav",
+          "path": "Games/angrybirds/s18.wav",
+          "bytes": 19278,
+          "sha256": "dd17e1c9cfafad4a972dbd5c56cdc5d5a2280f541babb62308caaf8a88d2c6ae",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s18.wav"
+        },
+        {
+          "name": "s19.wav",
+          "path": "Games/angrybirds/s19.wav",
+          "bytes": 14838,
+          "sha256": "5296c398c17a30e0aee19c7f8b938c7ed9da8e216e37969f4000a4e424d63cb9",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s19.wav"
+        },
+        {
+          "name": "s20.wav",
+          "path": "Games/angrybirds/s20.wav",
+          "bytes": 19278,
+          "sha256": "5756d91692f097468f7a054fed7738a52cbde8b8d27b2bbfc6ccfecd7f2c5aff",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s20.wav"
+        },
+        {
+          "name": "s21.wav",
+          "path": "Games/angrybirds/s21.wav",
+          "bytes": 67278,
+          "sha256": "dee83667c30a344159d0e2e672fb4d6b606fb465e8ea57746eae7df0bff0f78c",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s21.wav"
+        },
+        {
+          "name": "s22.wav",
+          "path": "Games/angrybirds/s22.wav",
+          "bytes": 57678,
+          "sha256": "76914709b19b7c331f3aa0b91d0bab132b9ecb01f78ebcda35cd8274b8a6c68f",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s22.wav"
+        },
+        {
+          "name": "s23.wav",
+          "path": "Games/angrybirds/s23.wav",
+          "bytes": 16878,
+          "sha256": "013caecbf929f882275920470630797ce963f9f0618c7526820804666f69a2d9",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s23.wav"
+        },
+        {
+          "name": "sprites.bin",
+          "path": "Games/angrybirds/sprites.bin",
+          "bytes": 262180,
+          "sha256": "b09915977aae3424c7cb69348954b8203229812af084b729d6afc68940370ccc",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/sprites.bin"
+        },
+        {
+          "name": "sprites_ui.bin",
+          "path": "Games/angrybirds/sprites_ui.bin",
+          "bytes": 147136,
+          "sha256": "24d7b104b053c60e584d5e1966853442fd341d03dac2558cc029f84244c7042c",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/sprites_ui.bin"
+        }
+      ],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-14",
+          "changelog": "Initial beta release with all 10 episodes (431 levels), 8 bird types, 3-star scoring, music and 24 SFX, and adjustable wheel sensitivity.",
+          "total_bytes": 5620346,
+          "files": [
+            {
+              "name": "Angry Birds.raw.lcd5",
+              "path": "Games/angrybirds/Angry Birds.raw.lcd5",
+              "bytes": 6176,
+              "sha256": "35216074b4106bef6564d2b6684f4ceb6bcdd87be00e39761d3ed1a2f2b7884d",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Angry Birds.raw.lcd5"
+            },
+            {
+              "name": "Manifest.plist",
+              "path": "Games/angrybirds/Manifest.plist",
+              "bytes": 9168,
+              "sha256": "4a8c15c7cc0b43c26f86e5703c20e2beaabfb717aeeff253e37e9c77842a5f4b",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Manifest.plist"
+            },
+            {
+              "name": "angrybirds.eapp",
+              "path": "Games/angrybirds/angrybirds.eapp",
+              "bytes": 43932,
+              "sha256": "39ad8e72bb1340d638764625ed625084f672ef7c1b790d0134bec73bf6641da5",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/angrybirds.eapp"
+            },
+            {
+              "name": "bg00.bin",
+              "path": "Games/angrybirds/bg00.bin",
+              "bytes": 230400,
+              "sha256": "4dff96344bb3a28824def32fd7624e18bfa05d32d69f9630d6adb7ed8a50804b",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg00.bin"
+            },
+            {
+              "name": "bg01.bin",
+              "path": "Games/angrybirds/bg01.bin",
+              "bytes": 230400,
+              "sha256": "97570d92df3e7c94708d8e15cd77035473e650d4420bd48797b8077c5d766d59",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg01.bin"
+            },
+            {
+              "name": "bg02.bin",
+              "path": "Games/angrybirds/bg02.bin",
+              "bytes": 230400,
+              "sha256": "57f7c44b6ee35b0c3f07a0271b777c5ab36f4bb64736e141456cb5080a40a773",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg02.bin"
+            },
+            {
+              "name": "bg03.bin",
+              "path": "Games/angrybirds/bg03.bin",
+              "bytes": 230400,
+              "sha256": "0183bdc0c01cca0048e04862ad33c397ded33f06ba719a8a19ff0480be18ecd7",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg03.bin"
+            },
+            {
+              "name": "bg04.bin",
+              "path": "Games/angrybirds/bg04.bin",
+              "bytes": 230400,
+              "sha256": "1946db30b5e3b6f86aedbd6ca4766602fa4e2fd40b7490508adc39aba741ae72",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg04.bin"
+            },
+            {
+              "name": "bg05.bin",
+              "path": "Games/angrybirds/bg05.bin",
+              "bytes": 230400,
+              "sha256": "5b208c28fc9b709b559c2ee4d21d2f6c4e71e8fbd77a84b85380e590792678b1",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg05.bin"
+            },
+            {
+              "name": "bg06.bin",
+              "path": "Games/angrybirds/bg06.bin",
+              "bytes": 230400,
+              "sha256": "cf0116232fa71bd36c5eaf2a9e1e5a60885be21fff2da1d6e2b4543d41454339",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg06.bin"
+            },
+            {
+              "name": "bg07.bin",
+              "path": "Games/angrybirds/bg07.bin",
+              "bytes": 230400,
+              "sha256": "1aef1add5f03dc6199c3044cd90cb924d05d7cebcae9b8bf148ff105f75638cf",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg07.bin"
+            },
+            {
+              "name": "bg08.bin",
+              "path": "Games/angrybirds/bg08.bin",
+              "bytes": 230400,
+              "sha256": "5c329e437ba492c96b67394b8ee8c424b862f33675173864d85d0732a9ff3fea",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg08.bin"
+            },
+            {
+              "name": "bg09.bin",
+              "path": "Games/angrybirds/bg09.bin",
+              "bytes": 230400,
+              "sha256": "adb6ae0e328d5c6eac681e508f6feae22f657624f1ca2730727dfe2e66bd1122",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg09.bin"
+            },
+            {
+              "name": "bg10.bin",
+              "path": "Games/angrybirds/bg10.bin",
+              "bytes": 230400,
+              "sha256": "85fce71246dbc08e7429690a95f113cd06df86a1ba4984634377767648b0a9d5",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg10.bin"
+            },
+            {
+              "name": "bg11.bin",
+              "path": "Games/angrybirds/bg11.bin",
+              "bytes": 230400,
+              "sha256": "c3529bcc5a43174c06f1727230276a0821d3e50a8713ca3e280a672cbc9774fe",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bg11.bin"
+            },
+            {
+              "name": "bgm_game.wav",
+              "path": "Games/angrybirds/bgm_game.wav",
+              "bytes": 264678,
+              "sha256": "2e1c296f2696a6e2e5155ff1eecf1f7a8f32387e03752ae7ccdd180d1f1623f5",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bgm_game.wav"
+            },
+            {
+              "name": "bgm_menu.wav",
+              "path": "Games/angrybirds/bgm_menu.wav",
+              "bytes": 485178,
+              "sha256": "ff361aa8643938690c1bcd4f0264a1bb15e39fb1a036c9ed910554abcebb56e1",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/bgm_menu.wav"
+            },
+            {
+              "name": "epcards.bin",
+              "path": "Games/angrybirds/epcards.bin",
+              "bytes": 275280,
+              "sha256": "9bd7484516582249c2e6ea5a5e15db22940ac105dad6cebbb27695206e963997",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/epcards.bin"
+            },
+            {
+              "name": "font.bin",
+              "path": "Games/angrybirds/font.bin",
+              "bytes": 39448,
+              "sha256": "dd938423bf098e4bc511f9039bfc7b88520ae46d373001e97628ff77a6b5c1e1",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/font.bin"
+            },
+            {
+              "name": "levels.bin",
+              "path": "Games/angrybirds/levels.bin",
+              "bytes": 741666,
+              "sha256": "f43344bbbe56a31e33891b9ddfb25fca1e468509a1d6aaf4b1eab16c0bf0cdcb",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/levels.bin"
+            },
+            {
+              "name": "s00.wav",
+              "path": "Games/angrybirds/s00.wav",
+              "bytes": 21678,
+              "sha256": "e6923ca21661df59e5de1fd4e29fe3d518914307a21fc2791154273057ffbe3f",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s00.wav"
+            },
+            {
+              "name": "s01.wav",
+              "path": "Games/angrybirds/s01.wav",
+              "bytes": 26478,
+              "sha256": "99da210a7239c3ca9379a5b8e66dcd16a1c13d82b8655fbf34befc56d07debb0",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s01.wav"
+            },
+            {
+              "name": "s02.wav",
+              "path": "Games/angrybirds/s02.wav",
+              "bytes": 26478,
+              "sha256": "0a712dc8234ce2816890229b8a81fa9009164830603628af187d462512324540",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s02.wav"
+            },
+            {
+              "name": "s03.wav",
+              "path": "Games/angrybirds/s03.wav",
+              "bytes": 26478,
+              "sha256": "8ec494438cf0be82a13573aea2f8580ef8e3ccd2e319e31051580e40f0699a02",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s03.wav"
+            },
+            {
+              "name": "s04.wav",
+              "path": "Games/angrybirds/s04.wav",
+              "bytes": 26478,
+              "sha256": "ee704ea211898f504ca5cca409c92db9532458398e85ebd4b11565535d78ae15",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s04.wav"
+            },
+            {
+              "name": "s05.wav",
+              "path": "Games/angrybirds/s05.wav",
+              "bytes": 26478,
+              "sha256": "ad78ac5c224ba6e73bbcda799629ea25df7e7272b6274597b13e42462b939fdd",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s05.wav"
+            },
+            {
+              "name": "s06.wav",
+              "path": "Games/angrybirds/s06.wav",
+              "bytes": 7926,
+              "sha256": "2033e44172ba240bdce56a951d03394c1a820d967524f83cb7cdc7dc41c3efb7",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s06.wav"
+            },
+            {
+              "name": "s07.wav",
+              "path": "Games/angrybirds/s07.wav",
+              "bytes": 19158,
+              "sha256": "b6047f155727d823283990f9ce0a909611d1a73fba97b84e308902995052a5cc",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s07.wav"
+            },
+            {
+              "name": "s08.wav",
+              "path": "Games/angrybirds/s08.wav",
+              "bytes": 26478,
+              "sha256": "d92a17d23eedc9c4906f820b1585775b3411b9acbc85be8c7109fed7f4b56abb",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s08.wav"
+            },
+            {
+              "name": "s09.wav",
+              "path": "Games/angrybirds/s09.wav",
+              "bytes": 21678,
+              "sha256": "78aed5826a497fac26d85cbb20fc7e0a3fa7a4c7f2b029f89e01d2dcafc57a87",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s09.wav"
+            },
+            {
+              "name": "s10.wav",
+              "path": "Games/angrybirds/s10.wav",
+              "bytes": 16566,
+              "sha256": "5378939e518fc46ac01b257982b407fa8d02f5b9aef3e69de72e795487f88992",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s10.wav"
+            },
+            {
+              "name": "s11.wav",
+              "path": "Games/angrybirds/s11.wav",
+              "bytes": 33678,
+              "sha256": "77911266e8b09dd853a948e38841d2288306bce382db5dd7d9e0bdd0ac3b625c",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s11.wav"
+            },
+            {
+              "name": "s12.wav",
+              "path": "Games/angrybirds/s12.wav",
+              "bytes": 13974,
+              "sha256": "316b311b7bd1d4c2a1730ca27d08c05585d22441f0c264c510d14a7d3c2a76e9",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s12.wav"
+            },
+            {
+              "name": "s13.wav",
+              "path": "Games/angrybirds/s13.wav",
+              "bytes": 14838,
+              "sha256": "50dd10183b9196a26d5672619760af000c99340bb5507d35f8dc46bcc499b57b",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s13.wav"
+            },
+            {
+              "name": "s14.wav",
+              "path": "Games/angrybirds/s14.wav",
+              "bytes": 24078,
+              "sha256": "adeaf927bfeadf87f0eb80d46c163a81dff69d3adff7dad605da43b0e21307db",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s14.wav"
+            },
+            {
+              "name": "s15.wav",
+              "path": "Games/angrybirds/s15.wav",
+              "bytes": 14478,
+              "sha256": "a92de620b5fdda6781f3599387b31f58520b585c4330fa30174c16d6887d82be",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s15.wav"
+            },
+            {
+              "name": "s16.wav",
+              "path": "Games/angrybirds/s16.wav",
+              "bytes": 19278,
+              "sha256": "13128edb2b34a5a6dc030956a991c7e4450d4b908201b4c79f0206a0d31174f0",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s16.wav"
+            },
+            {
+              "name": "s17.wav",
+              "path": "Games/angrybirds/s17.wav",
+              "bytes": 19278,
+              "sha256": "6b4776504a902f021d7b0b4cb39202fe12f8fa7f7549b9a41ef2bd72946ba0c0",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s17.wav"
+            },
+            {
+              "name": "s18.wav",
+              "path": "Games/angrybirds/s18.wav",
+              "bytes": 19278,
+              "sha256": "dd17e1c9cfafad4a972dbd5c56cdc5d5a2280f541babb62308caaf8a88d2c6ae",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s18.wav"
+            },
+            {
+              "name": "s19.wav",
+              "path": "Games/angrybirds/s19.wav",
+              "bytes": 14838,
+              "sha256": "5296c398c17a30e0aee19c7f8b938c7ed9da8e216e37969f4000a4e424d63cb9",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s19.wav"
+            },
+            {
+              "name": "s20.wav",
+              "path": "Games/angrybirds/s20.wav",
+              "bytes": 19278,
+              "sha256": "5756d91692f097468f7a054fed7738a52cbde8b8d27b2bbfc6ccfecd7f2c5aff",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s20.wav"
+            },
+            {
+              "name": "s21.wav",
+              "path": "Games/angrybirds/s21.wav",
+              "bytes": 67278,
+              "sha256": "dee83667c30a344159d0e2e672fb4d6b606fb465e8ea57746eae7df0bff0f78c",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s21.wav"
+            },
+            {
+              "name": "s22.wav",
+              "path": "Games/angrybirds/s22.wav",
+              "bytes": 57678,
+              "sha256": "76914709b19b7c331f3aa0b91d0bab132b9ecb01f78ebcda35cd8274b8a6c68f",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s22.wav"
+            },
+            {
+              "name": "s23.wav",
+              "path": "Games/angrybirds/s23.wav",
+              "bytes": 16878,
+              "sha256": "013caecbf929f882275920470630797ce963f9f0618c7526820804666f69a2d9",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/s23.wav"
+            },
+            {
+              "name": "sprites.bin",
+              "path": "Games/angrybirds/sprites.bin",
+              "bytes": 262180,
+              "sha256": "b09915977aae3424c7cb69348954b8203229812af084b729d6afc68940370ccc",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/sprites.bin"
+            },
+            {
+              "name": "sprites_ui.bin",
+              "path": "Games/angrybirds/sprites_ui.bin",
+              "bytes": 147136,
+              "sha256": "24d7b104b053c60e584d5e1966853442fd341d03dac2558cc029f84244c7042c",
+              "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/sprites_ui.bin"
             }
           ]
         }

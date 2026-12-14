@@ -204,7 +204,7 @@ export const scenarios: Scenario[] = [
     screen: "firmware",
     hint: "Continue to check release compatibility.",
     packageError:
-      "This firmware release requires installer 0.2.0 or newer. Update RepriseOS Installer, then try again.",
+      "This firmware release requires installer 0.2.0 or newer. Update Revision Manager, then try again.",
   },
   {
     id: "signature-invalid",
