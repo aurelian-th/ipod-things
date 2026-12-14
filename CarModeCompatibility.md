@@ -9,6 +9,8 @@ Compatibility status for the Car Audio (`iap2.rvx`) extension on RevisionOS. See
 | 2023 Škoda Kodiaq | VW Group MIB3 | `v0.3.1` / `v1.0.0+` | USB-C to 30-pin | 5,070 tracks | 44.1 kHz USB digital audio, library and playlist sync, album artwork up to 512 KiB, live progress and scrubbing, steering-wheel controls |
 | Dodge Ram | Stellantis UConnect 4 (Panasonic hardware) | `v1.2.0` | USB-A to 30-pin (`USB 2`) | 689 tracks | 44.1 kHz USB digital audio, metadata, album artwork, shuffle and transport controls |
 | 2023 Honda CR-V Hybrid | Factory USB audio | `v1.2.0+` | USB to 30-pin | Community library | Verified working via live vehicle testing |
+| 2026 Subaru Crosstrek | Factory USB audio | `v1.3.3` | USB to 30-pin | Community library | Audio playback and song metadata working (cover art not displaying yet; tracked in `#9`) |
+| 2023 Toyota GR86 | Factory USB audio (BRZ platform) | `v1.3.3` | USB to 30-pin | Community library | Audio playback and song metadata working (cover art not displaying yet; tracked in `#8`) |
 
 ### Notes on verified systems
 
@@ -23,9 +25,9 @@ These vehicles and head units are actively being tested or awaiting live diagnos
 | :--- | :--- | :--- | :--- |
 | Mercedes-Benz GLC 300 (2019) | Mercedes-Benz NTG5 | Ready for `v1.3.0` re-test | `v1.3.0` added USB 2.10 + BOS descriptor support for NTG5; awaiting `diag.txt` capture |
 | Ford vehicles | Ford Sync 4 | Ready for `v1.3.0` re-test | `v1.3.0` added selectable USB Identity (`iPhone 0x12a8` and `Car Only`); awaiting `diag.txt` capture |
-| Subaru Forester (2022) | Factory 8" head unit (CarPlay) | Ready for `v1.3.0` re-test | `v1.2.1` added multi-EA `SYN` + `RST\|ACK` support; awaiting `diag.txt` capture |
-| Subaru Crosstrek (2026) | Factory USB audio | Ready for `v1.3.1` re-test | `v1.3.1` added `SYN+ACK` (`0xC0`) link completion from live `diag.txt` capture |
-| Toyota GR86 (2023) | Factory USB audio (BRZ platform) | Ready for `v1.3.1` re-test | `v1.3.1` added `SYN+ACK` (`0xC0`) link completion from live `diag.txt` capture |
+| Subaru Forester (2022) | Factory 8" head unit (CarPlay) | Ready for `v1.3.3` re-test | `v1.2.1` added multi-EA `SYN` + `RST\|ACK` support; awaiting `diag.txt` capture |
+| Toyota Tacoma (2020) | Factory USB audio | Ready for `v1.3.3` re-test | `v1.3.2` added 31-byte report `0x11` iAP2 `SYN` handling; awaiting re-test (`#15`) |
+| Kenwood DMX907S | Aftermarket USB head unit | In testing | Tracked in `#17`; awaiting `diag.txt` capture |
 | Toyota Highlander (2023) | Factory head unit (CarPlay) | In testing | Charges only on pre-`v1.3.0`; awaiting `v1.3.0` USB Identity test and `diag.txt` |
 | Honda Civic (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |
 | Suzuki Jimny (2026) | Factory USB audio | In testing | Awaiting `diag.txt` capture |

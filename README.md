@@ -24,22 +24,23 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 
 <p align="center">
   <img src="assets/screenshots/now-playing-dark.png" width="220" alt="Now Playing in Dark Mode">
-  <img src="assets/screenshots/flac-96khz.png" width="220" alt="Native 24-bit 96 kHz FLAC Playback">
+  <img src="assets/screenshots/ambient-art-coverflow.png" width="220" alt="Ambient Art and 60 Hz Cover Flow">
   <img src="assets/screenshots/lyrics-now-playing.png" width="220" alt="Synced lyrics viewer">
   <img src="assets/screenshots/car-audio-iap2.png" width="220" alt="Car Audio iAP1/iAP2 switch">
   <img src="assets/screenshots/dark-mode.png" width="220" alt="Appearance Dark Mode">
   <img src="assets/screenshots/accent-color-picker.png" width="220" alt="Accent Color picker">
-  <img src="assets/screenshots/album-artists.png" width="220" alt="Album Artists browser">
-  <img src="assets/screenshots/game-2048.png" width="220" alt="Native 2048 game">
+  <img src="assets/screenshots/game-pvz.png" width="220" alt="Native Plants vs. Zombies at 60 FPS">
+  <img src="assets/screenshots/game-doodlejump.png" width="220" alt="Native Doodle Jump at 60 FPS">
 </p>
 
 ## What is included
 
+- **60 Hz UI, Cover Flow, and power management:** Smooth 60 Hz 2D UI and native ARMv5TE Cover Flow rendering, Balanced/Performance/Battery Saver DVFS profiles, Keep Flash Awake for flash-modded iPods, and optional 60 FPS game support.
 - **FLAC Playback (`flac.rvx`):** Native lossless `.flac` playback up to 24-bit/192 kHz with 2x/4x FIR decimation above 48 kHz and selectable noise-shaped or flat TPDF 24-bit dithering.
 - **Folder Sync (`foldersync.rvx`):** On-device drag-and-drop sync for FLAC, ALAC/AAC (`.m4a`/`.m4b`/`.mp4`), MP3, WAV, and AIFF under `/Music/` plus `/Playlists/*.m3u`, with streaming `iTunesDB` writes for 5,000+ track libraries, 255-byte paths, and cached RGB565 album art.
-- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, selectable USB Identity (`iPod`, `iPhone`, `Car Only`), connect auto-play guard, and opt-in diagnostics logging. See [CarModeCompatibility.md](CarModeCompatibility.md) for tested vehicles and [docs/car-audio-diagnostics.md](docs/car-audio-diagnostics.md) for step-by-step logging instructions.
+- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, selectable USB Identity (`iPod`, `iPhone`, `Car Only`), connect auto-play guard, and opt-in diagnostics logging. Verified working on 2023 Škoda Kodiaq (VW Group MIB3), Dodge Ram (Stellantis UConnect 4), 2023 Honda CR-V Hybrid, 2026 Subaru Crosstrek, and 2023 Toyota GR86 (Crosstrek and GR86 audio and metadata working; cover art in progress). See [CarModeCompatibility.md](CarModeCompatibility.md) for the full list and [docs/car-audio-diagnostics.md](docs/car-audio-diagnostics.md) for logging steps.
 - **Synced and embedded lyrics (`lyrics.rvx`):** Embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer in Song and Now Playing context menus with auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
-- **Twenty-nine modular `.rvx` extensions:** Dark Mode, scrollable 5-circle Accent Color picker, and `.rvt` themes (`appearance.rvx`), Ambient Art glow behind Cover Flow and Now Playing (`ambient-art.rvx`), Battery Percentage in the status bar (`battery-percentage.rvx`), Flat Album Cover (`flat-cover.rvx`), Cover Grid with scaling and album track popup modal (`cover-grid.rvx`), Night Shift, Album Artists (`TPE2`), FLAC Playback, Folder Sync, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
+- **Thirty modular `.rvx` extensions:** Dark Mode, scrollable Accent Color picker, and `.rvt` themes (`appearance.rvx`), Ambient Art glow behind Cover Flow and Now Playing (`ambient-art.rvx`), Battery Percentage in the status bar (`battery-percentage.rvx`), Flat Album Cover (`flat-cover.rvx`), Cover Grid with scaling and album track popup modal (`cover-grid.rvx`), Night Shift, Album Artists (`TPE2`, including Cover Flow grouping), Split Artists (`split-artists.rvx`), FLAC Playback, Folder Sync, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
 - **Native `.eapp` games and apps:** Prebuilt games (`Doodle Jump`, `Plants vs. Zombies`, `Angry Birds (Beta)`, `2048`) and apps (`Dice`) ready to copy onto the iPod under `/Revision/Games/` and `/Revision/Apps/`.
 - **Desktop management:** **Revision Manager** provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC/ALAC/MP3/WAV/AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
 
@@ -48,7 +49,7 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 | Folder | Contents | Guide |
 |---|---|---|
 | [`Firmware/`](Firmware/) | Non-distributive RevisionOS core and companion recipes (no Apple firmware bytes) | [Installation guide](docs/install.md) |
-| [`Extensions/`](Extensions/) | 29 precompiled `.rvx` modules ready to copy to `/Revision/Extensions/` | [Extensions guide](docs/extensions.md) |
+| [`Extensions/`](Extensions/) | 30 precompiled `.rvx` modules ready to copy to `/Revision/Extensions/` | [Extensions guide](docs/extensions.md) |
 | [`Games/`](Games/) | Prebuilt `.eapp` games (`doodlejump/`, `pvz/`, `angrybirds/`, `2048/`) and game credits | [Games README](Games/README.md) |
 | [`Apps/`](Apps/) | Prebuilt `.eapp` apps (`dice/`) and app credits | [Apps README](Apps/README.md) |
 | [`Themes/`](Themes/) | Bundled `.rvt` themes (`flat.rvt`) and theme installation instructions | [Themes README](Themes/README.md) |

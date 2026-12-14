@@ -21,7 +21,7 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
 
 ## Option 1: fresh install with Revision Manager (recommended)
 
-1. Download **Revision Manager** for macOS (Universal), Windows, or Linux from [Releases](https://github.com/aurelian-th/ipod/releases).
+1. Download **Revision Manager** for macOS (Universal), Windows, or Linux from [Releases](https://github.com/aurelian-th/ipod-things/releases).
 2. Open **Revision Manager** and choose your `iPod_38.2.0.5.ipsw` file.
 3. Select the extensions, games, and apps you want to bundle (or start with the recommended preset).
 4. Put your iPod into **DFU mode**: unlock the Hold switch, then hold **Menu + Select (Center)** for about 12 seconds through the Apple logo until the screen goes completely black with the backlight off.
