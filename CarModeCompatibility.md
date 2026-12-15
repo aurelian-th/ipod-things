@@ -11,6 +11,7 @@ Compatibility status for the Car Audio (`iap2.rvx`) extension on RevisionOS. See
 | 2023 Honda CR-V Hybrid | Factory USB audio | `v1.2.0+` | USB to 30-pin | Community library | Verified working via live vehicle testing |
 | 2026 Subaru Crosstrek | Factory USB audio | `v1.3.3` | USB to 30-pin | Community library | Audio playback and song metadata working (cover art not displaying yet; tracked in `#9`) |
 | 2023 Toyota GR86 | Factory USB audio (BRZ platform) | `v1.3.3` | USB to 30-pin | Community library | Audio playback and song metadata working (cover art not displaying yet; tracked in `#8`) |
+| 2021 Mazda MX-30 | Mazda Connect 2 | `v1.3.3+` | USB to 30-pin (`iPod` identity) | Community library | USB digital audio, album artwork, playlists, library browsing, and steering-wheel controls (`48 kHz` sample-rate signaling fixed in `v1.3.4`; `#27`) |
 
 ### Notes on verified systems
 
