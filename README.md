@@ -18,7 +18,7 @@
 
 ---
 
-RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, and 7G). It adds loadable `.rvx` extensions, native `.flac` playback, synced lyrics, Dark Mode and `.rvt` themes, native `.eapp` games, and wired USB car integration while keeping Apple's stock 2.0.5 firmware intact. Disabled extensions stay unloaded and use zero RAM, and holding **Menu** at startup boots straight into stock Apple firmware.
+RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, and 7G). It adds loadable `.rvx` extensions, native FLAC, Opus, Ogg Vorbis, WavPack, and Hi-Res WAV/AIFF playback, Listening Stats with Last.fm scrobbling and Year in Review, synced lyrics, Dark Mode and `.rvt` themes, native `.eapp` games, and wired USB car integration while keeping Apple's stock 2.0.5 firmware intact. Disabled extensions stay unloaded and use zero RAM, and holding **Menu** at startup boots straight into stock Apple firmware.
 
 ## Screenshots
 
@@ -29,6 +29,7 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
   <img src="assets/screenshots/car-audio-iap2.png" width="220" alt="Car Audio iAP1/iAP2 switch">
   <img src="assets/screenshots/dark-mode.png" width="220" alt="Appearance Dark Mode">
   <img src="assets/screenshots/accent-color-picker.png" width="220" alt="Accent Color picker">
+  <img src="assets/screenshots/listening-stats-wrapped.png" width="220" alt="Listening Stats Year in Review">
   <img src="assets/screenshots/game-pvz.png" width="220" alt="Native Plants vs. Zombies at 60 FPS">
   <img src="assets/screenshots/game-doodlejump.png" width="220" alt="Native Doodle Jump at 60 FPS">
 </p>
@@ -39,11 +40,11 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 - **Native audio codecs (`flac.rvx`, `codec.rvx`, `opus.rvx`, `vorbis.rvx`, `wavpack.rvx`, `hires-wav.rvx`):** Native lossless FLAC up to 24-bit/192 kHz with FIR decimation and selectable dithering, plus hardware-assisted SM1 MeCCA mode 3 playback for Ogg Opus, Ogg Vorbis, WavPack, and Hi-Res 24/32-bit WAV, AIFF, and AIFF-C.
 - **Folder Sync (`foldersync.rvx`):** On-device drag-and-drop sync for FLAC, Opus, Ogg Vorbis, WavPack, ALAC/AAC (`.m4a`/`.m4b`/`.mp4`), MP3, WAV, and AIFF under `/Music/` plus `/Playlists/*.m3u`, with streaming `iTunesDB` writes for 5,000+ track libraries, 255-byte paths, and cached RGB565 album art.
 - **Listening Stats & Scrobbler (`listening-stats.rvx`):** Scrub-proof Last.fm / ListenBrainz `/.scrobbler.log` writer with configurable Count Play At threshold, plus on-device Year in Review (Wrapped), Top Songs, Top Artists, Top Albums, and Recent Plays under **Music > Listening Stats**.
-- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz / 48 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, selectable USB Identity (`iPod`, `iPhone`, `Car Only`), connect auto-play guard, and opt-in diagnostics logging. Verified working on 2023 Škoda Kodiaq (VW Group MIB3), Dodge Ram (Stellantis UConnect 4), 2023 Honda CR-V Hybrid, 2026 Subaru Crosstrek, 2023 Toyota GR86, and Mazda MX-30. See [CarModeCompatibility.md](CarModeCompatibility.md) for the full list and [docs/car-audio-diagnostics.md](docs/car-audio-diagnostics.md) for logging steps.
+- **Car Audio (`iap2.rvx`):** Wired USB `iAP1 / iAP2` switch under **Settings > Audio & Playback > Car Audio** with 44.1 kHz / 48 kHz UAC1 digital audio, library sync, album artwork up to 512 KiB, steering-wheel controls, selectable USB Identity (`iPod`, `iPhone`, `Car Only`), connect auto-play guard, and opt-in diagnostics logging. Verified working on VW Group MIB3, Stellantis UConnect 4, Honda Display Audio, Mazda Connect 2, Subaru STARLINK, and Toyota / Subaru BRZ Multimedia. See [CarModeCompatibility.md](CarModeCompatibility.md) for the full list and tested vehicles, and [docs/car-audio-diagnostics.md](docs/car-audio-diagnostics.md) for logging steps.
 - **Synced and embedded lyrics (`lyrics.rvx`):** Embedded MP4/ID3v2 (`SYLT`/`USLT`) and `.lrc` lyrics viewer in Song and Now Playing context menus with auto-scrolling, multi-line word wrapping, Click Wheel scrub and snap-back, and Light/Dark Mode support.
 - **Thirty-nine modular `.rvx` extensions:** Dark Mode, scrollable Accent Color picker, and `.rvt` themes (`appearance.rvx`), Ambient Art glow behind Cover Flow and Now Playing (`ambient-art.rvx`), Battery Percentage in the status bar (`battery-percentage.rvx`), Flat Album Cover (`flat-cover.rvx`), Cover Grid with scaling and album track popup modal (`cover-grid.rvx`), Night Shift, Album Artists (`TPE2`, including Cover Flow grouping), Split Artists (`split-artists.rvx`), Recently Added (`recently-added.rvx`), Starred Songs (`starred-songs.rvx`), Years (`years.rvx`), Listening Stats, Codec + Opus/Vorbis/WavPack/Hi-Res WAV, FLAC Playback, Folder Sync, Hold Standby Clock, Silent Remote Volume, Playback Queue, Equalizer, Crossfeed, Compressor, Channels, Clicker Modes, Chapter Menu, File Info, Fast Seek, Long Audio Fix, and Homebrew loading.
 - **Native `.eapp` games and apps:** Prebuilt games (`Doodle Jump`, `Plants vs. Zombies`, `Angry Birds (Beta)`, `2048`) and apps (`Dice`) ready to copy onto the iPod under `/Revision/Games/` and `/Revision/Apps/`.
-- **Desktop management:** **Revision Manager** provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC/ALAC/MP3/WAV/AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
+- **Desktop management:** **Revision Manager** provides DFU setup, Store updates, and drag-and-drop Music sync (FLAC, Opus, Ogg Vorbis, WavPack, ALAC, AAC, MP3, WAV, AIFF, `ArtworkDB` thumbnails, `iTunesDB`, and `hash58` signing without iTunes).
 
 ## Repository contents
 
@@ -61,7 +62,7 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 
 1. Install RevisionOS with **Revision Manager** (recommended) or the non-distributive recipes in [`Firmware/`](Firmware/) using your own copy of `iPod_38.2.0.5.ipsw`. See [docs/install.md](docs/install.md).
 2. Copy `.rvx` files from [`Extensions/`](Extensions/) into `/Revision/Extensions/` on your iPod, or install them directly from **Revision Manager -> Store**.
-3. Add `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` music either by copying files directly into `/Music/` (and `.m3u` playlists into `/Playlists/`) with **Folder Sync (`foldersync.rvx`)** enabled, or through **Revision Manager -> Music sync**. Place any external `.lrc` files under `/Lyrics/` (see [docs/lyrics.md](docs/lyrics.md)).
+3. Add `.flac`, `.opus`, `.ogg`/`.oga`, `.wv`, `.m4a`, `.mp3`, `.wav`, or `.aiff` music either by copying files directly into `/Music/` (and `.m3u` playlists into `/Playlists/`) with **Folder Sync (`foldersync.rvx`)** enabled, or through **Revision Manager -> Music sync**. Place any external `.lrc` files under `/Lyrics/` (see [docs/lyrics.md](docs/lyrics.md)).
 4. Copy game and app folders from [`Games/`](Games/) and [`Apps/`](Apps/) into `/Revision/Games/` and `/Revision/Apps/` (with `homebrew.rvx` enabled).
 5. Safely eject, unplug, and configure features under **Settings > Utilities > Extensions**.
 
