@@ -408,7 +408,7 @@
       "type": "audio",
       "version": "0.2.0",
       "author": "0xAu",
-      "note": "Adapted from RepriseOS (morgenman PR #110, x17 SM1 by Emmanuel Peralta)",
+      "note": "Adapted from RepriseOS",
       "stability": "beta",
       "models": [
         "classic7g"
@@ -419,8 +419,8 @@
       "description": "Shared hardware-assisted audio codec runtime (SM1 MeCCA mode 3) required by Opus, Vorbis, WavPack, and Hi-Res WAV/AIFF; requires core API 1.80.",
       "changelog": "Codec 0.2.0 built for RevisionOS API 1.80.",
       "file": "Extensions/codec.rvx",
-      "bytes": 41920,
-      "sha256": "baf52a4b486f9910b7267e00d447c00f56018a333d2a2bcaaa9917e8fb736526",
+      "bytes": 41872,
+      "sha256": "099bdbe5f7e651564464755ac144256db698c20e4554100b8426013d4ccafa54",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/codec.rvx",
       "versions": [
         {
@@ -429,8 +429,8 @@
           "changelog": "Codec 0.2.0 built for RevisionOS API 1.80.",
           "api": "1.80",
           "file": "Extensions/codec.rvx",
-          "bytes": 41920,
-          "sha256": "baf52a4b486f9910b7267e00d447c00f56018a333d2a2bcaaa9917e8fb736526",
+          "bytes": 41872,
+          "sha256": "099bdbe5f7e651564464755ac144256db698c20e4554100b8426013d4ccafa54",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/codec.rvx"
         }
       ]
@@ -771,7 +771,7 @@
       "type": "audio",
       "version": "0.1.0",
       "author": "0xAu",
-      "note": "Adapted from RepriseOS (morgenman PR #110)",
+      "note": "Adapted from RepriseOS",
       "stability": "beta",
       "models": [
         "classic7g"
@@ -782,8 +782,8 @@
       "description": "Plays 24/32-bit, floating-point, and hi-res (up to 96 kHz) WAV, AIFF, and AIFF-C files via the Codec library; requires Codec and core API 1.80.",
       "changelog": "Hi-Res WAV/AIFF 0.1.0 built for RevisionOS API 1.80.",
       "file": "Extensions/hires-wav.rvx",
-      "bytes": 8040,
-      "sha256": "eaeccdf2ef6b58309467a6929b138fcaa9cd6a11b33d5b8ade1284ab50f24586",
+      "bytes": 8020,
+      "sha256": "e2c5034f2702be3bad828ef83e8f0cb0eb35a9c320e2def3a1b09b95ff08bd23",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hires-wav.rvx",
       "versions": [
         {
@@ -792,8 +792,8 @@
           "changelog": "Hi-Res WAV/AIFF 0.1.0 built for RevisionOS API 1.80.",
           "api": "1.80",
           "file": "Extensions/hires-wav.rvx",
-          "bytes": 8040,
-          "sha256": "eaeccdf2ef6b58309467a6929b138fcaa9cd6a11b33d5b8ade1284ab50f24586",
+          "bytes": 8020,
+          "sha256": "e2c5034f2702be3bad828ef83e8f0cb0eb35a9c320e2def3a1b09b95ff08bd23",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hires-wav.rvx"
         }
       ]
