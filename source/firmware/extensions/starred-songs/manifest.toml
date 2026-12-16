@@ -1,0 +1,18 @@
+id = "starred-songs"
+name = "Starred Songs"
+description = "Browse only starred songs sorted by star rating (5 to 1 stars) and alphabetically within each rating."
+version = "0.1.0"
+author = "0xAu"
+license = "GPL-3.0-only"
+api = "1.74"
+stability = "beta"
+type = "media"
+
+[[module]]
+name = "main"
+trigger = "always"
+
+[[asset]]
+name = "settings-starred"
+file = "assets/settings-starred.png"
+pane = "icon"

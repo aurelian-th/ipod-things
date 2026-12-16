@@ -54,14 +54,21 @@ static const char *const scale_labels[GRID_SCALE_COUNT] = {
     "Small (5x4)",
 };
 
+static const struct rv_screen screens[] = {
+    RV_SCREEN_CHOICE("grid-size", "Cover Grid Size", KEY_SCALE, scale_labels,
+                     .caption = "Album grid density",
+                     .bitmap = RV_BITMAP("settings-cover-grid")),
+};
+
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_MUSIC, RV_MUSIC_COVER_FLOW, RV_ROW_ACTION("Cover Grid", open_grid),
                   .shown_by = KEY_IN_MUSIC),
     RV_MENU_ENTRY(RV_MENU_MAIN, RV_MAIN_COVER_FLOW, RV_ROW_ACTION("Cover Grid", open_grid),
                   .shown_by = KEY_IN_MAIN, .preview = RV_PREVIEW_MUSIC),
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BACKLIGHT,
-                  RV_ROW_SETTING("Cover Grid Size", KEY_SCALE),
-                  .caption = "Album grid density"),
+                  RV_ROW_PUSH("Cover Grid Size", "grid-size"),
+                  .caption = "Album grid density",
+                  .bitmap = RV_BITMAP("settings-cover-grid")),
 };
 
 static const struct rv_setting settings[] = {
@@ -74,6 +81,7 @@ static const struct rv_descriptor extension = {
     .size = sizeof extension,
     .unload = release,
     RV_SETTINGS(settings),
+    RV_SCREENS(screens),
     RV_ENTRIES(entries),
 };
 

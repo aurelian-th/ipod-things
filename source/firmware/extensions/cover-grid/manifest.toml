@@ -1,7 +1,7 @@
 id = "cover-grid"
 name = "Cover Grid"
 description = "Browse albums as a grid of covers next to Cover Flow, with an album track popup modal."
-version = "0.3.0"
+version = "0.3.1"
 author = "0xAu"
 note = "Ported from RevolaOS"
 license = "GPL-3.0-only"
@@ -17,3 +17,8 @@ trigger = "always"
 name = "grid"
 trigger = "screen"
 screens = ["grid"]
+
+[[asset]]
+name = "settings-cover-grid"
+file = "assets/settings-cover-grid.png"
+pane = "icon"

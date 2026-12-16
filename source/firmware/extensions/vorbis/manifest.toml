@@ -1,0 +1,14 @@
+id = "vorbis"
+name = "Vorbis"
+description = "Play Ogg Vorbis (.ogg, .oga) files, mono and stereo, with seeking. Requires Codec."
+version = "0.1.0"
+author = "0xAu"
+note = "Ported from Rockbox libtremor and RepriseOS"
+license = "GPL-3.0-only"
+api = "1.80"
+stability = "beta"
+type = "audio"
+
+[[module]]
+name = "main"
+trigger = "always"

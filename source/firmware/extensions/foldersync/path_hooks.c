@@ -46,7 +46,9 @@ int fs_is_audio_ext(const char *p, int n)
 {
     return ends_ci(p, n, ".flac") || ends_ci(p, n, ".m4a") || ends_ci(p, n, ".m4b") ||
            ends_ci(p, n, ".mp4") || ends_ci(p, n, ".mp3") || ends_ci(p, n, ".wav") ||
-           ends_ci(p, n, ".aiff") || ends_ci(p, n, ".aif") || ends_ci(p, n, ".aifc");
+           ends_ci(p, n, ".aiff") || ends_ci(p, n, ".aif") || ends_ci(p, n, ".aifc") ||
+           ends_ci(p, n, ".afc") || ends_ci(p, n, ".opus") || ends_ci(p, n, ".ogg") ||
+           ends_ci(p, n, ".oga") || ends_ci(p, n, ".wv");
 }
 
 int fs_is_music_folder(const char *p, int n)

@@ -1,7 +1,7 @@
 id = "battery-percentage"
 name = "Battery Percentage"
 description = "Show battery percentage in the status bar (near battery, inside battery, only percentage, or off)."
-version = "0.1.5"
+version = "0.1.6"
 author = "0xAu"
 license = "GPL-3.0-only"
 api = "1.74"
@@ -11,3 +11,8 @@ type = "customization"
 [[module]]
 name = "main"
 trigger = "always"
+
+[[asset]]
+name = "settings-battery"
+file = "assets/settings-battery.png"
+pane = "icon"

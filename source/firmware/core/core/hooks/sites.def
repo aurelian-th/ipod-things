@@ -776,6 +776,9 @@ SITE(MediaBrowser_ReadArtistName_entry, SITE_MediaBrowser_ReadArtistName_entry, 
      REPLAY(MediaBrowser_ReadArtistName_entry), 0xe92d41f0, 0xe1a03000, 1, 3, 0)
 SITE(MediaBrowser_ReadArtistJumpLabel_entry, SITE_MediaBrowser_ReadArtistJumpLabel_entry, ENTRY,
      REPLAY(MediaBrowser_ReadArtistJumpLabel_entry), 0xe92d41f0, 0xe1a07000, 1, 3, 0)
+/* MediaBrowser active sort-to-order_mode mapper: (browser) -> order_mode. */
+SITE(MediaBrowser_GetOrderMode_entry, SITE_MediaBrowser_GetOrderMode_entry, ENTRY,
+     REPLAY(MediaBrowser_GetOrderMode_entry), 0xe5900e38, 0xe3500009, 1, 1, 0)
 
 /* Artist filter UTF-16 compare in MediaBrowser_EvaluateEntryFilters:
  * Apple passes (0, left, left_units, browser + 0x22e, right_units) with entry in r5.
@@ -966,3 +969,44 @@ SITE(PowerMgmt_BacklightFloor_word, SITE_PowerMgmt_BacklightFloor_word, WORD, 0,
  * idle=1 flushes and cuts ATA bus power between RAM buffer refills. */
 SITE(DiskIdleManager_SetPowerState_slot, SITE_DiskIdleManager_SetPowerState_slot, VTABLE,
      ADDR_DiskIdleManager_SetPowerState, ADDR_DiskIdleManager_SetPowerState, 0, 1, 2, 0)
+
+/* Codec library and Hi-Res WAV/AIFF playback sites (OSOS 2.0.5). */
+SITE(MediaStream_Open_CreateParser_call, SITE_MediaStream_Open_CreateParser_call, CALL,
+     ADDR_MediaStream_CreateParser,
+     BL(SITE_MediaStream_Open_CreateParser_call, ADDR_MediaStream_CreateParser), 0, 1, 3, 0)
+SITE(TrackLoader_OpenUpcoming_OpenStream_call, SITE_TrackLoader_OpenUpcoming_OpenStream_call, CALL,
+     ADDR_TrackLoader_OpenStream,
+     BL(SITE_TrackLoader_OpenUpcoming_OpenStream_call, ADDR_TrackLoader_OpenStream), 0, 1, 4, 0)
+SITE(MeCCATrackLoader_StartStream_slot, SITE_MeCCATrackLoader_StartStream_slot, VTABLE,
+     ADDR_MeCCATrackLoader_StartStream, ADDR_MeCCATrackLoader_StartStream, 0, 1, 3, 0)
+SITE(MediaStream_ReserveBlocks_CountFileBlocks_call,
+     SITE_MediaStream_ReserveBlocks_CountFileBlocks_call, CALL,
+     ADDR_MediaStream_CountFileBlocks,
+     BL(SITE_MediaStream_ReserveBlocks_CountFileBlocks_call, ADDR_MediaStream_CountFileBlocks),
+     0, 1, 2, 0)
+SITE(MeCCA_LoadInit_ALACImage_call, SITE_MeCCA_LoadInit_ALACImage_call, CALL,
+     ADDR_MeCCA_GetALACImage,
+     BL(SITE_MeCCA_LoadInit_ALACImage_call, ADDR_MeCCA_GetALACImage), 0, 1, 0, 0)
+SITE(MeCCA_LoadDecoder_ALACImage_call, SITE_MeCCA_LoadDecoder_ALACImage_call, CALL,
+     ADDR_MeCCA_GetALACImage,
+     BL(SITE_MeCCA_LoadDecoder_ALACImage_call, ADDR_MeCCA_GetALACImage), 0, 1, 0, 0)
+/* IRAM veneer literal for StreamController_Get: COPY(0, 14) passes caller LR in r0. */
+SITE(IRAM_StreamController_Get_target, SITE_IRAM_StreamController_Get_target, VTABLE,
+     ADDR_StreamController_Get, ADDR_StreamController_Get, 0, 1, 1, COPY(0, 14))
+SITE(AudioDecoder_SelectForCodec_entry, SITE_AudioDecoder_SelectForCodec_entry, ENTRY,
+     REPLAY(AudioDecoder_SelectForCodec_entry), 0xe92d4070, 0xe1a04000, 1, 2, 0)
+SITE(SysInfo_AudioCodecs_CloseDict_call, SITE_SysInfo_AudioCodecs_CloseDict_call, CALL,
+     ADDR_PlistWriter_CloseDict,
+     BL(SITE_SysInfo_AudioCodecs_CloseDict_call, ADDR_PlistWriter_CloseDict), 0, 1, 2, 0)
+SITE(SysInfo_WAVMaximumSampleRate_call, SITE_SysInfo_WAVMaximumSampleRate_call, CALL,
+     ADDR_PlistWriter_WriteInteger,
+     BL(SITE_SysInfo_WAVMaximumSampleRate_call, ADDR_PlistWriter_WriteInteger), 0, 1, 4, 0)
+SITE(SysInfo_WAVMaximumBitDepth_call, SITE_SysInfo_WAVMaximumBitDepth_call, CALL,
+     ADDR_PlistWriter_WriteInteger,
+     BL(SITE_SysInfo_WAVMaximumBitDepth_call, ADDR_PlistWriter_WriteInteger), 0, 1, 4, 0)
+SITE(SysInfo_AIFFMaximumSampleRate_call, SITE_SysInfo_AIFFMaximumSampleRate_call, CALL,
+     ADDR_PlistWriter_WriteInteger,
+     BL(SITE_SysInfo_AIFFMaximumSampleRate_call, ADDR_PlistWriter_WriteInteger), 0, 1, 4, 0)
+SITE(SysInfo_AIFFMaximumBitDepth_call, SITE_SysInfo_AIFFMaximumBitDepth_call, CALL,
+     ADDR_PlistWriter_WriteInteger,
+     BL(SITE_SysInfo_AIFFMaximumBitDepth_call, ADDR_PlistWriter_WriteInteger), 0, 1, 4, 0)

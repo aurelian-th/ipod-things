@@ -15,7 +15,8 @@
 
 struct look_state look_state;
 static int switcher_loaded;       /* the switch module is held until finish releases it */
-static int busy;                 /* a switch is writing settings */
+static int switcher_held;         /* accent picker keeps the switch module resident */
+static int busy;                  /* a switch is writing settings */
 static int theming_off;          /* a restore failed: no theming until the next boot */
 static const char *problem;      /* what the last switch could not do */
 static enum look_pane problem_at; /* the pane that shows it */
@@ -119,15 +120,24 @@ static void settings_write_back(void)
 
 static const struct switch_service *switcher_load(void)
 {
-    switcher_loaded = api->module_load(self, SWITCH_MODULE) == RV_OK;
+    if (!switcher_loaded)
+        switcher_loaded = api->module_load(self, SWITCH_MODULE) == RV_OK;
     return switcher_loaded ? api->module_service(self, SWITCH_MODULE) : NULL;
 }
 
 static void switcher_unload(void)
 {
-    if (switcher_loaded)
+    if (switcher_loaded && !switcher_held) {
         api->module_unload(self, SWITCH_MODULE);
-    switcher_loaded = 0;
+        switcher_loaded = 0;
+    }
+}
+
+void look_switcher_hold(int hold)
+{
+    switcher_held = !!hold;
+    if (!switcher_held)
+        switcher_unload();
 }
 
 /* After a switch or an accent change, `accent` saying which: the settings,
@@ -245,6 +255,7 @@ void look_accent(unsigned accent)
 
 void look_unload(void)
 {
+    switcher_held = 0;
     const struct switch_service *switcher = switcher_load();
     if (switcher)
         switcher->restore_all();

@@ -50,14 +50,16 @@ static void on_settings_opened(const struct rv_context *ctx)
 
 static const struct rv_screen screens[] = {
     RV_SCREEN_LIST("split-artists", "Split Artists", main_rows, .opened = on_settings_opened,
-                   .caption = "Multi-artist splitting"),
+                   .caption = "Multi-artist splitting",
+                   .bitmap = RV_BITMAP("settings-split-artists")),
     RV_SCREEN_TEXT("about", "About", about_paragraphs),
 };
 
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_MUSIC_MENU,
                   RV_ROW_PUSH("Split Artists", "split-artists"),
-                  .caption = "Multi-artist splitting"),
+                  .caption = "Multi-artist splitting",
+                  .bitmap = RV_BITMAP("settings-split-artists")),
 };
 
 /* Bind after priority-0 album-artists hooks so Album Artists owns its cloned

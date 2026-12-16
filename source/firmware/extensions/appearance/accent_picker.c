@@ -83,6 +83,7 @@ void accent_opened(const struct rv_context *ctx)
     cursor = style_accent();
     scroll = 0;
     sync_scroll();
+    look_switcher_hold(1);
     if (!circle_bmap)
         circle_bmap = api->alloc(self, RV_CANVAS_BMAP_BYTES(CIRCLE_SIZE, CIRCLE_SIZE));
 }
@@ -95,6 +96,7 @@ void accent_closed(const struct rv_context *ctx)
 
 void accent_picker_unload(void)
 {
+    look_switcher_hold(0);
     if (circle_bmap) {
         api->free(self, circle_bmap);
         circle_bmap = NULL;

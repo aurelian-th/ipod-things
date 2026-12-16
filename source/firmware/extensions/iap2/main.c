@@ -689,7 +689,8 @@ static void usb_sync_and_pump(void *controller) {
     if (digital_audio_primed)
       RV_FIELD(DigitalAudioState, DigitalAudioState_active_rate, uint32_t) =
           host_rate;
-    if (ctrl_session.media.sample_rate != host_rate) {
+    if (!ctrl_session.media.has_track &&
+        ctrl_session.media.sample_rate != host_rate) {
       if (ctrl_session.media_synced) {
         struct iap2_media_state tmp = ctrl_session.media;
         tmp.sample_rate = host_rate;
@@ -1598,6 +1599,24 @@ static bool arm_extract_track_artwork(const char *raw_path, uint8_t *buf,
   return false;
 }
 
+/* Decodes positive finite IEEE-754 single-precision Hz (MediaRecord_sample_rate)
+ * and maps hi-res multiples (>48 kHz) to their decimated UAC1 rate. */
+static uint32_t decode_record_sample_rate(uint32_t bits) {
+  if ((bits & 0x80000000U) != 0U)
+    return 0U;
+  uint32_t exp = (bits >> 23) & 0xFFU;
+  if (exp < 127U || exp > 150U)
+    return 0U;
+  uint32_t mant = (bits & 0x007FFFFFU) | 0x00800000U;
+  uint32_t shift = 150U - exp;
+  uint32_t hz = (shift < 24U) ? (mant >> shift) : 0U;
+  if (hz == 88200U || hz == 176400U)
+    return 44100U;
+  if (hz == 96000U || hz == 192000U)
+    return 48000U;
+  return (hz >= 8000U && hz <= 48000U) ? hz : 0U;
+}
+
 static uint8_t arm_copy_item_text(const struct MediaItem *item, uint32_t slot,
                                   char *dst, size_t cap,
                                   struct NativeString *ns) {
@@ -1665,6 +1684,12 @@ static void arm_poll_media(struct iap2_media_state *out, char *track_path_out,
         *out_gen = gen;
 
       out->has_track = true;
+      if (rec != NULL) {
+        uint32_t rec_rate = decode_record_sample_rate(
+            RV_FIELD(rec, MediaRecord_sample_rate, uint32_t));
+        if (rec_rate != 0U)
+          out->sample_rate = rec_rate;
+      }
       out->track_id = (rec != NULL) ? read_record_persistent_id(rec)
                                     : (((uint64_t)gen << 32) | 1U);
       out->duration_ms = rv_item_value(item, MediaItem_duration_method);

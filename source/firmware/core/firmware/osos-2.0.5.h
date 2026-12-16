@@ -99,6 +99,29 @@ int AudioOutputMgr_GetBuffer(void *mgr, int stream, void **out_buf, int keep);
 void AudioOutputMgr_PostBuffer(void *mgr, int a1, int a2, void *buf, int frames, int a5, uint32_t ms, int flags, void *track);
 void AudioDecode_GiveSem(uint32_t sem, int flag);
 void AudioDecode_EndSignal(uint32_t event, int flag);
+int MP3Parser_FrameFits(void *parser, const uint8_t *frame, uint32_t bytes, uint32_t consumed, uint32_t read_bytes, uint32_t at_end);
+int MP3Parser_IndexFrames(void *parser, uint8_t *data, uint32_t bytes, uint32_t *out_count, uint32_t at_end);
+int MediaFile_Close(void *file);
+void *MediaFile_Construct(void *file, const char *path, uint32_t buffer_bytes, uint32_t flag);
+void *MediaFile_Destroy(void *file);
+uint32_t MediaFile_GetSize(void *file);
+int MediaFile_Open(void *file);
+uint32_t MediaFile_Read(void *file, void *buffer, uint32_t bytes, uint32_t mode);
+int MediaFile_Seek(void *file, uint32_t unused, int64_t offset, uint32_t whence);
+void MediaPlayer_PostPlaybackEvent(uint32_t event);
+int MediaStream_Open(void *stream, const char *path, const void *params);
+void PlistWriter_CloseDict(void *writer, uint32_t indent);
+void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent);
+void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value, uint32_t indent);
+void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value, uint32_t indent);
+void Power_ApplyClockProfile(void);
+void Power_RequestTimedPerformance(uint32_t hold);
+int StreamController_FetchFrame(void *controller, uint32_t stream_id, int track, uint32_t unused, uint32_t *out_bytes, void **out_data, uint32_t *out_start_ms, uint32_t *out_flags);
+void *StreamController_Get(void);
+int StreamController_ReleaseFrame(void *controller, uint32_t stream_id, int track);
+uint32_t WAVParser_BytesToMs(void *parser, uint32_t bytes);
+int WAVParser_GetInfo(void *parser, void *out_info);
+int AudioDecoder_SelectForCodec(void **slot, const uint8_t *format);
 int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue);
 void GameManifest_InitReader(void *reader, const char *manifest_path, uint8_t volume, const char *signature_path);
 int GameManifest_ReadWithOptionalSignature(void *reader, void *out_manifest);
@@ -1305,6 +1328,12 @@ extern void *volatile AudioDecoder_CurrentTrack;
 extern volatile uint32_t AudioDecode_WorkCount;
 extern uint8_t AudioDecode_EndEvent[];
 extern uint8_t AudioDecode_Semaphore[];
+extern uint32_t Audio_CurrentStreamId;
+extern int16_t Audio_PCMBuffer0[0x2000];
+extern uint8_t MeCCAPlayer_state[];
+extern volatile uint32_t Power_ActivityFlags;
+extern volatile uint32_t Power_AudioLimit;
+extern volatile uint32_t Power_CurrentState;
 extern const uint8_t DisplayLayerOrders[];
 extern const uint32_t DisplayBlendRegisters[];
 extern const uint8_t GameAPI_ModuleRegistry[];
@@ -1517,6 +1546,34 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_AudioOutputMgr_PostBuffer 0x08202564
 #define ADDR_AudioDecode_GiveSem 0x080bb928
 #define ADDR_AudioDecode_EndSignal 0x080cfefc
+#define ADDR_MP3Parser_FrameFits 0x08278074
+#define ADDR_MP3Parser_IndexFrames 0x082780bc
+#define ADDR_MediaFile_Close 0x081eb2e8
+#define ADDR_MediaFile_Construct 0x081eb37c
+#define ADDR_MediaFile_Destroy 0x081eb3c8
+#define ADDR_MediaFile_GetSize 0x081eb094
+#define ADDR_MediaFile_Open 0x081eb150
+#define ADDR_MediaFile_Read 0x081eb1e4
+#define ADDR_MediaFile_Seek 0x081eb2ac
+#define ADDR_MediaPlayer_PostPlaybackEvent 0x0809bd20
+#define ADDR_MediaStream_Open 0x081d9048
+#define ADDR_MediaStream_CreateParser 0x08200064
+#define ADDR_TrackLoader_OpenStream 0x081be33c
+#define ADDR_MeCCATrackLoader_StartStream 0x081f7774
+#define ADDR_MediaStream_CountFileBlocks 0x081d9120
+#define ADDR_MeCCA_GetALACImage 0x080b29c0
+#define ADDR_PlistWriter_CloseDict 0x08118cf0
+#define ADDR_PlistWriter_OpenDict 0x08118a14
+#define ADDR_PlistWriter_WriteBool 0x08118c78
+#define ADDR_PlistWriter_WriteInteger 0x0811891c
+#define ADDR_Power_ApplyClockProfile 0x220029ac
+#define ADDR_Power_RequestTimedPerformance 0x2200443c
+#define ADDR_StreamController_FetchFrame 0x08212508
+#define ADDR_StreamController_Get 0x08200124
+#define ADDR_StreamController_ReleaseFrame 0x08212480
+#define ADDR_WAVParser_BytesToMs 0x0828c2e8
+#define ADDR_WAVParser_GetInfo 0x0828bbac
+#define ADDR_AudioDecoder_SelectForCodec 0x22005d80
 #define ADDR_DisplayLayer_Commit 0x08114be4
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
 #define ADDR_DisplayPipe_Init 0x08144158
@@ -2812,6 +2869,12 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_AudioDecode_WorkCount 0x22008d6c
 #define ADDR_AudioDecode_EndEvent 0x22008d70
 #define ADDR_AudioDecode_Semaphore 0x220106d0
+#define ADDR_Audio_CurrentStreamId 0x08a12380
+#define ADDR_Audio_PCMBuffer0 0x08ae4e00
+#define ADDR_MeCCAPlayer_state 0x089d3888
+#define ADDR_Power_ActivityFlags 0x2200af7c
+#define ADDR_Power_AudioLimit 0x2200af8c
+#define ADDR_Power_CurrentState 0x2200add4
 #define ADDR_DisplayLayerOrders 0x083f35ec
 #define ADDR_DisplayBlendRegisters 0x083f35e0
 #define ADDR_GameAPI_ModuleRegistry 0x08a182e0
@@ -2978,6 +3041,19 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_MediaClassifier_AiffExt_word 0x0808738c
 #define SITE_WAVReader_Open_Parse_call 0x0828c280
 #define SITE_PCMDecoder_Get_veneer 0x22003824
+#define SITE_MediaStream_Open_CreateParser_call 0x081d9074
+#define SITE_TrackLoader_OpenUpcoming_OpenStream_call 0x081f7a28
+#define SITE_MeCCATrackLoader_StartStream_slot 0x089aa4f0
+#define SITE_MediaStream_ReserveBlocks_CountFileBlocks_call 0x081da748
+#define SITE_MeCCA_LoadInit_ALACImage_call 0x0809ad70
+#define SITE_MeCCA_LoadDecoder_ALACImage_call 0x0809aed8
+#define SITE_IRAM_StreamController_Get_target 0x2200379c
+#define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
+#define SITE_SysInfo_AudioCodecs_CloseDict_call 0x08145cfc
+#define SITE_SysInfo_WAVMaximumSampleRate_call 0x08145b20
+#define SITE_SysInfo_WAVMaximumBitDepth_call 0x08145b34
+#define SITE_SysInfo_AIFFMaximumSampleRate_call 0x08145a34
+#define SITE_SysInfo_AIFFMaximumBitDepth_call 0x08145a48
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
 #define SITE_GameManifest_InitReader_call 0x080f9418
 #define SITE_GamesService_BuildList_entry 0x080f543c
@@ -3022,6 +3098,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_MediaBrowser_ReadArtistJumpLabel_entry 0x08047bc8
 #define SITE_MediaBrowser_ArtistFilterCompare_call 0x080d7bd8
 #define SITE_MediaBrowser_AlbumFilterCompare_call 0x080d7c90
+#define SITE_MediaBrowser_GetOrderMode_entry 0x0804af48
 #define SITE_AlbumGroup_literal 0x08048fe4
 #define SITE_AlbumGroup_Compilations_literal 0x080490b4
 #define SITE_AlbumGroup_MergedAlbums_literal 0x0804927c
@@ -3295,6 +3372,9 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ThumbReader_chunks 0x24
 #define ThumbReader_chunk_count 0x30
 #define ThumbReader_cur_offset 0x50
+#define AudioOutputQueue_read 0x8
+#define AudioOutputQueue_committed_write 0x10
+#define AudioOutputQueue_ring_bytes 0x24
 #define AudioOutputQueue_underruns_since_reset 0x28
 #define AudioOutputQueue_underruns 0x2c
 #define ThreeBandEQ_enable_method 0x8
@@ -3351,6 +3431,27 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define WAVReader_state 0x418
 #define WAVReader_vtable_slots 0x14
 #define PCMDecoder_vtable_slots 0x10
+#define AudioDecodeFormat_frames_per_read 0x28
+#define MeCCAPlayerState_track_loader 0x4
+#define MediaChunkDescriptor_data 0x0
+#define MediaChunkDescriptor_data_bytes 0x4
+#define MediaChunkDescriptor_start_ms 0x8
+#define MediaChunkDescriptor_bytes 0xc
+#define MediaFile_bytes 0x114
+#define MediaPlaybackSource_item 0x8
+#define MediaStreamInfo_track_count 0x0
+#define MediaStreamInfo_duration_ms 0x4
+#define MediaStreamInfo_tracks 0x8
+#define MediaTrackInfo_kind 0x0
+#define MediaTrackInfo_codec 0x1
+#define MediaTrackInfo_bitrate 0x4
+#define MediaTrackInfo_bits 0x8
+#define MediaTrackInfo_channels 0x24
+#define MediaTrackInfo_sample_rate 0x28
+#define MediaTrackInfo_frames_per_read 0x2c
+#define MediaTrackInfo_crypto_slot 0x30
+#define TrackLoader_source 0x18
+#define TrackLoader_current 0x40
 #define DisplayPipe_control 0x8
 #define DisplayPipe_video_mode 0x28
 #define DisplayPipe_video_strides 0x2c
@@ -3839,8 +3940,23 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define MediaStream_seek_method 0x24
 #define MediaStream_parser 0x107c
 #define MediaStream_duration_ms 0x108c
+#define MediaParser_destroy_method 0x0
+#define MediaParser_delete_method 0x4
+#define MediaParser_open_method 0x8
 #define MediaParser_seek_to_time_method 0x10
 #define MediaParser_read_samples_method 0x14
+#define MediaParser_get_info_method 0x18
+#define MediaParser_set_options_method 0x1c
+#define MediaParser_query_method 0x20
+#define MediaParser_close_method 0x24
+#define MediaParser_read_mode_block_method 0x28
+#define MediaParser_find_index_method 0x2c
+#define MediaParser_mode_position_method 0x30
+#define MediaParser_set_mode_method 0x34
+#define MediaParser_seek_index_method 0x38
+#define MediaParser_get_value_method 0x3c
+#define MediaParser_index_value_method 0x40
+#define MediaParser_vtable_bytes 0x44
 #define MP4Parser_file 0x8
 #define MP4Parser_duration_ms 0x58
 #define MP4Parser_movie_timescale 0x64
@@ -4355,6 +4471,28 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define EQ_SettingsId_First 0x64
 #define EQ_SettingsId_Flat 0x6b
 #define EQ_SettingsId_Last 0x79
+#define MP3Parser_FirstBlockBytes 0x10000
+#define MediaBlockTrailer_ZeroWord 0x4
+#define MediaBlockTrailer_ChunkCount 0x8
+#define MediaBlockTrailer_StartMs 0xc
+#define MediaBlockTrailer_LengthMs 0x10
+#define MediaBlockTrailer_FirstDescriptor 0x1c
+#define MediaFileRead_Raw 0x2
+#define MediaParserResult_Ok 0x0
+#define MediaParserResult_Ended 0x1
+#define MediaParserResult_Stopped 0x2
+#define MediaParserResult_Failed 0x3
+#define MediaPlaybackEvent_StreamFailed 0x2
+#define MediaRecordFlags8F_Unplayable 0x40
+#define MediaStreamOpen_Failed 0x1
+#define MediaStream_BlockBytes 0x80000
+#define MediaStream_StopRequested 0x1
+#define MediaTrackCodec_WAV 0x2
+#define MediaTrackKind_Audio 0x0
+#define StreamFrameFlags_AfterSeek 0x2
+#define TrackLoader_StreamStarted 0x1
+#define WAVParser_FileBufferBytes 0x400
+#define WAVParser_ReadGroupBytes 0x10000
 #define DISPLAY_PIPE_BASE 0x38900000
 #define DisplayGamma_Entries 0x100
 #define DisplayLayerEnable_Layer0 0x40
@@ -5046,8 +5184,17 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_StatusBar_Title_Text 0x0dad020e
 #define RES_FullScreenImage_Template 0x0dad06b4
 #define RES_About_Top_Template 0x0dad0b24
+#define RES_About_ID_Template 0x0dad0b2a
+#define RES_About_Count_Template 0x0dad0b3e
 #define RES_About_Screen 0x0dad0b6c
+#define RES_About_Screen_Capacity_Layout 0x0dad0b6d
+#define RES_About_Screen_Count_Layout 0x0dad0b6e
+#define RES_About_Screen_Basic_Layout 0x0dad0b6f
 #define RES_About_Accessory_Screen 0x0dad0b70
+#define RES_About_Accessory_Capacity_Layout 0x0dad0b71
+#define RES_About_Accessory_Count_Layout 0x0dad0b72
+#define RES_About_Accessory_Basic_Layout 0x0dad0b73
+#define RES_About_Accessory_Accessory_Layout 0x0dad0b74
 #define RES_Background_Template 0x0dad01d8
 #define RES_Stopwatch_Template 0x0dad0d1d
 #define RES_Stopwatch_Screen 0x0dad0d46

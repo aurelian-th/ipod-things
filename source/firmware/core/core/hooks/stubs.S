@@ -74,8 +74,8 @@ core_stub_\name:
 .rept 4
 .set reg, ((\copy) >> (4 * k)) & 15
 .if reg
-.if reg < 4 || reg > 11
-.error "\name: COPY register must be r4-r11"
+.if (reg < 4 || reg > 11) && reg != 14
+.error "\name: COPY register must be r4-r11 or lr (14)"
 .endif
 .if k >= argc
 .error "\name: COPY argument beyond argc"

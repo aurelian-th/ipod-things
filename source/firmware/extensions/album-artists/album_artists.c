@@ -646,6 +646,34 @@ uint32_t album_artists_album_filter_compare_hook(uint32_t entry_arg, uint32_t le
     return !album_row_matches(row, album, album_key_artist(record, flags));
 }
 
+uint32_t album_artists_order_mode_hook(uint32_t browser_arg, const void *next)
+{
+    uint32_t mode = api->hook_next(next, browser_arg, 0, 0, 0, 0, 0);
+    if (!album_artist_imported() || (mode != 6 && mode != 9))
+        return mode;
+    void *browser = (void *)(uintptr_t)browser_arg;
+    /* When browsing or playing a selected album from Cover Flow, Album Artists,
+     * Artists, or Genres, Artist/Genre order (6/9) sorts by track artist before
+     * disc/track number and pushes featured-artist tracks to the bottom. Switch
+     * to Album order (7) so tracks stay in disc/track order. */
+    if (RV_FIELD(browser, MediaBrowser_selected_album, int) >= 0)
+        return 7;
+    /* In Album Artists -> Artist -> All Songs, walk Album Artist order (0x2d)
+     * when present so each album's featured tracks remain grouped in order. */
+    if (mode == 6 && context_for(browser)) {
+        struct MediaList *list = MediaBrowser_GetCurrentList(browser);
+        void *root = list ? RV_FIELD(list, MediaList_root, void *) : NULL;
+        uint32_t count = root ? RV_FIELD(root, MediaEntry_groups, uint32_t) : 0;
+        void *order =
+            list ? RV_FIELD(list, MediaList_order_index + AlbumArtist_order_mode * 4, void *)
+                 : NULL;
+        if (order && count && RV_FIELD(order, MediaOrder_count, uint32_t) == count &&
+            RV_FIELD(order, MediaOrder_capacity, uint32_t) >= count)
+            return AlbumArtist_order_mode;
+    }
+    return mode;
+}
+
 uint32_t album_artists_album_subtitle_hook(uint32_t model_arg, uint32_t index_arg, uint32_t out_arg,
                                            const void *next)
 {

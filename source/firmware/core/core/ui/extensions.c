@@ -254,7 +254,7 @@ static const char *problem(const struct core_installed *e, const struct rv_exten
     case CORE_EXTENSION_SITE_MISMATCH:
         return "Not made for this firmware";
     case CORE_EXTENSION_TOO_NEW:
-        return "Needs a newer RevisionOS";
+        return "Please update to latest RevisionOS";
     default:
         return "Could not be loaded";
     }
@@ -314,7 +314,7 @@ static void page_draw(const struct rv_context *ctx, const struct rv_gfx *g, int 
     if (e->failure != CORE_EXTENSION_OK) {
         g->text(LEFT, TOP, RV_FONT_TITLE, g->color(RV_COLOR_TEXT), state_text(e));
         const char *reason = e->failure == CORE_EXTENSION_INCOMPATIBLE
-                                 ? "Install a version of this extension made for this RevisionOS."
+                                 ? "Please update to latest RevisionOS."
                                  : "This extension could not be read. Copy it to the iPod again.";
         int y = TOP + g->line_height(RV_FONT_TITLE) + 10;
         g->paragraph(LEFT, y, width - 2 * LEFT, RV_FONT_TEXT,

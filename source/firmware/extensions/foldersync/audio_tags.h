@@ -22,6 +22,9 @@
 #define FT_MP3  0x4d503320u /* 'MP3 ' */
 #define FT_WAV  0x57415620u /* 'WAV ' */
 #define FT_AIFF 0x41494646u /* 'AIFF' */
+#define FT_OPUS 0x4f505553u /* 'OPUS' */
+#define FT_OGG  0x4f474720u /* 'OGG ' */
+#define FT_WVPK 0x5756504bu /* 'WVPK' */
 
 struct audio_info {
     uint32_t sr;
@@ -211,7 +214,9 @@ static int at_is_audio_ext(const char *n)
 {
     return has_ext(n, ".flac") || has_ext(n, ".m4a") || has_ext(n, ".m4b") ||
            has_ext(n, ".mp4") || has_ext(n, ".mp3") || has_ext(n, ".wav") ||
-           has_ext(n, ".aiff") || has_ext(n, ".aif") || has_ext(n, ".aifc");
+           has_ext(n, ".aiff") || has_ext(n, ".aif") || has_ext(n, ".aifc") ||
+           has_ext(n, ".afc") || has_ext(n, ".opus") || has_ext(n, ".ogg") ||
+           has_ext(n, ".oga") || has_ext(n, ".wv");
 }
 
 /* ---------------- ID3v2 parser (shared by MP3, WAV id3, AIFF ID3) ---------------- */
@@ -781,6 +786,198 @@ static int read_aiff_audio(const char *path, struct audio_info *ai, struct tags 
     return 0;
 }
 
+/* ---------------- Ogg Opus / Ogg Vorbis reader ---------------- */
+static void at_set_tag_kv(const uint8_t *k, int kn, const uint8_t *val, uint32_t vbytes,
+                          struct tags *t)
+{
+    int idx = -1;
+    for (int j = 0; j < NTAGS; j++) {
+        if (key_is(k, kn, tag_names[j])) { idx = j; break; }
+    }
+    if (idx < 0) {
+        if (key_is(k, kn, "ALBUM ARTIST")) idx = T_ALBUMARTIST;
+        else if (key_is(k, kn, "TRACK")) idx = T_TRACKNUMBER;
+        else if (key_is(k, kn, "DISC")) idx = T_DISCNUMBER;
+        else if (key_is(k, kn, "YEAR")) idx = T_DATE;
+        else return;
+    }
+    if (t->v[idx] || vbytes == 0) return;
+    uint8_t *dst = at_pool_alloc(vbytes);
+    if (!dst) return;
+    LS_MEMCPY(dst, val, vbytes);
+    t->v[idx] = dst;
+    t->n[idx] = (int)vbytes;
+}
+
+static void at_parse_vorbis_comments(const uint8_t *buf, uint32_t len, struct tags *t)
+{
+    if (len < 8) return;
+    uint32_t vlen = g32(buf);
+    uint32_t pos = 4;
+    if (vlen > len - pos) return;
+    pos += vlen;
+    if (pos + 4 > len) return;
+    uint32_t count = g32(buf + pos);
+    pos += 4;
+    if (count > 256) count = 256;
+    for (uint32_t i = 0; i < count && pos + 4 <= len; i++) {
+        uint32_t clen = g32(buf + pos);
+        pos += 4;
+        if (clen > len - pos) break;
+        const uint8_t *s = buf + pos;
+        uint32_t eq = 0;
+        while (eq < clen && s[eq] != '=') eq++;
+        if (eq > 0 && eq < clen)
+            at_set_tag_kv(s, (int)eq, s + eq + 1, clen - eq - 1, t);
+        pos += clen;
+    }
+}
+
+static int read_ogg_audio(const char *path, struct audio_info *ai, struct tags *t)
+{
+    int fd = ls_open_r(path);
+    if (fd < 0) return -1;
+    long fsz = ls_fsize(fd);
+    if (fsz < 64) { ls_close(fd); return -1; }
+    uint32_t n = (uint32_t)(fsz < (long)AT_RAW_CAP ? fsz : (long)AT_RAW_CAP);
+    if (ls_read(fd, tagbuf, (long)n) != (long)n) { ls_close(fd); return -1; }
+
+    int is_opus = 0;
+    uint32_t sr = 0, pre_skip = 0;
+    uint32_t pos = 0;
+    /* Walk the first two Ogg pages (ID header + comment header). */
+    for (int page = 0; page < 4 && pos + 27 <= n; page++) {
+        if (LS_MEMCMP(tagbuf + pos, "OggS", 4) != 0) break;
+        uint8_t nseg = tagbuf[pos + 26];
+        if (pos + 27u + nseg > n) break;
+        uint32_t body_len = 0;
+        for (uint8_t i = 0; i < nseg; i++) body_len += tagbuf[pos + 27 + i];
+        uint32_t body_off = pos + 27u + nseg;
+        if (body_off + body_len > n) break;
+        const uint8_t *b = tagbuf + body_off;
+        if (page == 0) {
+            if (body_len >= 19 && LS_MEMCMP(b, "OpusHead", 8) == 0) {
+                is_opus = 1;
+                sr = 48000;
+                pre_skip = g16(b + 10);
+            } else if (body_len >= 16 && b[0] == 1 && LS_MEMCMP(b + 1, "vorbis", 6) == 0) {
+                is_opus = 0;
+                sr = g32(b + 12);
+            } else {
+                ls_close(fd);
+                return -1;
+            }
+        } else {
+            if (is_opus && body_len >= 16 && LS_MEMCMP(b, "OpusTags", 8) == 0) {
+                at_parse_vorbis_comments(b + 8, body_len - 8, t);
+                break;
+            }
+            if (!is_opus && body_len >= 15 && b[0] == 3 && LS_MEMCMP(b + 1, "vorbis", 6) == 0) {
+                at_parse_vorbis_comments(b + 7, body_len - 7, t);
+                break;
+            }
+        }
+        pos = body_off + body_len;
+    }
+    if (sr == 0) { ls_close(fd); return -1; }
+
+    /* Find last OggS granule position in the tail 64 KiB for duration. */
+    uint64_t last_granule = 0;
+    uint32_t tail = (uint32_t)(fsz < 65536 ? fsz : 65536);
+    if (tail > AT_RAW_CAP) tail = AT_RAW_CAP;
+    long toff = fsz - (long)tail;
+    if (ls_seek(fd, toff) == toff && ls_read(fd, tagbuf, (long)tail) == (long)tail) {
+        for (uint32_t i = tail >= 27 ? tail - 27 : 0; ; i--) {
+            if (LS_MEMCMP(tagbuf + i, "OggS", 4) == 0) {
+                uint64_t g = (uint64_t)g32(tagbuf + i + 6) |
+                             ((uint64_t)g32(tagbuf + i + 10) << 32);
+                if (g != 0xffffffffffffffffULL) {
+                    last_granule = g;
+                    break;
+                }
+            }
+            if (i == 0) break;
+        }
+    }
+    ls_close(fd);
+
+    uint64_t total_samples = last_granule > pre_skip ? (last_granule - pre_skip) : 0;
+    ai->sr = sr;
+    ai->ns = total_samples;
+    ai->ms = total_samples ? (uint32_t)(total_samples * 1000ULL / sr) : 1000u;
+    ai->kbps = (ai->ms > 0) ? (uint32_t)((uint64_t)fsz * 8ULL / ai->ms) : 128u;
+    ai->filetype = is_opus ? FT_OPUS : FT_OGG;
+    ai->kind = is_opus ? "Opus audio file" : "Ogg Vorbis audio file";
+    ai->vbr = 1;
+    ai->mpeg_type = 1;
+    return 0;
+}
+
+/* ---------------- WavPack (.wv) reader ---------------- */
+static int read_wv_audio(const char *path, struct audio_info *ai, struct tags *t)
+{
+    static const uint32_t wv_rates[15] = {
+        6000, 8000, 9600, 11025, 12000, 16000, 22050, 24000,
+        32000, 44100, 48000, 64000, 88200, 96000, 192000
+    };
+    int fd = ls_open_r(path);
+    if (fd < 0) return -1;
+    long fsz = ls_fsize(fd);
+    uint8_t hdr[32];
+    if (fsz < 32 || ls_read(fd, hdr, 32) != 32 || LS_MEMCMP(hdr, "wvpk", 4) != 0) {
+        ls_close(fd);
+        return -1;
+    }
+    uint32_t total_samples = g32(hdr + 12);
+    uint32_t flags = g32(hdr + 24);
+    uint32_t ridx = (flags >> 23) & 0x0fu;
+    uint32_t sr = (ridx < 15) ? wv_rates[ridx] : 44100u;
+
+    /* Optional APEv2 footer at EOF. */
+    if (fsz >= 64) {
+        uint8_t foot[32];
+        if (ls_seek(fd, fsz - 32) == fsz - 32 && ls_read(fd, foot, 32) == 32 &&
+            LS_MEMCMP(foot, "APETAGEX", 8) == 0) {
+            uint32_t tag_sz = g32(foot + 12);
+            uint32_t item_cnt = g32(foot + 16);
+            if (tag_sz > 32 && tag_sz <= AT_RAW_CAP && (long)tag_sz <= fsz) {
+                uint32_t body_sz = tag_sz - 32;
+                long boff = fsz - (long)tag_sz;
+                if (ls_seek(fd, boff) == boff &&
+                    ls_read(fd, tagbuf, (long)body_sz) == (long)body_sz) {
+                    uint32_t pos = 0;
+                    if (item_cnt > 128) item_cnt = 128;
+                    for (uint32_t i = 0; i < item_cnt && pos + 8 <= body_sz; i++) {
+                        uint32_t vlen = g32(tagbuf + pos);
+                        uint32_t iflags = g32(tagbuf + pos + 4);
+                        pos += 8;
+                        uint32_t kstart = pos;
+                        while (pos < body_sz && tagbuf[pos] != 0) pos++;
+                        if (pos >= body_sz) break;
+                        uint32_t klen = pos - kstart;
+                        pos++; /* NUL */
+                        if (vlen > body_sz - pos) break;
+                        if (((iflags >> 1) & 3u) == 0u) /* UTF-8 text */
+                            at_set_tag_kv(tagbuf + kstart, (int)klen, tagbuf + pos, vlen, t);
+                        pos += vlen;
+                    }
+                }
+            }
+        }
+    }
+    ls_close(fd);
+
+    ai->sr = sr;
+    ai->ns = (total_samples != 0xffffffffu) ? total_samples : 0;
+    ai->ms = ai->ns ? (uint32_t)(ai->ns * 1000ULL / sr) : 1000u;
+    ai->kbps = (ai->ms > 0) ? (uint32_t)((uint64_t)fsz * 8ULL / ai->ms) : 800u;
+    ai->filetype = FT_WVPK;
+    ai->kind = "WavPack audio file";
+    ai->vbr = 1;
+    ai->mpeg_type = 1;
+    return 0;
+}
+
 /* Unified dispatcher for all audio formats under /Music/. */
 static int read_audio(const char *path, struct audio_info *ai, struct tags *t)
 {
@@ -803,8 +1000,13 @@ static int read_audio(const char *path, struct audio_info *ai, struct tags *t)
         return read_mp3_audio(path, ai, t);
     if (has_ext(path, ".wav"))
         return read_wav_audio(path, ai, t);
-    if (has_ext(path, ".aiff") || has_ext(path, ".aif") || has_ext(path, ".aifc"))
+    if (has_ext(path, ".aiff") || has_ext(path, ".aif") || has_ext(path, ".aifc") ||
+        has_ext(path, ".afc"))
         return read_aiff_audio(path, ai, t);
+    if (has_ext(path, ".opus") || has_ext(path, ".ogg") || has_ext(path, ".oga"))
+        return read_ogg_audio(path, ai, t);
+    if (has_ext(path, ".wv"))
+        return read_wv_audio(path, ai, t);
     return -1;
 }
 

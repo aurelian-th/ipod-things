@@ -163,7 +163,14 @@ static FR *fr_of(void *obj)
 
 static int rd(rv_native_file *f, void *b, int n)
 {
-    return f->vt->read(f, b, n, 2);
+    int got = 0;
+    while (got < n) {
+        int k = f->vt->read(f, (uint8_t *)b + got, n - got, 2);
+        if (k <= 0)
+            break;
+        got += k;
+    }
+    return got;
 }
 
 static int rd_at(FR *w, uint32_t off, uint8_t *dst, int n)
@@ -305,12 +312,35 @@ static int fr_setup(uint8_t *obj)
         return 3;
     memset(w, 0, sizeof(*w));
     w->f = f;
-    if (f->vt->seek(f, 0, 0) || rd(f, h, 4) != 4 || h[0] != 'f' || h[1] != 'L' || h[2] != 'a' ||
-        h[3] != 'C') {
+    /* Skip any leading ID3v2 tags (e.g., EAC-ripped FLAC files) before "fLaC". */
+    off = 0;
+    for (int id3_hops = 0; id3_hops < 4; id3_hops++) {
+        if (f->vt->seek(f, (int64_t)off, 0) || rd(f, h, 4) != 4) {
+            fr_free(w);
+            return 3;
+        }
+        if (h[0] == 'f' && h[1] == 'L' && h[2] == 'a' && h[3] == 'C') {
+            off += 4u;
+            break;
+        }
+        if (h[0] == 'I' && h[1] == 'D' && h[2] == '3') {
+            if (rd(f, h + 4, 6) != 6 || (h[6] | h[7] | h[8] | h[9]) & 0x80u) {
+                fr_free(w);
+                return 3;
+            }
+            uint32_t tag_len = ((uint32_t)h[6] << 21) | ((uint32_t)h[7] << 14) |
+                               ((uint32_t)h[8] << 7) | (uint32_t)h[9];
+            uint32_t footer = (h[5] & 0x10u) ? 10u : 0u;
+            off += 10u + tag_len + footer;
+            continue;
+        }
         fr_free(w);
         return 3;
     }
-    off = 4;
+    if (off < 4u || h[0] != 'f' || h[1] != 'L' || h[2] != 'a' || h[3] != 'C') {
+        fr_free(w);
+        return 3;
+    }
     while (!last) {
         if (rd(f, h, 4) != 4) {
             fr_free(w);
@@ -673,6 +703,7 @@ static int fr_getfmt(void *obj, uint8_t *info)
     *(uint32_t *)(info + 0x30) = (uint32_t)w->osr;
     *(uint32_t *)(info + 0x34) = (uint32_t)fpp;
     info[0x38] = 0;
+    flac_stream_hint_record(w->osr, w->och, w->dur_ms, w->sr, w->bps, w->dec);
     return 0;
 }
 

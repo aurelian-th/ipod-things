@@ -144,7 +144,8 @@ static void setting_changed(uint16_t key)
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BACKLIGHT,
                   RV_ROW_SETTING("Flat Album Cover", KEY_ENABLED),
-                  .caption = "Flat cover without reflection"),
+                  .caption = "Flat cover without reflection",
+                  .bitmap = RV_BITMAP("settings-flat-cover")),
 };
 
 static void unload(void)

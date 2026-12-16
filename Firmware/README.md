@@ -1,10 +1,10 @@
 # Firmware
 
-Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.78).
+Non-distributive patch recipes and data for **RevisionOS** (Apple RetailOS 2.0.5, core API 1.80).
 
 Apple copyrighted firmware bytes are never distributed in this repository. You assemble the bootable firmware locally on your computer from your own copy of `iPod_38.2.0.5.ipsw`.
 
-> **Why you need this RevisionOS `revision.bin` build:** RevisionOS adds custom hook sites in the core firmware (for features including Car Audio iAP2, synced Lyrics, FLAC Playback (`flac.rvx`), Folder Sync (`foldersync.rvx`), Playback Queue, `hold-standby-clock.rvx`, and `silent-remote-volume.rvx`), along with categorized Settings, 60 Hz dynamic UI frame pacing, and cover artwork caching. `.rvx` modules bind to hook sites compiled into `revision.bin`, so upstream RevolaOS or RepriseOS binaries lack those sites. Assemble and install this build instead of upstream RevolaOS or RepriseOS binaries.
+> **Why you need this RevisionOS `revision.bin` build:** RevisionOS adds custom hook sites in the core firmware (for features including Car Audio iAP2, synced Lyrics, FLAC Playback (`flac.rvx`), Codec Library (`codec.rvx`, Opus, Ogg Vorbis, WavPack, Hi-Res WAV/AIFF), Folder Sync (`foldersync.rvx`), Listening Stats (`listening-stats.rvx`), Playback Queue, `hold-standby-clock.rvx`, and `silent-remote-volume.rvx`), along with categorized Settings, 60 Hz dynamic UI frame pacing, and cover artwork caching. `.rvx` modules bind to hook sites compiled into `revision.bin`, so upstream RevolaOS or RepriseOS binaries lack those sites. Assemble and install this build instead of upstream RevolaOS or RepriseOS binaries.
 
 ## Files in this folder
 
@@ -24,7 +24,7 @@ sha256sum -c SHA256SUMS.txt
 
 ## Assembling the firmware locally
 
-1. Use [Revision Manager](https://github.com/aurelian-th/ipod/releases) (recommended), or build the `reprise` CLI from `source/host/` (`cargo build --release -p reprise-cli`, see [source/README.md](../source/README.md)).
+1. Use [Revision Manager](https://github.com/aurelian-th/ipod-things/releases) (recommended), or build the `reprise` CLI from `source/host/` (`cargo build --release -p reprise-cli`, see [source/README.md](../source/README.md)).
 2. Unpack your own copy of Apple's `iPod_38.2.0.5.ipsw` into an `inputs/` directory (`osos.bin`, `apple_loader.bin`, and EFI modules).
 3. Assemble the RevisionOS core firmware (`revision.bin`) and, if installing fresh or updating the companion, your device-personalized `loader.bin` using your NOR dump:
 

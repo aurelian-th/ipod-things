@@ -27,6 +27,7 @@ uint32_t album_artists_album_build_hook(uint32_t browser, uint32_t unused, uint3
 uint32_t album_artists_album_filter_compare_hook(uint32_t entry, uint32_t left, uint32_t left_units,
                                                  uint32_t right, const void *next,
                                                  uint32_t right_units);
+uint32_t album_artists_order_mode_hook(uint32_t browser, const void *next);
 uint32_t album_artists_album_subtitle_hook(uint32_t model, uint32_t index, uint32_t out,
                                            const void *next);
 uint32_t album_artists_select_artwork_hook(uint32_t selection, uint32_t category, const void *next);

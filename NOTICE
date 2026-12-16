@@ -19,11 +19,19 @@ Upstream projects and attribution:
   reassembly reference used in Car Audio (iap2.rvx). GPL-2.0-or-later; the
   adapted Car Audio implementation is GPL-3.0-only.
 - Rockbox (https://github.com/Rockbox/rockbox): bootloader, dual-boot
-  installer, hardware drivers, USB helper, libffmpegFLAC decoder core (Alex
-  Beregszaszi, Michael Niedermayer, Thom Johansen), Crossfeed (Thom Johansen,
-  Bertrik Sikken, Michael Sevakis), Channels (Thom Johansen, Michael Sevakis),
-  Compressor (Jeffrey Goode), 2048 (Franklin Wei, Linus Nielsen Feltzing), and
-  Dice (Brandon Low). GPL-2.0-or-later.
+  installer, hardware drivers, USB helper, libffmpegFLAC (FFmpeg: Alex
+  Beregszaszi, Michael Niedermayer; ARM: Thom Johansen, Michael Giacomelli),
+  libopus (Xiph.Org Foundation, Skype Limited, CSIRO, Jean-Marc Valin, Timothy
+  B. Terriberry, Gregory Maxwell; BSD-2/3-Clause), libtremor / MDCT (Xiph.Org
+  Foundation, FFmpeg; BSD-3-Clause / LGPL / GPL-2.0-or-later), libwavpack
+  (Conifer Software, David Bryant; BSD-3-Clause / GPL-2.0-or-later), Crossfeed
+  (Thom Johansen, Bertrik Sikken, Michael Sevakis), Channels (Thom Johansen,
+  Michael Sevakis), Compressor (Jeffrey Goode), 2048 (Franklin Wei, Linus
+  Nielsen Feltzing), and Dice (Brandon Low). GPL-2.0-or-later.
+- x17 (https://github.com/manz/x17) by Emmanuel Peralta: SM1 MeCCA assembler
+  and instruction reference used by the Codec library. MIT License.
+- Native codec playback architecture by morgenman (RepriseOS PR #110).
+- TJpgDec R0.03 (C) 2021 ChaN: JPEG cover decoding in Folder Sync.
 - IpodOS-Research (https://github.com/BlackAndBlue95/IpodOS-Research) by
   BlackAndBlue95: native FLAC playback integration reference (rbflac, rbfir
   decimator, WAVReader/PCMDecoder hook pattern, and 9-tap noise-shaped TPDF

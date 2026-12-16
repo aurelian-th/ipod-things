@@ -1,0 +1,13 @@
+id = "years"
+name = "Years"
+description = "Browse songs grouped by release year (newest first, with Unknown Year last) and play directly in Now Playing."
+version = "0.1.0"
+author = "0xAu"
+license = "GPL-3.0-only"
+api = "1.74"
+stability = "beta"
+type = "media"
+
+[[module]]
+name = "main"
+trigger = "always"

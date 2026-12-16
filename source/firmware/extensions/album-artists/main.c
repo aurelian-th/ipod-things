@@ -56,6 +56,7 @@ static const struct rv_hook hooks[] = {
                    album_artists_album_build_hook),
     RV_HOOK_FILTER(RV_SITE_MediaBrowser_AlbumFilterCompare_call,
                    album_artists_album_filter_compare_hook),
+    RV_HOOK_FILTER(RV_SITE_MediaBrowser_GetOrderMode_entry, album_artists_order_mode_hook),
     RV_HOOK_FILTER(RV_SITE_AlbumSubtitle_slot, album_artists_album_subtitle_hook),
     RV_HOOK_FILTER(RV_SITE_MediaListSelection_SelectArtworkSource_call,
                    album_artists_select_artwork_hook),

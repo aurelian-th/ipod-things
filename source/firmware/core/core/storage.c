@@ -112,6 +112,13 @@ int core_storage_keep_flash_awake(const uint16_t *identify)
     return core_storage_effective_is_flash(identify);
 }
 
+static volatile uint8_t sleep_in_progress;
+
+void core_storage_set_sleeping(int sleeping)
+{
+    sleep_in_progress = sleeping ? 1u : 0u;
+}
+
 static uint32_t disk_idle_power_hook(void *manager, uint32_t idle, const struct core_next *next)
 {
     if (idle == 1u && core_storage_keep_flash_awake(ATA_Identify)) {
@@ -119,7 +126,7 @@ static uint32_t disk_idle_power_hook(void *manager, uint32_t idle, const struct 
         int disk_mode = App && (RV_FIELD(App, App_in_disk_mode, uint8_t) ||
                                 RV_FIELD(App, App_disk_mode_requested, uint8_t));
         void *pc = PowerController_Get();
-        int sleeping = pc && RV_FIELD(pc, PowerController_sleeping, uint8_t);
+        int sleeping = sleep_in_progress || (pc && RV_FIELD(pc, PowerController_sleeping, uint8_t));
         if (!disk_mode && !sleeping)
             return 0u;
     }

@@ -8,6 +8,7 @@
  * timer and the extensions follow in that order. */
 
 #include "loader/loader.h"
+#include "ui/about.h"
 #include "ui/info.h"
 #include "ui/extensions.h"
 #include "ui/menus.h"
@@ -68,6 +69,7 @@ PATCH_ARM void core_boot(void *bank)
     core_games_bind();
     core_settings_bind();
     core_screens_init(bank);
+    core_about_init(bank);
     core_menus_init(bank);
     core_settings_menu_init(bank);
 #ifdef CORE_SELFTEST

@@ -1,7 +1,7 @@
 id = "ambient-art"
 name = "Ambient Art"
 description = "Dynamic album-art ambient background glow behind Cover Flow and Now Playing in Light and Dark mode."
-version = "0.1.0"
+version = "0.1.1"
 author = "0xAu"
 license = "GPL-3.0-only"
 api = "1.78"
@@ -11,3 +11,8 @@ type = "customization"
 [[module]]
 name = "main"
 trigger = "always"
+
+[[asset]]
+name = "settings-ambient-art"
+file = "assets/settings-ambient-art.png"
+pane = "icon"

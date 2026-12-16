@@ -1947,11 +1947,18 @@ static struct found *scan(uint32_t *count, uint8_t *buffer)
  * bundled one whatever the file names; `only_new` skips files with a record. */
 static void load_found(const struct found *list, uint32_t count, int only_new)
 {
-    for (int pass = 0; pass < 2; pass++)
-        for (uint32_t i = 0; i < count; i++)
-            if (!list[i].duplicate && default_on(list[i].owner) == !pass &&
-                !(only_new && (find_file(list[i].file) || core_loader_find(list[i].owner))))
+    /* Load shared service extensions (codec) before consumers regardless of
+     * FAT32 directory order, then bundled extensions, then the rest. */
+    for (int pass = 0; pass < 3; pass++)
+        for (uint32_t i = 0; i < count; i++) {
+            if (list[i].duplicate ||
+                (only_new && (find_file(list[i].file) || core_loader_find(list[i].owner))))
+                continue;
+            int is_codec = same_name(list[i].file, "codec");
+            int want = (pass == 0) ? is_codec : (!is_codec && default_on(list[i].owner) == (pass == 1));
+            if (want)
                 load_extension(list[i].file);
+        }
 }
 
 /* The body hash in the header of `file`, 0 when it cannot be opened. */
@@ -2255,4 +2262,48 @@ uint32_t core_loader_total_bytes(void)
     for (struct rv_extension_record *r = core_extensions; r; r = r->next)
         total += r->live;
     return total;
+}
+
+struct disk_stat_acc {
+    uint32_t installed;
+    uint32_t storage_bytes;
+};
+
+static void disk_stat_entry(const char *name, int is_folder, void *arg)
+{
+    struct disk_stat_acc *acc = arg;
+    if (!stem_of(name, (uint8_t)is_folder))
+        return;
+    acc->installed++;
+    char path[sizeof ROOT + 1 + 40];
+    uint32_t n = 0;
+    for (const char *s = ROOT; *s; s++)
+        path[n++] = *s;
+    path[n++] = '/';
+    for (const char *s = name; *s && n < sizeof path - 1; s++)
+        path[n++] = *s;
+    path[n] = 0;
+    void *handle = NULL;
+    if (core_file_open(path, CORE_FILE_READ, &handle)) {
+        uint32_t size = 0;
+        if (File_GetLegacyHandleSize(handle, &size) == 0)
+            acc->storage_bytes += size;
+        core_file_close(handle);
+    }
+}
+
+void core_loader_disk_stats(uint32_t *enabled_out, uint32_t *installed_out,
+                            uint32_t *storage_bytes_out)
+{
+    uint32_t active = 0;
+    for (struct rv_extension_record *r = core_extensions; r; r = r->next)
+        active += r->failure == CORE_EXTENSION_OK && !r->pending_unload;
+    struct disk_stat_acc acc = {0, 0};
+    core_file_list(ROOT, disk_stat_entry, &acc);
+    if (enabled_out)
+        *enabled_out = active;
+    if (installed_out)
+        *installed_out = acc.installed;
+    if (storage_bytes_out)
+        *storage_bytes_out = acc.storage_bytes;
 }

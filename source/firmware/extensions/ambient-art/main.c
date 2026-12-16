@@ -205,13 +205,15 @@ static const struct rv_row standalone_rows[] = {
 
 static const struct rv_screen screens[] = {
     RV_SCREEN_LIST("ambient", "Ambient Art", standalone_rows,
-                   .caption = "Album art background glow"),
+                   .caption = "Album art background glow",
+                   .bitmap = RV_BITMAP("settings-ambient-art")),
 };
 
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BRIGHTNESS,
                   RV_ROW_PUSH("Ambient Art", "ambient"),
-                  .caption = "Album art background glow", .shown_by = KEY_STANDALONE),
+                  .caption = "Album art background glow",
+                  .bitmap = RV_BITMAP("settings-ambient-art"), .shown_by = KEY_STANDALONE),
 };
 
 static void unload(void)

@@ -9,6 +9,7 @@
 
 #include "ui/properties.h"
 #include "osos-2.0.5.h"
+#include "ui/about.h"
 #include "ui/canvas.h"
 #include "ui/indexed.h"
 #include "ui/lists.h"
@@ -100,6 +101,8 @@ static uint32_t property(uint32_t model, uint32_t type, uint32_t id, uint32_t ou
     }
     if (!s && !row) {
         if (core_settings_menu_property(type, id, out))
+            return 1;
+        if (core_about_property(type, id, out))
             return 1;
         return core_panes_property(type, id, out) ? 1 : core_next_call(next, model, type, id, out);
     }

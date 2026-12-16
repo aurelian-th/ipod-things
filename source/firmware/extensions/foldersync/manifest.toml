@@ -1,7 +1,7 @@
 id = "foldersync"
 name = "Folder Sync"
-description = "Syncs drag-and-drop music (FLAC, ALAC, AAC, MP3, WAV, AIFF) in /Music and .m3u playlists in /Playlists on-device with lazy album art."
-version = "0.1.1"
+description = "Syncs drag-and-drop music (FLAC, Opus, Ogg Vorbis, WavPack, ALAC, AAC, MP3, WAV, AIFF) in /Music and .m3u playlists in /Playlists on-device with lazy album art."
+version = "0.1.2"
 author = "0xAu"
 note = "Adapted from IpodOS-Research"
 license = "GPL-3.0-only"
@@ -12,3 +12,8 @@ type = "media"
 [[module]]
 name = "main"
 trigger = "always"
+
+[[asset]]
+name = "settings-foldersync"
+file = "assets/settings-foldersync.png"
+pane = "icon"

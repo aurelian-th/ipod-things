@@ -14,6 +14,7 @@
 #include "loader/file.h"
 #include "osos-2.0.5.h"
 #include "settings.h"
+#include "storage.h"
 #include "trace.h"
 #include "ui/menus.h"
 #include "hooks/sites.h"
@@ -362,7 +363,10 @@ void core_settings_tick(void)
 static uint32_t flush_then_sleep(uint32_t mode, const struct core_next *next)
 {
     core_settings_flush();
-    return core_next_call(next, mode, 0, 0, 0);
+    core_storage_set_sleeping(1);
+    uint32_t result = core_next_call(next, mode, 0, 0, 0);
+    core_storage_set_sleeping(0);
+    return result;
 }
 
 static uint32_t save_all(uint32_t preferences, const struct core_next *next)

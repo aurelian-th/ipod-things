@@ -62,11 +62,19 @@ static const struct rv_row settings_rows[] = {
 
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_SOUND_CHECK,
-                  RV_ROW_PUSH("FLAC Playback", "settings"), .caption_text = dither_caption),
+                  RV_ROW_PUSH("FLAC Playback", "settings"), .caption_text = dither_caption,
+                  .bitmap = RV_BITMAP("settings-flac")),
+};
+
+static const struct rv_pane settings_panes[] = {
+    {.caption = "Noise-shaped or flat TPDF dithering", .bitmap = RV_BITMAP("settings-flac")},
+    {.caption = "Most recently decoded FLAC stream", .bitmap = RV_BITMAP("settings-flac")},
+    {.caption = "Total FLAC audio frames decoded", .bitmap = RV_BITMAP("settings-flac")},
 };
 
 static const struct rv_screen screens[] = {
-    RV_SCREEN_LIST("settings", "FLAC Playback", settings_rows, .layout = RV_LAYOUT_FULL),
+    RV_SCREEN_LIST("settings", "FLAC Playback", settings_rows, .list.panes = settings_panes,
+                   .caption = "Lossless FLAC decoder", .bitmap = RV_BITMAP("settings-flac")),
 };
 
 static void setting_changed(uint16_t key)

@@ -101,7 +101,8 @@ static const struct rv_screen screens[] = {
 
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_LEGAL,
-                  RV_ROW_PUSH("Folder Sync", "settings"), .caption_text = status_caption),
+                  RV_ROW_PUSH("Folder Sync", "settings"), .caption_text = status_caption,
+                  .bitmap = RV_BITMAP("settings-foldersync")),
 };
 
 static void on_setting_changed(uint16_t key)

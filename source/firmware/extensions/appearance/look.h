@@ -58,6 +58,9 @@ const char *look_problem(enum look_pane pane);
 /* Theme `id` ("" for Classic) in the current appearance and accent, from the
  * picker. */
 void look_select(const char *id);
+/* Keeps the switch module loaded while the accent picker is open so rapid
+ * color changes avoid repeated module load/unload heap churn. */
+void look_switcher_hold(int hold);
 /* Theme `id`, or Classic in the `dark` or light appearance, with `accent`.
  * A theme whose file is missing shows Classic and says so under Theme; the
  * stored id stays, so the theme returns when its file does. */

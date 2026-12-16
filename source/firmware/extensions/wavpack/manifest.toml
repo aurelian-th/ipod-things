@@ -1,0 +1,14 @@
+id = "wavpack"
+name = "WavPack"
+description = "Play WavPack (.wv) files up to 96 kHz: lossless, hybrid, and float, mono and stereo, with seeking. Requires Codec."
+version = "0.1.0"
+author = "0xAu"
+note = "Ported from Rockbox libwavpack and RepriseOS"
+license = "GPL-3.0-only"
+api = "1.80"
+stability = "beta"
+type = "audio"
+
+[[module]]
+name = "main"
+trigger = "always"

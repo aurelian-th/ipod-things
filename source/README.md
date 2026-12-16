@@ -7,7 +7,7 @@ This directory contains the GPL-3.0 corresponding source code for the RevisionOS
 | Folder | Contents |
 |---|---|
 | `firmware/core/` | RevisionOS core firmware, extension loader, UI runtime, settings store, SDK, and recipe generator |
-| `firmware/extensions/` | Loadable `.rvx` modules (`iap2`, `lyrics`, `appearance`, `flac`, `playback-queue`, `hold-standby-clock`, `silent-remote-volume`, and upstream extensions) |
+| `firmware/extensions/` | Loadable `.rvx` modules (`iap2`, `lyrics`, `appearance`, `flac`, `codec`, `opus`, `vorbis`, `wavpack`, `hires-wav`, `foldersync`, `listening-stats`, `recently-added`, `starred-songs`, `years`, `playback-queue`, `hold-standby-clock`, `silent-remote-volume`, and upstream extensions) |
 | `firmware/themes/` | `.rvt` theme compiler, Classic dark theme rules, and Flat theme |
 | `games/eapp-sdk/` | Native `.eapp` SDK and packaging tools |
 | `games/homebrew/` | Native `.eapp` homebrew games and apps (`2048`, `dice`) |

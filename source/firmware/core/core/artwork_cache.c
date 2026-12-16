@@ -96,6 +96,24 @@ static int try_acquire(void)
     return got;
 }
 
+/* ARM926EJ-S write-back D-cache clean so MBX GPU and LCD DMA read updated
+ * RGB565 cover pixels from SDRAM rather than stale cache lines. */
+PATCH_ARM __attribute__((noinline)) static void dcache_clean_range(const void *addr, uint32_t bytes)
+{
+#ifdef __arm__
+    uintptr_t p = (uintptr_t)addr & ~31u;
+    uintptr_t end = (uintptr_t)addr + bytes;
+    while (p < end) {
+        __asm__ volatile("mcr p15, 0, %0, c7, c10, 1" : : "r"(p) : "memory");
+        p += 32u;
+    }
+    __asm__ volatile("mcr p15, 0, %0, c7, c10, 4" : : "r"(0) : "memory");
+#else
+    (void)addr;
+    (void)bytes;
+#endif
+}
+
 /* ARM-mode 32-byte burst copy for RAM LRU artwork hits (~2x faster than Thumb). */
 PATCH_ARM static void fast_copy(void *dst, const void *src, uint32_t bytes)
 {
@@ -337,14 +355,19 @@ static uint32_t on_thumb_reader_read_raw(uint32_t reader_addr, uint32_t byte_cou
 
     uint32_t format_slot = RV_FIELD(reader, ThumbReader_format_slot, uint32_t);
     uint32_t file_off = ChunkList_GetOffset(chunks, 0);
+    /* Bypass foldersync virtual AMARK streams (0x7xxxxxxx): foldersync has its
+     * own cache and reassigns synthetic artwork IDs / DRAM blocks on rescan. */
+    if ((file_off & 0xf0000000u) == 0x70000000u)
+        return core_next_call(next, reader_addr, byte_count, dst_addr, 0);
     uint32_t key_b = ((format_slot & 0xffffu) << 16) | TAG_THUMB_READER;
 
     uint32_t gen = 0;
     if (try_acquire()) {
         struct cache_entry *hit = cache_lookup(artwork_id, key_b, file_off, byte_count);
-        if (hit && hit->data_bytes >= chunk_size) {
+        if (hit && hit->data_bytes == chunk_size) {
             uint32_t n = hit->data_bytes;
             fast_copy(dst, hit->data, n);
+            dcache_clean_range(dst, n);
             RV_FIELD(reader, ThumbReader_cur_offset, uint32_t) = cur_off + n;
             stat_hits++;
             release_lock();
@@ -359,7 +382,7 @@ static uint32_t on_thumb_reader_read_raw(uint32_t reader_addr, uint32_t byte_cou
 
     /* Perform blocking disk I/O without holding lock_busy. */
     uint32_t got = core_next_call(next, reader_addr, byte_count, dst_addr, 0);
-    if (got >= chunk_size && got <= byte_count && got <= MAX_THUMB_BYTES && cache_enabled &&
+    if (got == chunk_size && got <= byte_count && got <= MAX_THUMB_BYTES && cache_enabled &&
         try_acquire()) {
         if (cache_enabled && evict_gen == gen && !pending_evict)
             cache_insert(artwork_id, key_b, file_off, got, dst);
@@ -400,6 +423,7 @@ static uint32_t on_artwork_thumb_load(uint32_t view_addr, uint32_t alloc_addr,
             uint8_t *bmap = alloc_thumb_bmap(view, alloc, pixel_bytes);
             if (bmap) {
                 fast_copy(bmap, hit->data, total_bytes);
+                dcache_clean_range(bmap, total_bytes);
                 RV_FIELD(view, ArtworkThumbView_bmap, void *) = bmap;
                 stat_hits++;
                 release_lock();
@@ -416,7 +440,8 @@ static uint32_t on_artwork_thumb_load(uint32_t view_addr, uint32_t alloc_addr,
     /* Stock Apple ArtworkThumb_Load without holding lock_busy during disk I/O. */
     uint32_t result = core_next_call(next, view_addr, alloc_addr, 0, 0);
     uint8_t *bmap = RV_FIELD(view, ArtworkThumbView_bmap, uint8_t *);
-    if (bmap && cache_enabled && try_acquire()) {
+    if (bmap && ((const uint16_t *)bmap)[0] == 0x0565u &&
+        ((const uint32_t *)bmap)[6] == pixel_bytes && cache_enabled && try_acquire()) {
         if (cache_enabled && evict_gen == gen && !pending_evict)
             cache_insert(file_id, key_b, offset, total_bytes, bmap);
         release_lock();

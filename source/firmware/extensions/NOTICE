@@ -20,7 +20,25 @@ Third-party work included or built upon:
   7a89c33d0ed49c93ba49a8198e822b8adb72d0a5. GPL-2.0-or-later;
   the adapted iap2/protocol implementation is GPL-3.0-only.
 - Rockbox (https://github.com/Rockbox/rockbox): the crossfeed filters, the
-  channel modes and the compressor. GPL-2.0-or-later.
+  channel modes, the compressor, and the ported audio decoders:
+  - libopus in opus/libopus (Xiph.Org Foundation, Skype Limited, CSIRO,
+    Jean-Marc Valin, Timothy B. Terriberry, Gregory Maxwell, and Rockbox ARM
+    routines by Michael Giacomelli; BSD-2-Clause and BSD-3-Clause, see
+    opus/libopus/COPYING).
+  - libtremor in vorbis/libtremor (Xiph.Org Foundation, BSD-3-Clause, see
+    vorbis/libtremor/COPYING) and Rockbox MDCT in vorbis/lib (FFmpeg Project,
+    Fabrice Bellard, Loren Merritt, Dave Hooper, Mohamed Tarek, and Michael
+    Giacomelli; LGPL-2.0-or-later, LGPL-2.1-or-later, and GPL-2.0-or-later).
+  - libwavpack in wavpack/libwavpack (Conifer Software, BSD-3-Clause, see
+    wavpack/libwavpack/LICENSE; ARM routines by David Bryant, GPL-2.0-or-later).
+  - libffmpegFLAC in flac/ (FFmpeg FLAC decoder by Alex Beregszaszi and Michael
+    Niedermayer; ARM routines by Thom Johansen, Michael Giacomelli, and Ciro
+    Iriarte).
+- Codec framework and format playback extensions (codec, opus, vorbis, wavpack,
+  hires-wav): adapted from RepriseOS/extensions (GPL-3.0-only) and native codec
+  playback by morgenman (RepriseOS pull request #110).
+- x17 (https://github.com/manz/x17) by Emmanuel Peralta (MIT): SM1 assembly
+  programs in codec/sm1/ assembled with x17.
 - Cupertino Icons (https://github.com/flutter/packages): the Appearance
   Settings glyphs. MIT, see appearance/assets/LICENSE.cupertino-icons.
 - The Classic theme's dark background, carried by the Appearance extension, is

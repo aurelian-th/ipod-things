@@ -113,6 +113,7 @@ typedef struct {
     uint32_t magic;
     int cfg;
     int sr_desc;
+    int hint_sr, hint_bps, hint_dec;
     int sr, nch, bps, maxbs, och, dec, firlen;
     rbflac_stream st;
     int32_t *dec_buf[MAXCH];
@@ -132,6 +133,38 @@ static FD fd;
 static void *fd_vt[VTABLE_SLOTS];
 static void *volatile last_codec_mgr;
 static volatile uint8_t decoder_used;
+
+/* Small ring of recent STREAMINFO parameters keyed by (osr, och, dur_ms) so
+ * frame headers with src==0 or bpc==0 ("get from STREAMINFO") resolve cleanly
+ * on 24-bit and 88.2/96/192 kHz streams. */
+struct flac_stream_hint {
+    int osr, och;
+    uint32_t dur_ms;
+    int sr, bps, dec;
+};
+static struct flac_stream_hint stream_hints[8];
+static uint32_t stream_hint_wr;
+
+void flac_stream_hint_record(int osr, int och, uint32_t dur_ms, int sr, int bps, int dec)
+{
+    uint32_t slot = stream_hint_wr++ & 7u;
+    stream_hints[slot] = (struct flac_stream_hint){osr, och, dur_ms, sr, bps, dec};
+}
+
+int flac_stream_hint_lookup(int osr, int och, uint32_t dur_ms, int *sr, int *bps, int *dec)
+{
+    for (uint32_t k = 0; k < 8u; k++) {
+        uint32_t idx = (stream_hint_wr - 1u - k) & 7u;
+        const struct flac_stream_hint *h = &stream_hints[idx];
+        if (h->sr && h->osr == osr && h->och == och && h->dur_ms == dur_ms) {
+            *sr = h->sr;
+            *bps = h->bps;
+            *dec = h->dec;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 static uint32_t ms_of(uint64_t sample, uint32_t sr)
 {
@@ -225,9 +258,9 @@ static int fd_decode(FD *d, const uint8_t *ptr, int len)
             return 0;
         }
         if (!sr)
-            sr = d->cfg ? d->sr : d->sr_desc * d->dec;
+            sr = d->cfg ? d->sr : (d->hint_sr ? d->hint_sr : d->sr_desc * d->dec);
         if (!bps)
-            bps = d->cfg ? d->bps : 16;
+            bps = d->cfg ? d->bps : (d->hint_bps ? d->hint_bps : 16);
         if (!d->cfg || sr != d->sr || nch != d->nch || bps != d->bps) {
             d->sr = sr;
             d->nch = nch;
@@ -396,6 +429,11 @@ static int fd_init(FD *d, const uint8_t *desc)
 
     d->och = ch >= 2 ? 2 : 1;
     d->sr_desc = (int)*(const uint32_t *)(desc + 4);
+    d->hint_sr = 0;
+    d->hint_bps = 0;
+    d->hint_dec = 1;
+    flac_stream_hint_lookup(d->sr_desc, d->och, *(const uint32_t *)(desc + 0x24), &d->hint_sr,
+                            &d->hint_bps, &d->hint_dec);
     d->cfg = 0;
     d->sr = 0;
     d->nch = 0;

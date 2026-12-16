@@ -18,4 +18,8 @@ int core_storage_keep_flash_awake(const uint16_t *identify);
  * playback buffer refills on flash adapters while keeping sleep/Disk Mode intact. */
 void core_storage_init(void);
 
+/* Marks an active Sleep_Idle/Sleep_Request transition so Keep Flash Awake never
+ * blocks DiskIdleManager_SetPowerState(1) before the SoC cuts ATA power. */
+void core_storage_set_sleeping(int sleeping);
+
 #endif

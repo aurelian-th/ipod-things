@@ -11,27 +11,27 @@
   "whats_new": [
     {
       "id": "album-artists",
-      "title": "Album Artists 0.2.0",
-      "summary": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
-      "version": "0.2.0"
+      "title": "Album Artists 0.2.1",
+      "summary": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
+      "version": "0.2.1"
     },
     {
       "id": "appearance",
-      "title": "Appearance 0.2.2",
-      "summary": "Appearance 0.2.2 built for RevisionOS API 1.47.",
-      "version": "0.2.2"
+      "title": "Appearance 0.2.3",
+      "summary": "Appearance 0.2.3 built for RevisionOS API 1.47.",
+      "version": "0.2.3"
     },
     {
       "id": "flac",
-      "title": "FLAC Playback 0.1.0",
-      "summary": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
-      "version": "0.1.0"
+      "title": "FLAC Playback 0.1.1",
+      "summary": "FLAC Playback 0.1.1 built for RevisionOS API 1.75.",
+      "version": "0.1.1"
     },
     {
       "id": "foldersync",
-      "title": "Folder Sync 0.1.1",
-      "summary": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
-      "version": "0.1.1"
+      "title": "Folder Sync 0.1.2",
+      "summary": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
+      "version": "0.1.2"
     },
     {
       "id": "hold-standby-clock",
@@ -41,9 +41,9 @@
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.3.3",
-      "summary": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
-      "version": "1.3.3"
+      "title": "Car Audio 1.3.4",
+      "summary": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
+      "version": "1.3.4"
     },
     {
       "id": "lyrics",
@@ -67,7 +67,7 @@
       "id": "extension-categories",
       "title": "Extension categories",
       "summary": "Every .rvx extension now encodes its category (Audio, Customization, Media, Utility, Connectivity, Developer) in RVMF.",
-      "version": "1.78.0"
+      "version": "1.80.0"
     }
   ],
   "categories": [
@@ -104,23 +104,23 @@
   ],
   "firmware": {
     "name": "RevisionOS Core",
-    "version": "1.78.0",
-    "api": "1.78",
+    "version": "1.80.0",
+    "api": "1.80",
     "target": "classic7g",
-    "checks": 298,
+    "checks": 312,
     "output_bytes": 10765568,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 22325,
-        "sha256": "a0aed552f89985d9464a9e11b44d29c26c5088201545038cc6c205a0157f13b9",
+        "bytes": 22965,
+        "sha256": "4cad7f345e5b08135f14e54b944e07ad308c3cefd13030c43c355ff912e220ba",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 113021,
-        "sha256": "04a2952aeef71aa8cae6601ed477748bb418e244a537fe476c7f417875faf698",
+        "bytes": 115913,
+        "sha256": "8daf1ee6deebdd49533c16aa29694d98423a30529d182ae4d51f8db61951c811",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -142,31 +142,31 @@
       "id": "album-artists",
       "name": "Album Artists",
       "type": "media",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": "0xAu",
       "note": "Adapted from RepriseOS",
       "stability": "beta",
       "models": [
         "classic7g"
       ],
-      "api": "1.79",
+      "api": "1.80",
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, sort-tag ordering, album artwork, and long-press artist context menu.",
-      "changelog": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
+      "changelog": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
       "file": "Extensions/album-artists.rvx",
-      "bytes": 11284,
-      "sha256": "8647408928b0a5697e115352250724bcbe8284f1c530b072524d56bcacf5f7bc",
+      "bytes": 11444,
+      "sha256": "a54d315a5c2e32e163448d9511f2d4f60c4b23087e16bc50a564dc8b0815ff79",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx",
       "versions": [
         {
-          "version": "0.2.0",
+          "version": "0.2.1",
           "date": "",
-          "changelog": "Album Artists 0.2.0 built for RevisionOS API 1.79.",
-          "api": "1.79",
+          "changelog": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
+          "api": "1.80",
           "file": "Extensions/album-artists.rvx",
-          "bytes": 11284,
-          "sha256": "8647408928b0a5697e115352250724bcbe8284f1c530b072524d56bcacf5f7bc",
+          "bytes": 11444,
+          "sha256": "a54d315a5c2e32e163448d9511f2d4f60c4b23087e16bc50a564dc8b0815ff79",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx"
         }
       ]
@@ -175,7 +175,7 @@
       "id": "ambient-art",
       "name": "Ambient Art",
       "type": "customization",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -186,20 +186,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Dynamic album-art ambient background glow behind Cover Flow and Now Playing in Light and Dark mode.",
-      "changelog": "Ambient Art 0.1.0 built for RevisionOS API 1.78.",
+      "changelog": "Ambient Art 0.1.1 built for RevisionOS API 1.78.",
       "file": "Extensions/ambient-art.rvx",
-      "bytes": 5100,
-      "sha256": "5e757bb4410fef2a07eb92a0f52a03baece62efea38c925972a11ca321545e95",
+      "bytes": 6840,
+      "sha256": "69fd04d7c66e9dc773b757a759eed10ddf6002f25e389134238406ee5f2ad2d7",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/ambient-art.rvx",
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "date": "",
-          "changelog": "Ambient Art 0.1.0 built for RevisionOS API 1.78.",
+          "changelog": "Ambient Art 0.1.1 built for RevisionOS API 1.78.",
           "api": "1.78",
           "file": "Extensions/ambient-art.rvx",
-          "bytes": 5100,
-          "sha256": "5e757bb4410fef2a07eb92a0f52a03baece62efea38c925972a11ca321545e95",
+          "bytes": 6840,
+          "sha256": "69fd04d7c66e9dc773b757a759eed10ddf6002f25e389134238406ee5f2ad2d7",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/ambient-art.rvx"
         }
       ]
@@ -208,7 +208,7 @@
       "id": "appearance",
       "name": "Appearance",
       "type": "customization",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "0xAu",
       "note": "Adapted from RevolaOS and RepriseOS",
       "stability": "alpha",
@@ -219,20 +219,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Dark Mode, Accent Color and themes that recolour the screens and replace the artwork.",
-      "changelog": "Appearance 0.2.2 built for RevisionOS API 1.47.",
+      "changelog": "Appearance 0.2.3 built for RevisionOS API 1.47.",
       "file": "Extensions/appearance.rvx",
-      "bytes": 128708,
-      "sha256": "9e8e9abc7d358fc437e059dc23f7ad15b5adecfa4a14e3caffceeab65385eace",
+      "bytes": 128788,
+      "sha256": "c1f18fe7da8fbe390081a1d4f1283b15da343a854b3d607bd871f808b1ce5b60",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx",
       "versions": [
         {
-          "version": "0.2.2",
+          "version": "0.2.3",
           "date": "",
-          "changelog": "Appearance 0.2.2 built for RevisionOS API 1.47.",
+          "changelog": "Appearance 0.2.3 built for RevisionOS API 1.47.",
           "api": "1.47",
           "file": "Extensions/appearance.rvx",
-          "bytes": 128708,
-          "sha256": "9e8e9abc7d358fc437e059dc23f7ad15b5adecfa4a14e3caffceeab65385eace",
+          "bytes": 128788,
+          "sha256": "c1f18fe7da8fbe390081a1d4f1283b15da343a854b3d607bd871f808b1ce5b60",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx"
         }
       ]
@@ -241,7 +241,7 @@
       "id": "battery-percentage",
       "name": "Battery Percentage",
       "type": "customization",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -252,20 +252,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Shows live battery percentage in the status bar with four selectable modes under Settings > Display & Theme > Battery Percentage: Off, Near Battery, Inside Battery, and Only Percentage.",
-      "changelog": "Battery Percentage 0.1.5 built for RevisionOS API 1.74.",
+      "changelog": "Battery Percentage 0.1.6 built for RevisionOS API 1.74.",
       "file": "Extensions/battery-percentage.rvx",
-      "bytes": 4464,
-      "sha256": "7acd98ffdf6ffc85ccb6e8e62d2a26bf6d05f4da83ea05503933b2b3d2f04bcb",
+      "bytes": 6152,
+      "sha256": "432391ecf38fdd8fcc1025040bf90ec1811e39a42ebb9b3233d8c15c3e05b0c2",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/battery-percentage.rvx",
       "versions": [
         {
-          "version": "0.1.5",
+          "version": "0.1.6",
           "date": "",
-          "changelog": "Battery Percentage 0.1.5 built for RevisionOS API 1.74.",
+          "changelog": "Battery Percentage 0.1.6 built for RevisionOS API 1.74.",
           "api": "1.74",
           "file": "Extensions/battery-percentage.rvx",
-          "bytes": 4464,
-          "sha256": "7acd98ffdf6ffc85ccb6e8e62d2a26bf6d05f4da83ea05503933b2b3d2f04bcb",
+          "bytes": 6152,
+          "sha256": "432391ecf38fdd8fcc1025040bf90ec1811e39a42ebb9b3233d8c15c3e05b0c2",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/battery-percentage.rvx"
         }
       ]
@@ -373,32 +373,65 @@
       "id": "clicker-modes",
       "name": "Clicker Modes",
       "type": "audio",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "RevolaOS",
       "note": "Adapted from RepriseOS",
       "stability": "beta",
       "models": [
         "classic7g"
       ],
-      "api": "1.28",
+      "api": "1.42",
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Choose where the click wheel sound plays: the iPod's speaker, headphones, both or off.",
-      "changelog": "Clicker Modes 0.1.0 built for RevisionOS API 1.28.",
+      "changelog": "Clicker Modes 0.1.1 built for RevisionOS API 1.42.",
       "file": "Extensions/clicker-modes.rvx",
-      "bytes": 996,
-      "sha256": "2297f9e609ee9b742b123afcb93eba1013e9a3705b6002b25c387ec77c67bcbb",
+      "bytes": 1360,
+      "sha256": "3c0c014fe1e7f3951680b0ceb92f8cd02e68eda30028d206529a19466414d10a",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/clicker-modes.rvx",
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "date": "",
-          "changelog": "Clicker Modes 0.1.0 built for RevisionOS API 1.28.",
-          "api": "1.28",
+          "changelog": "Clicker Modes 0.1.1 built for RevisionOS API 1.42.",
+          "api": "1.42",
           "file": "Extensions/clicker-modes.rvx",
-          "bytes": 996,
-          "sha256": "2297f9e609ee9b742b123afcb93eba1013e9a3705b6002b25c387ec77c67bcbb",
+          "bytes": 1360,
+          "sha256": "3c0c014fe1e7f3951680b0ceb92f8cd02e68eda30028d206529a19466414d10a",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/clicker-modes.rvx"
+        }
+      ]
+    },
+    {
+      "id": "codec",
+      "name": "Codec",
+      "type": "audio",
+      "version": "0.2.0",
+      "author": "0xAu",
+      "note": "Adapted from RepriseOS (morgenman PR #110, x17 SM1 by Emmanuel Peralta)",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Shared hardware-assisted audio codec runtime (SM1 MeCCA mode 3) required by Opus, Vorbis, WavPack, and Hi-Res WAV/AIFF; requires core API 1.80.",
+      "changelog": "Codec 0.2.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/codec.rvx",
+      "bytes": 41920,
+      "sha256": "baf52a4b486f9910b7267e00d447c00f56018a333d2a2bcaaa9917e8fb736526",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/codec.rvx",
+      "versions": [
+        {
+          "version": "0.2.0",
+          "date": "",
+          "changelog": "Codec 0.2.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/codec.rvx",
+          "bytes": 41920,
+          "sha256": "baf52a4b486f9910b7267e00d447c00f56018a333d2a2bcaaa9917e8fb736526",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/codec.rvx"
         }
       ]
     },
@@ -439,7 +472,7 @@
       "id": "cover-grid",
       "name": "Cover Grid",
       "type": "customization",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "author": "0xAu",
       "note": "Ported from RevolaOS",
       "stability": "beta",
@@ -450,20 +483,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Browse albums as a grid of covers next to Cover Flow, with an album track popup modal.",
-      "changelog": "Cover Grid 0.3.0 built for RevisionOS API 1.59.",
+      "changelog": "Cover Grid 0.3.1 built for RevisionOS API 1.59.",
       "file": "Extensions/cover-grid.rvx",
-      "bytes": 11836,
-      "sha256": "031a3606d8cc406c06a23bac6e9a64dcbdd5d66dbd42671b3e60eeee1b528d63",
+      "bytes": 14188,
+      "sha256": "f9289c6b6d3106ea21099e0036dd8050b678add8500aca41c864a88b51bba9e6",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/cover-grid.rvx",
       "versions": [
         {
-          "version": "0.3.0",
+          "version": "0.3.1",
           "date": "",
-          "changelog": "Cover Grid 0.3.0 built for RevisionOS API 1.59.",
+          "changelog": "Cover Grid 0.3.1 built for RevisionOS API 1.59.",
           "api": "1.59",
           "file": "Extensions/cover-grid.rvx",
-          "bytes": 11836,
-          "sha256": "031a3606d8cc406c06a23bac6e9a64dcbdd5d66dbd42671b3e60eeee1b528d63",
+          "bytes": 14188,
+          "sha256": "f9289c6b6d3106ea21099e0036dd8050b678add8500aca41c864a88b51bba9e6",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/cover-grid.rvx"
         }
       ]
@@ -637,7 +670,7 @@
       "id": "flac",
       "name": "FLAC Playback",
       "type": "audio",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "Decoder adapted from Rockbox libffmpegFLAC",
       "stability": "beta",
@@ -648,20 +681,20 @@
       "default_enabled": false,
       "requires_custom_core": true,
       "description": "Native lossless FLAC playback up to 24-bit/192 kHz using Rockbox libffmpegFLAC, 2x/4x FIR decimation, and selectable noise-shaped or flat TPDF 24-bit dithering; requires RevisionOS core API 1.75 revision.bin.",
-      "changelog": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
+      "changelog": "FLAC Playback 0.1.1 built for RevisionOS API 1.75.",
       "file": "Extensions/flac.rvx",
-      "bytes": 20944,
-      "sha256": "3c3c69049ff937c21fe5420b6e46c9715f425500bbc54efd5ef7b0684b4faf85",
+      "bytes": 24296,
+      "sha256": "8c1ddc0a8def4458584afe7d5180ed80e1b91cfa09edcf0ed43f14756b2f1510",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx",
       "versions": [
         {
-          "version": "0.1.0",
-          "date": "2026-11-30",
-          "changelog": "Initial native FLAC playback release using Rockbox libffmpegFLAC, 2x/4x FIR decimation above 48 kHz, selectable noise-shaped or flat TPDF 24-bit dithering, and SEEKTABLE/bisection seeking.",
+          "version": "0.1.1",
+          "date": "",
+          "changelog": "FLAC Playback 0.1.1 built for RevisionOS API 1.75.",
           "api": "1.75",
           "file": "Extensions/flac.rvx",
-          "bytes": 20944,
-          "sha256": "3c3c69049ff937c21fe5420b6e46c9715f425500bbc54efd5ef7b0684b4faf85",
+          "bytes": 24296,
+          "sha256": "8c1ddc0a8def4458584afe7d5180ed80e1b91cfa09edcf0ed43f14756b2f1510",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx"
         }
       ]
@@ -670,7 +703,7 @@
       "id": "flat-cover",
       "name": "Flat Album Cover",
       "type": "customization",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -681,20 +714,20 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Display Now Playing album art flat and straight without 3D tilt or reflection, with an On/Off toggle in Display & Theme.",
-      "changelog": "Flat Album Cover 0.1.1 built for RevisionOS API 1.74.",
+      "changelog": "Flat Album Cover 0.1.2 built for RevisionOS API 1.74.",
       "file": "Extensions/flat-cover.rvx",
-      "bytes": 1160,
-      "sha256": "7e5dc31ac32f5b1ada34b6b617c8990adb62f90915fee6687b0acd8c13d8ca6e",
+      "bytes": 3244,
+      "sha256": "011caecafabe446e0b5af0b405a546ac1478feb160b30690f21015e665c17d53",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flat-cover.rvx",
       "versions": [
         {
-          "version": "0.1.1",
+          "version": "0.1.2",
           "date": "",
-          "changelog": "Flat Album Cover 0.1.1 built for RevisionOS API 1.74.",
+          "changelog": "Flat Album Cover 0.1.2 built for RevisionOS API 1.74.",
           "api": "1.74",
           "file": "Extensions/flat-cover.rvx",
-          "bytes": 1160,
-          "sha256": "7e5dc31ac32f5b1ada34b6b617c8990adb62f90915fee6687b0acd8c13d8ca6e",
+          "bytes": 3244,
+          "sha256": "011caecafabe446e0b5af0b405a546ac1478feb160b30690f21015e665c17d53",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flat-cover.rvx"
         }
       ]
@@ -703,7 +736,7 @@
       "id": "foldersync",
       "name": "Folder Sync",
       "type": "media",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "author": "0xAu",
       "note": "Adapted from IpodOS-Research",
       "stability": "beta",
@@ -713,22 +746,55 @@
       "api": "1.76",
       "default_enabled": false,
       "requires_custom_core": true,
-      "description": "On-device drag-and-drop sync for FLAC, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music and .m3u playlists under /Playlists, with 255-byte long paths, FAT32 Unicode LFN fix, and cached RGB565 album art; requires RevisionOS core API 1.76 revision.bin.",
-      "changelog": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
+      "description": "On-device drag-and-drop sync for FLAC, Opus, Ogg Vorbis, WavPack, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music and .m3u playlists under /Playlists, with 255-byte long paths, FAT32 Unicode LFN fix, and cached RGB565 album art; requires RevisionOS core API 1.76+.",
+      "changelog": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
       "file": "Extensions/foldersync.rvx",
-      "bytes": 115820,
-      "sha256": "2a88de46c2dc1ce95964bad39f8d5c11f1bb27c62030bae3d5da16df847602d2",
+      "bytes": 120636,
+      "sha256": "53bbe650f74878a4667a0062b4d35f15ecd405ec4ae1c217826fb48ff9a62869",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx",
       "versions": [
         {
-          "version": "0.1.1",
-          "date": "2026-12-01",
-          "changelog": "Streamed iTunesDB signing and writing directly to disk (eliminating the full output RAM copy), reclaimed temporary scan/tag/playlist scratch buffers, expanded the scratch ladder up to 16 MiB in 1 MiB steps, and moved covers.db updates before Apple's library load so large 5,000+ track libraries sync cleanly.",
+          "version": "0.1.2",
+          "date": "",
+          "changelog": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
           "api": "1.76",
           "file": "Extensions/foldersync.rvx",
-          "bytes": 115820,
-          "sha256": "2a88de46c2dc1ce95964bad39f8d5c11f1bb27c62030bae3d5da16df847602d2",
+          "bytes": 120636,
+          "sha256": "53bbe650f74878a4667a0062b4d35f15ecd405ec4ae1c217826fb48ff9a62869",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx"
+        }
+      ]
+    },
+    {
+      "id": "hires-wav",
+      "name": "Hi-Res WAV/AIFF",
+      "type": "audio",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Adapted from RepriseOS (morgenman PR #110)",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Plays 24/32-bit, floating-point, and hi-res (up to 96 kHz) WAV, AIFF, and AIFF-C files via the Codec library; requires Codec and core API 1.80.",
+      "changelog": "Hi-Res WAV/AIFF 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/hires-wav.rvx",
+      "bytes": 8040,
+      "sha256": "eaeccdf2ef6b58309467a6929b138fcaa9cd6a11b33d5b8ade1284ab50f24586",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hires-wav.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Hi-Res WAV/AIFF 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/hires-wav.rvx",
+          "bytes": 8040,
+          "sha256": "eaeccdf2ef6b58309467a6929b138fcaa9cd6a11b33d5b8ade1284ab50f24586",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hires-wav.rvx"
         }
       ]
     },
@@ -835,7 +901,7 @@
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
@@ -845,22 +911,55 @@
       "api": "1.77",
       "default_enabled": true,
       "requires_custom_core": true,
-      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Tested and working on MIB3, UConnect 4, and 2023 Honda CR-V; testing in progress on Subaru, Alpine, Suzuki, and Mercedes-Benz systems.",
-      "changelog": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
+      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz / 48 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Verified working on VW MIB3, UConnect 4, 2023 Honda CR-V Hybrid, 2026 Subaru Crosstrek, 2023 Toyota GR86, and Mazda MX-30.",
+      "changelog": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 57028,
-      "sha256": "3325d9e64eac1c5dff55dce9e38eed16c7990fb7350f1762e49337c641e38841",
+      "bytes": 57148,
+      "sha256": "bb66df8ff337450ba076fbef2d186bed832eb846a4d464178c71af2baf010a5e",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
         {
-          "version": "1.3.3",
+          "version": "1.3.4",
           "date": "",
-          "changelog": "Car Audio 1.3.3 built for RevisionOS API 1.77.",
+          "changelog": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
           "api": "1.77",
           "file": "Extensions/iap2.rvx",
-          "bytes": 57028,
-          "sha256": "3325d9e64eac1c5dff55dce9e38eed16c7990fb7350f1762e49337c641e38841",
+          "bytes": 57148,
+          "sha256": "bb66df8ff337450ba076fbef2d186bed832eb846a4d464178c71af2baf010a5e",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
+        }
+      ]
+    },
+    {
+      "id": "listening-stats",
+      "name": "Listening Stats",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Logs plays to Last.fm / ListenBrainz /.scrobbler.log with configurable Count Play At threshold and shows on-device Year in Review (Wrapped), Top Songs, Top Artists, Top Albums, and Recent Plays under Music.",
+      "changelog": "Listening Stats 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/listening-stats.rvx",
+      "bytes": 12924,
+      "sha256": "232f76aaea2ce04fb850d569f6d1f676d8f304d3cfb8dc2a3677fa8c1e5e053e",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/listening-stats.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Listening Stats 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/listening-stats.rvx",
+          "bytes": 12924,
+          "sha256": "232f76aaea2ce04fb850d569f6d1f676d8f304d3cfb8dc2a3677fa8c1e5e053e",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/listening-stats.rvx"
         }
       ]
     },
@@ -964,6 +1063,39 @@
       ]
     },
     {
+      "id": "opus",
+      "name": "Opus",
+      "type": "audio",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Ported from Rockbox libopus and RepriseOS",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Native Ogg Opus playback via Rockbox libopus and the Codec library; requires Codec (codec.rvx) and RevisionOS core API 1.80.",
+      "changelog": "Opus 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/opus.rvx",
+      "bytes": 111944,
+      "sha256": "51a3908c6c85b9fc193298ad04b6e9803e16698716ae9ef8f4d1c1fb53196f01",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/opus.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Opus 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/opus.rvx",
+          "bytes": 111944,
+          "sha256": "51a3908c6c85b9fc193298ad04b6e9803e16698716ae9ef8f4d1c1fb53196f01",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/opus.rvx"
+        }
+      ]
+    },
+    {
       "id": "playback-queue",
       "name": "Playback Queue",
       "type": "media",
@@ -1030,6 +1162,39 @@
       ]
     },
     {
+      "id": "recently-added",
+      "name": "Recently Added",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Adds Music > Recently Added sorted newest first across iTunes, Revision Manager, and Folder Sync libraries with configurable track limit.",
+      "changelog": "Recently Added 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/recently-added.rvx",
+      "bytes": 5472,
+      "sha256": "d8f5d6b8607dd99c0bfa4963d8206a07b2dd8cee848b9469ef573091da4ad131",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/recently-added.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Recently Added 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/recently-added.rvx",
+          "bytes": 5472,
+          "sha256": "d8f5d6b8607dd99c0bfa4963d8206a07b2dd8cee848b9469ef573091da4ad131",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/recently-added.rvx"
+        }
+      ]
+    },
+    {
       "id": "silent-remote-volume",
       "name": "Silent Remote Volume",
       "type": "utility",
@@ -1066,7 +1231,7 @@
       "id": "split-artists",
       "name": "Split Artists",
       "type": "media",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -1077,21 +1242,54 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Split multi-artist tracks across Music > Artists on ;, feat., ft., with, &, /, and optional delimiters.",
-      "changelog": "Split Artists 0.1.0 built for RevisionOS API 1.74.",
+      "changelog": "Split Artists 0.1.1 built for RevisionOS API 1.74.",
       "file": "Extensions/split-artists.rvx",
-      "bytes": 11184,
-      "sha256": "24ed627cbd3e85c863a1247c5872e5c0c74569db942f88b996ac52b3d384e545",
+      "bytes": 12988,
+      "sha256": "6de315be5fbd7a2d28fd9cbcba9e3a213e1b4afe0dfd0797ff085eac3967431a",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx",
+      "versions": [
+        {
+          "version": "0.1.1",
+          "date": "",
+          "changelog": "Split Artists 0.1.1 built for RevisionOS API 1.74.",
+          "api": "1.74",
+          "file": "Extensions/split-artists.rvx",
+          "bytes": 12988,
+          "sha256": "6de315be5fbd7a2d28fd9cbcba9e3a213e1b4afe0dfd0797ff085eac3967431a",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx"
+        }
+      ]
+    },
+    {
+      "id": "starred-songs",
+      "name": "Starred Songs",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.74",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Adds Music > Starred Songs showing rated tracks sorted 5 to 1 stars (alphabetical within each rating) with configurable minimum star filter.",
+      "changelog": "Starred Songs 0.1.0 built for RevisionOS API 1.74.",
+      "file": "Extensions/starred-songs.rvx",
+      "bytes": 4656,
+      "sha256": "951ab565d24c3127faebaab0e45b7145d2a354336de26ba11b25d9031bbe866c",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/starred-songs.rvx",
       "versions": [
         {
           "version": "0.1.0",
           "date": "",
-          "changelog": "Split Artists 0.1.0 built for RevisionOS API 1.74.",
+          "changelog": "Starred Songs 0.1.0 built for RevisionOS API 1.74.",
           "api": "1.74",
-          "file": "Extensions/split-artists.rvx",
-          "bytes": 11184,
-          "sha256": "24ed627cbd3e85c863a1247c5872e5c0c74569db942f88b996ac52b3d384e545",
-          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx"
+          "file": "Extensions/starred-songs.rvx",
+          "bytes": 4656,
+          "sha256": "951ab565d24c3127faebaab0e45b7145d2a354336de26ba11b25d9031bbe866c",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/starred-songs.rvx"
         }
       ]
     },
@@ -1125,6 +1323,105 @@
           "bytes": 6400,
           "sha256": "830370305f050d4b15141ba6cc70612206b4d7e0f2a3ad32bca6ec0edae24710",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/usb-debug.rvx"
+        }
+      ]
+    },
+    {
+      "id": "vorbis",
+      "name": "Vorbis",
+      "type": "audio",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Ported from Rockbox libtremor and RepriseOS",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Native Ogg Vorbis playback via Rockbox Tremor and the Codec library; requires Codec (codec.rvx) and RevisionOS core API 1.80.",
+      "changelog": "Vorbis 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/vorbis.rvx",
+      "bytes": 89728,
+      "sha256": "cd5ce40a1722703b2920be62477b22768613711359d4812c7e20b76560b590be",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/vorbis.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Vorbis 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/vorbis.rvx",
+          "bytes": 89728,
+          "sha256": "cd5ce40a1722703b2920be62477b22768613711359d4812c7e20b76560b590be",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/vorbis.rvx"
+        }
+      ]
+    },
+    {
+      "id": "wavpack",
+      "name": "WavPack",
+      "type": "audio",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "Ported from Rockbox libwavpack and RepriseOS",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.80",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Native WavPack lossless and hybrid playback via Rockbox libwavpack and the Codec library; requires Codec (codec.rvx) and core API 1.80.",
+      "changelog": "WavPack 0.1.0 built for RevisionOS API 1.80.",
+      "file": "Extensions/wavpack.rvx",
+      "bytes": 18072,
+      "sha256": "84b049eda99e2b31da3b30af7f71214c6d5129b02afc27b584f00ef7e36a7ba5",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/wavpack.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "WavPack 0.1.0 built for RevisionOS API 1.80.",
+          "api": "1.80",
+          "file": "Extensions/wavpack.rvx",
+          "bytes": 18072,
+          "sha256": "84b049eda99e2b31da3b30af7f71214c6d5129b02afc27b584f00ef7e36a7ba5",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/wavpack.rvx"
+        }
+      ]
+    },
+    {
+      "id": "years",
+      "name": "Years",
+      "type": "media",
+      "version": "0.1.0",
+      "author": "0xAu",
+      "note": "",
+      "stability": "beta",
+      "models": [
+        "classic7g"
+      ],
+      "api": "1.74",
+      "default_enabled": false,
+      "requires_custom_core": false,
+      "description": "Adds Music > Years grouping tracks by release year (newest first) with per-year counts and alphabetical song lists.",
+      "changelog": "Years 0.1.0 built for RevisionOS API 1.74.",
+      "file": "Extensions/years.rvx",
+      "bytes": 4064,
+      "sha256": "7ef4d5aebc1e76f4a0b54d5cb6586adc1bea869176a48673ac236b6cf8052fc5",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/years.rvx",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "",
+          "changelog": "Years 0.1.0 built for RevisionOS API 1.74.",
+          "api": "1.74",
+          "file": "Extensions/years.rvx",
+          "bytes": 4064,
+          "sha256": "7ef4d5aebc1e76f4a0b54d5cb6586adc1bea869176a48673ac236b6cf8052fc5",
+          "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/years.rvx"
         }
       ]
     }

@@ -15,6 +15,22 @@
 #include "rv_ui.h"
 
 static const struct rv_api *api;
+static rv_extension_handle self;
+static void *last_settings_model;
+
+static const uint32_t clicker_values[4] = {
+    Clicker_Off,
+    Clicker_Speaker,
+    Clicker_Headphones,
+    Clicker_Both,
+};
+
+static const char *const clicker_labels[4] = {
+    "Off",
+    "Speaker",
+    "Headphones",
+    "Both",
+};
 
 static void *method(void *object, uint32_t offset)
 {
@@ -49,26 +65,8 @@ static uint32_t on_action(uint32_t controller, uint32_t name, uint32_t argument,
         return api->hook_next(next, controller, name, argument, 0, 0, 0);
     if (argument == ActionSupportQuery)
         return 1;
-    uint32_t value;
-    switch (clicker_get(preferences)) {
-    case Clicker_Off:
-        value = Clicker_Speaker;
-        break;
-    case Clicker_Speaker:
-        value = Clicker_Headphones;
-        break;
-    case Clicker_Headphones:
-        value = Clicker_Both;
-        break;
-    default:
-        value = Clicker_Off;
-        break;
-    }
-    clicker_set(preferences, value);
-    void *model = *(void **)(controller + ScreenController_settings_model);
-    notify(model, SettingsProperty_ClickerValue);
-    notify(model, SettingsProperty_ClickerDescription);
-    notify(model, SettingsProperty_ClickerImage);
+    last_settings_model = *(void **)(controller + ScreenController_settings_model);
+    api->ui_push(self, "clicker-menu", NULL);
     return 1;
 }
 
@@ -110,6 +108,42 @@ static uint32_t on_property(uint32_t model, uint32_t type, uint32_t property, ui
     return 1;
 }
 
+static uint32_t clicker_rows(const struct rv_context *ctx)
+{
+    (void)ctx;
+    return 4u;
+}
+
+static const char *clicker_row(const struct rv_context *ctx, uint32_t index, const char **detail)
+{
+    (void)ctx;
+    void *preferences = PreferencesService_Get();
+    uint32_t cur = preferences ? clicker_get(preferences) : Clicker_Off;
+    *detail = (index < 4u && cur == clicker_values[index]) ? "Active" : "";
+    return index < 4u ? clicker_labels[index] : "";
+}
+
+static int clicker_select(const struct rv_context *ctx, uint32_t index)
+{
+    (void)ctx;
+    void *preferences = PreferencesService_Get();
+    if (!preferences || index >= 4u)
+        return 0;
+    clicker_set(preferences, clicker_values[index]);
+    if (last_settings_model) {
+        notify(last_settings_model, SettingsProperty_ClickerValue);
+        notify(last_settings_model, SettingsProperty_ClickerDescription);
+        notify(last_settings_model, SettingsProperty_ClickerImage);
+    }
+    api->ui_refresh(self, "clicker-menu");
+    return 0;
+}
+
+static const struct rv_screen screens[] = {
+    RV_SCREEN_DYNAMIC_LIST("clicker-menu", "Clicker", clicker_rows, clicker_row, clicker_select,
+                           .caption = "Click Wheel sound output"),
+};
+
 static const struct rv_hook hooks[] = {
     RV_HOOK_FILTER(RV_SITE_Settings_Action_slot, on_action),
     RV_HOOK_FILTER(RV_SITE_Settings_Property_slot, on_property),
@@ -118,11 +152,13 @@ static const struct rv_hook hooks[] = {
 static const struct rv_descriptor extension = {
     .size = sizeof extension,
     RV_HOOKS(hooks),
+    RV_SCREENS(screens),
 };
 
 const struct rv_descriptor *rv_module_entry(const struct rv_api *core, rv_extension_handle handle)
 {
-    (void)handle;
     api = core;
+    self = handle;
+    last_settings_model = NULL;
     return &extension;
 }

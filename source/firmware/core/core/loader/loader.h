@@ -95,6 +95,10 @@ void core_loader_setting_changed(struct rv_extension_record *record, uint16_t ke
 void core_loader_settings_reset(void);
 /* Live bytes of every loaded extension together. */
 uint32_t core_loader_total_bytes(void);
+/* Enabled count, installed .rvx file count, and total on-disk bytes under
+ * /Revision/Extensions. Uses no heap; intended for Settings > General > About. */
+void core_loader_disk_stats(uint32_t *enabled_out, uint32_t *installed_out,
+                            uint32_t *storage_bytes_out);
 
 /* One installed extension as Settings > Extensions lists it. */
 struct core_installed {

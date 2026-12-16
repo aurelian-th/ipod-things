@@ -36,6 +36,8 @@ typedef uint32_t flac_arg_t;
 
 void flac_reader_init(void);
 flac_arg_t flac_on_wav_parse(flac_arg_t obj, const void *next);
+void flac_stream_hint_record(int osr, int och, uint32_t dur_ms, int sr, int bps, int dec);
+int flac_stream_hint_lookup(int osr, int och, uint32_t dur_ms, int *sr, int *bps, int *dec);
 
 void flac_decoder_init(void);
 flac_arg_t flac_on_pcm_decoder_get(flac_arg_t desc, flac_arg_t codec_mgr, const void *next);

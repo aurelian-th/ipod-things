@@ -461,9 +461,17 @@ static const struct rv_setting settings[] = {
     RV_SETTING_CHOICE(KEY_MODE, "Battery Percentage", BAT_MODE_NEAR, mode_labels),
 };
 
+static const struct rv_screen screens[] = {
+    RV_SCREEN_CHOICE("battery-mode", "Battery Percentage", KEY_MODE, mode_labels,
+                     .caption = "Status bar battery readout",
+                     .bitmap = RV_BITMAP("settings-battery")),
+};
+
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BACKLIGHT,
-                  RV_ROW_SETTING("Battery Percentage", KEY_MODE)),
+                  RV_ROW_PUSH("Battery Percentage", "battery-mode"),
+                  .caption = "Status bar battery readout",
+                  .bitmap = RV_BITMAP("settings-battery")),
 };
 
 static const struct rv_hook hooks[] = {
@@ -509,6 +517,7 @@ static const struct rv_descriptor extension = {
     .size = sizeof extension,
     RV_HOOKS(hooks),
     RV_SETTINGS(settings),
+    RV_SCREENS(screens),
     .unload = on_unload,
     .setting_changed = on_setting,
     RV_ENTRIES(entries),
