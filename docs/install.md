@@ -48,6 +48,19 @@ Flashing Apple firmware 2.0.2 to 2.0.5 or RevisionOS onto a 6G will not enable i
 - **Syncing music from your computer (Revision Manager -> Music sync):** Connect your iPod in USB Disk Mode, open **Revision Manager -> Music sync**, drag and drop `.flac`, `.m4a`, `.mp3`, `.wav`, or `.aiff` files or album folders with cover art, and click **Sync to iPod** (enable **FLAC Playback** under **Settings > Utilities > Extensions** to play `.flac` tracks).
 - **Manual copy:** Copy `.rvx` files from `Extensions/` into `/Revision/Extensions/`, `.eapp` folders from `Games/` and `Apps/` into `/Revision/Games/` and `/Revision/Apps/`, and `.lrc` lyrics files into `/Lyrics/` on the drive root, then safely eject.
 
+## Troubleshooting macOS DFU detection (Finder error 1675)
+
+On macOS, Finder's background `AMPDevicesAgent` daemon can grab an iPod within 2 seconds of entering BootROM DFU (`05ac:1223`) and push Apple's WTF recovery stage (`05ac:1245`), causing Finder to prompt for a restore (error `1675`) and Revision Manager to report that the iPod disconnected or left DFU mode.
+
+To prevent Finder from hijacking DFU mode while installing:
+
+1. Open **Terminal** and run:
+   ```bash
+   while true; do killall AMPDevicesAgent 2>/dev/null; sleep 0.2; done
+   ```
+2. Leave that Terminal window running, enter DFU mode on the iPod (`Menu + Select` until it reboots to a black screen), and click **Continue** in Revision Manager.
+3. Once **Device Checks** start, press `Ctrl+C` in Terminal.
+
 ## Advanced: manual CLI assembly
 
 If you prefer building and assembling `revision.bin` or `loader.bin` from the command line without the desktop installer, see [Firmware/README.md](../Firmware/README.md) and [source/README.md](../source/README.md).
