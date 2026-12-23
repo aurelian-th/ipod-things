@@ -93,6 +93,34 @@ pub struct Catalog {
     pub apps: Vec<BundleItem>,
     #[serde(default)]
     pub sources: Vec<RepoSourceStatus>,
+    #[serde(default)]
+    pub themes: Vec<ThemeItem>,
+    #[serde(default)]
+    pub apple_game_previews: Vec<AppleGamePreview>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppleGamePreview {
+    pub guid: String,
+    pub name: String,
+    pub screenshots: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeItem {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub version: String,
+    pub appearances: Vec<String>,
+    pub description: String,
+    pub preview_colors: BTreeMap<String, BTreeMap<String, String>>,
+    pub file: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub url: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -220,6 +248,8 @@ pub struct BundleItem {
     pub files: Vec<BundleFile>,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default)]
+    pub screenshots: Vec<String>,
     #[serde(default)]
     pub versions: Vec<BundleVersion>,
     #[serde(default)]
@@ -411,6 +441,14 @@ pub fn validate_catalog_integrity(catalog: &Catalog) -> Result<(), CatalogError>
                 )));
             }
         }
+        for shot in &bundle.screenshots {
+            if !shot.trim().starts_with("https://") {
+                return Err(CatalogError::InvalidCatalog(format!(
+                    "Bundle '{}' screenshot URL must use HTTPS",
+                    bundle.id
+                )));
+            }
+        }
         for file in &bundle.files {
             if !file.url.starts_with("https://") {
                 return Err(CatalogError::InvalidCatalog(format!(
@@ -442,6 +480,21 @@ pub fn validate_catalog_integrity(catalog: &Catalog) -> Result<(), CatalogError>
             }
         }
     }
+    for preview in &catalog.apple_game_previews {
+        if preview.guid.trim().is_empty() {
+            return Err(CatalogError::InvalidCatalog(
+                "Apple game preview must have a non-empty guid".into(),
+            ));
+        }
+        for shot in &preview.screenshots {
+            if !shot.trim().starts_with("https://") {
+                return Err(CatalogError::InvalidCatalog(format!(
+                    "Apple game preview '{}' screenshot URL must use HTTPS",
+                    preview.guid
+                )));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -467,8 +520,14 @@ pub fn merge_catalogs(
 
     let core_api = primary.firmware.api.clone();
     let mut ext_ids: HashSet<String> = primary.extensions.iter().map(|e| e.id.clone()).collect();
+    let mut theme_ids: HashSet<String> = primary.themes.iter().map(|t| t.id.clone()).collect();
     let mut game_ids: HashSet<String> = primary.games.iter().map(|g| g.id.clone()).collect();
     let mut app_ids: HashSet<String> = primary.apps.iter().map(|a| a.id.clone()).collect();
+    let mut apple_preview_guids: HashSet<String> = primary
+        .apple_game_previews
+        .iter()
+        .map(|p| p.guid.to_ascii_uppercase())
+        .collect();
 
     let mut statuses = vec![RepoSourceStatus {
         repo: primary.repo.clone(),
@@ -553,6 +612,13 @@ pub fn merge_catalogs(
                     }
                     source_extensions.push(ext);
                 }
+                for theme in extra.themes {
+                    if theme_ids.insert(theme.id.clone()) {
+                        primary.themes.push(theme);
+                    } else {
+                        skipped_duplicates += 1;
+                    }
+                }
                 for mut game in extra.games {
                     game.source_repo = Some(repo_label.clone());
                     game.source_url = Some(url.clone());
@@ -574,6 +640,11 @@ pub fn merge_catalogs(
                         skipped_duplicates += 1;
                     }
                     source_apps.push(app);
+                }
+                for preview in extra.apple_game_previews {
+                    if apple_preview_guids.insert(preview.guid.to_ascii_uppercase()) {
+                        primary.apple_game_previews.push(preview);
+                    }
                 }
                 statuses.push(RepoSourceStatus {
                     repo: repo_label,
@@ -683,6 +754,26 @@ pub fn fetch_merged_catalog(
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn theme_catalogs_support_missing_fields_and_keep_primary_ids() {
+        let mut primary = parse_catalog(br#"{"schema":1,"repo":"primary"}"#).unwrap();
+        assert!(primary.themes.is_empty());
+        primary.themes.push(ThemeItem {
+            id: "flat".into(),
+            name: "Flat".into(),
+            ..Default::default()
+        });
+        let extra = parse_catalog(br##"{"schema":1,"repo":"extra","themes":[
+            {"id":"flat"},
+            {"id":"custom","preview_colors":{"light":{"text":"#001122"}}}
+        ]}"##).unwrap();
+        let merged = merge_catalogs(primary, vec![("https://example.org/catalog.json".into(), Ok(extra))]);
+        assert_eq!(merged.themes.len(), 2);
+        assert_eq!(merged.themes[0].name, "Flat");
+        assert_eq!(merged.themes[1].preview_colors["light"]["text"], "#001122");
+        assert_eq!(merged.sources[1].skipped_duplicates, 1);
+    }
 
     #[test]
     fn parses_synthetic_and_optional_real_catalog() {
@@ -915,6 +1006,102 @@ mod tests {
         assert_eq!(merged.sources[1].skipped_duplicates, 1);
         assert_eq!(merged.sources[1].skipped_incompatible, 1);
         assert!(!merged.sources[2].ok);
+    }
+
+    #[test]
+    fn bundle_screenshots_and_apple_game_previews_validate_and_merge() {
+        let sha_good = "c".repeat(64);
+        let mk_game = |id: &str, name: &str, shots: Vec<&str>| BundleItem {
+            id: id.into(),
+            folder: id.into(),
+            kind: "game".into(),
+            name: name.into(),
+            version: "1.0.0".into(),
+            author: "Author".into(),
+            note: String::new(),
+            description: "Game".into(),
+            changelog: String::new(),
+            total_bytes: 16,
+            files: vec![BundleFile {
+                name: "Manifest.plist".into(),
+                path: format!("Games/{id}/Manifest.plist"),
+                bytes: 16,
+                sha256: sha_good.clone(),
+                url: format!("https://example.com/Games/{id}/Manifest.plist"),
+            }],
+            icon: None,
+            screenshots: shots.into_iter().map(String::from).collect(),
+            versions: vec![],
+            source_repo: None,
+            source_url: None,
+        };
+
+        let mut primary = parse_catalog(br#"{"schema":1,"repo":"primary/repo"}"#).unwrap();
+        assert!(primary.apple_game_previews.is_empty());
+        primary.games.push(mk_game(
+            "doodlejump",
+            "Doodle Jump",
+            vec!["https://example.com/Games/DoodleJump/Screenshots/01.png"],
+        ));
+        primary.apple_game_previews.push(AppleGamePreview {
+            guid: "1D000".into(),
+            name: "Vortex".into(),
+            screenshots: vec!["https://example.com/AppleGamePreviews/1D000/01.png".into()],
+        });
+        validate_catalog_integrity(&primary).unwrap();
+
+        let mut bad_bundle_shot = primary.clone();
+        bad_bundle_shot.games[0]
+            .screenshots
+            .push("http://insecure.example/02.png".into());
+        assert!(validate_catalog_integrity(&bad_bundle_shot).is_err());
+
+        let mut bad_preview_shot = primary.clone();
+        bad_preview_shot.apple_game_previews[0]
+            .screenshots
+            .push("http://insecure.example/vortex.jpg".into());
+        assert!(validate_catalog_integrity(&bad_preview_shot).is_err());
+
+        let mut bad_preview_guid = primary.clone();
+        bad_preview_guid.apple_game_previews[0].guid = "  ".into();
+        assert!(validate_catalog_integrity(&bad_preview_guid).is_err());
+
+        let mut extra = parse_catalog(br#"{"schema":1,"repo":"extra/repo"}"#).unwrap();
+        extra.games.push(mk_game(
+            "doodlejump",
+            "Doodle Jump Fork",
+            vec!["https://example.com/extra/doodle/01.jpg"],
+        ));
+        extra.apple_game_previews.push(AppleGamePreview {
+            guid: "1d000".into(),
+            name: "Vortex Duplicate".into(),
+            screenshots: vec!["https://example.com/extra/1d000/01.png".into()],
+        });
+        extra.apple_game_previews.push(AppleGamePreview {
+            guid: "2A000".into(),
+            name: "Peggle".into(),
+            screenshots: vec!["https://example.com/extra/2A000/01.jpeg".into()],
+        });
+
+        let merged = merge_catalogs(
+            primary,
+            vec![("https://example.com/extra/catalog.json".into(), Ok(extra))],
+        );
+
+        // Primary game kept; duplicate source game preserved in source_games.
+        assert_eq!(merged.games.len(), 1);
+        assert_eq!(merged.games[0].name, "Doodle Jump");
+        assert_eq!(merged.sources[1].games.len(), 1);
+        assert_eq!(merged.sources[1].games[0].name, "Doodle Jump Fork");
+        assert_eq!(merged.sources[1].skipped_duplicates, 1);
+
+        // Apple game previews merged by GUID (case-insensitive), never added to games.
+        assert_eq!(merged.apple_game_previews.len(), 2);
+        assert_eq!(merged.apple_game_previews[0].guid, "1D000");
+        assert_eq!(merged.apple_game_previews[0].name, "Vortex");
+        assert_eq!(merged.apple_game_previews[1].guid, "2A000");
+        assert_eq!(merged.apple_game_previews[1].name, "Peggle");
+        assert!(!merged.games.iter().any(|g| g.id == "1D000" || g.id == "2A000"));
     }
 }
 

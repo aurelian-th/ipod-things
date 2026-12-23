@@ -8,9 +8,12 @@ interface IMainScreenProps {
   onInstall: () => void;
   onMigrate: () => void;
   onStore: () => void;
+  onThemes?: () => void;
   onMusicSync?: () => void;
+  onGames: () => void;
   onUninstall: () => void;
   installDisabled?: boolean;
+  showExperimental?: boolean;
   updates: React.ReactNode;
 }
 
@@ -18,9 +21,12 @@ const MainScreen: React.FC<IMainScreenProps> = ({
   onInstall,
   onMigrate,
   onStore,
+  onThemes,
   onMusicSync,
+  onGames,
   onUninstall,
   installDisabled,
+  showExperimental,
   updates,
 }) => {
   const { headingRef } = useHeadingFocus();
@@ -48,12 +54,6 @@ const MainScreen: React.FC<IMainScreenProps> = ({
           disabled={installDisabled}
         />
         <ChoiceButton
-          title="Music sync"
-          description="Drag and drop FLAC and audio files, update iTunesDB and cover art thumbnails without iTunes."
-          onClick={onMusicSync ?? (() => {})}
-          disabled={installDisabled || !onMusicSync}
-        />
-        <ChoiceButton
           title="Migrate from RepriseOS or RevolaOS"
           description="Detect existing RepriseOS or RevolaOS installs, move files to /Revision/, and import selections."
           onClick={onMigrate}
@@ -61,16 +61,39 @@ const MainScreen: React.FC<IMainScreenProps> = ({
         />
         <ChoiceButton
           title="Store and updates"
-          description="Fetch GitHub catalog updates, see what is new, and install or remove extensions and homebrew."
+          description="Fetch GitHub catalog updates, update RevisionOS software, and install extensions and games."
           onClick={onStore}
           disabled={installDisabled}
         />
         <ChoiceButton
+          title="Music sync"
+          description="Drag and drop FLAC, Opus, Vorbis, WavPack, ALAC, MP3, and cover art without iTunes."
+          onClick={onMusicSync ?? (() => {})}
+          disabled={installDisabled || !onMusicSync}
+        />
+        <ChoiceButton
           title="Uninstall or restore"
+          className="sm:col-span-2"
           description="Remove RevisionOS files in Disk Mode, view NOR backups, or restore stock Apple firmware."
           onClick={onUninstall}
           disabled={installDisabled}
         />
+        {showExperimental && (
+          <>
+            <ChoiceButton
+              title="Games (In the works)"
+              description="In the works. Browse Click Wheel games, import local .ipg files, or manage homebrew."
+              onClick={onGames}
+              disabled={installDisabled}
+            />
+            <ChoiceButton
+              title="Themes and Theme Maker (In the works)"
+              description="In the works. Install themes or design and pack custom .rvt themes with live preview."
+              onClick={onThemes ?? (() => {})}
+              disabled={installDisabled || !onThemes}
+            />
+          </>
+        )}
       </InstallerScreen.Actions>
       <div className="installer-well mx-auto mt-6 max-w-135 space-y-2 rounded-lg p-4 text-left text-[12px] leading-5 text-body">
         <p>

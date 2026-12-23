@@ -301,6 +301,7 @@ pub async fn scan_ipod_drive(root: String) -> Result<IpodScan, String> {
 #[tauri::command]
 pub async fn eject_ipod_drive(root: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         core_eject_drive(Path::new(&root)).map_err(|e| e.to_string())
     })
     .await
@@ -339,6 +340,7 @@ pub async fn apply_store_changes(
     let url = catalog_url.unwrap_or_else(|| DEFAULT_CATALOG_URL.to_string());
     let extras = extra_catalog_urls.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         let _ = on_event.send(ProgressEvent {
             step: "catalog".into(),
             detail: "Fetching catalog from GitHub".into(),
@@ -444,6 +446,7 @@ pub async fn disk_mode_upgrade_firmware(
     cancel.store(false, Ordering::Release);
     let url = catalog_url.unwrap_or_else(|| DEFAULT_CATALOG_URL.to_string());
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         const TOTAL: u64 = 5;
         let emit = |step: &str, detail: &str, completed: u64| {
             let _ = on_event.send(ProgressEvent {
@@ -554,6 +557,7 @@ pub async fn import_decrypted_osos(
 #[tauri::command]
 pub async fn disk_mode_uninstall(root: String, keep_user_data: bool) -> Result<UninstallReport, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         core_uninstall(Path::new(&root), keep_user_data).map_err(|e| e.to_string())
     })
     .await
@@ -575,6 +579,7 @@ pub async fn migrate_ipod_drive(
     let url = catalog_url.unwrap_or_else(|| DEFAULT_CATALOG_URL.to_string());
     let extras = extra_catalog_urls.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         let _ = on_event.send(ProgressEvent {
             step: "catalog".into(),
             detail: "Fetching catalog from GitHub".into(),
@@ -584,24 +589,17 @@ pub async fn migrate_ipod_drive(
         let catalog = fetch_merged_catalog(&url, &extras).map_err(|e| e.to_string())?;
         let client = build_http_client()?;
         let revola_bin = if options.upgrade_firmware {
-            if let Ok((fw_json, fw_data)) = fetch_firmware_recipe(&catalog) {
-                if let Ok(osos_bytes) = load_or_reconstruct_osos(&app, Some(Path::new(&root)), &fw_json)
-                {
-                    let _ = on_event.send(ProgressEvent {
-                        step: "assemble".into(),
-                        detail: "Assembling RevisionOS core from Apple 2.0.5 firmware".into(),
-                        completed: 1,
-                        total: 5,
-                    });
-                    let mut inputs = BTreeMap::new();
-                    inputs.insert("osos".to_string(), osos_bytes.as_slice());
-                    Some(assemble_recipe(&fw_json, &fw_data, &inputs).map_err(|e| e.to_string())?)
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
+            let (fw_json, fw_data) = fetch_firmware_recipe(&catalog)?;
+            let osos_bytes = load_or_reconstruct_osos(&app, Some(Path::new(&root)), &fw_json)?;
+            let _ = on_event.send(ProgressEvent {
+                step: "assemble".into(),
+                detail: "Assembling RevisionOS core from Apple 2.0.5 firmware".into(),
+                completed: 1,
+                total: 5,
+            });
+            let mut inputs = BTreeMap::new();
+            inputs.insert("osos".to_string(), osos_bytes.as_slice());
+            Some(assemble_recipe(&fw_json, &fw_data, &inputs).map_err(|e| e.to_string())?)
         } else {
             None
         };

@@ -1,0 +1,48 @@
+/* Minimal iOS 6 Store-aligned helpers for Games, Themes, and Authorization.
+ * Core chrome (.store-shell, .store-navbar, .store-pinstripe, .store-group,
+ * .store-tabbar, .store-btn-*, .store-squircle, .store-row-selected) lives in App.css.
+ */
+
+.ws-subbar {
+  background: linear-gradient(180deg, #e7ebf1 0%, #d3dbe6 100%);
+  border-bottom: 1px solid #969fae;
+  box-shadow: inset 0 1px 0 #ffffffb8;
+}
+
+.ws-footerbar {
+  background: linear-gradient(180deg, #e7ebf1 0%, #cfd7e3 100%);
+  border-top: 1px solid #969fae;
+  box-shadow: inset 0 1px 0 #ffffffc4;
+}
+
+.ws-dropzone {
+  background: #ffffff;
+  border: 1.5px dashed #8c98aa;
+  border-radius: 10px;
+  box-shadow: 0 1px 0 #ffffffd9;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ws-dropzone[data-active="true"] {
+  border-color: #2467da;
+  background: #eef5ff;
+}
+
+.ws-dialog {
+  border: 1px solid #415064;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #cfd6e1;
+  box-shadow:
+    0 1px 0 #ffffffa6,
+    0 20px 44px rgba(15, 23, 42, 0.45);
+}
+
+.ws-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.ws-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #8f9bad transparent;
+}

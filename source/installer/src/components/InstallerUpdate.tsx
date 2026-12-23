@@ -10,6 +10,7 @@ interface Props {
   onInstall: () => void;
   onDownload: () => void;
   onLater: () => void;
+  onVersionTap?: () => void;
 }
 
 export const InstallerUpdate: React.FC<Props> = ({
@@ -18,6 +19,7 @@ export const InstallerUpdate: React.FC<Props> = ({
   onInstall,
   onDownload,
   onLater,
+  onVersionTap,
 }) => {
   const { status, info, error, progress, dismissed } = state;
   const [manualCheck, setManualCheck] = React.useState(false);
@@ -29,7 +31,7 @@ export const InstallerUpdate: React.FC<Props> = ({
 
   const busy = updateIsBusy(status);
   const available = !!info?.version && !dismissed;
-  const version = info ? `Installer ${info.current_version}` : "Installer";
+  const version = info ? `Revision Manager ${info.current_version}` : "Revision Manager";
   const showCurrent = manualCheck && status === "current";
 
   React.useEffect(() => {
@@ -96,7 +98,9 @@ export const InstallerUpdate: React.FC<Props> = ({
 
       {!busy && status !== "error" ? (
         <div className="mx-auto mt-7 max-w-100 text-center text-[12px] text-muted" aria-live="polite">
-          <p>{version}</p>
+          <p onClick={onVersionTap} className={onVersionTap ? "select-none" : undefined}>
+            {version}
+          </p>
           {info?.version && dismissed ? (
             <button
               type="button"

@@ -1,5 +1,9 @@
 export const SUPPORTED_AUDIO_EXTENSIONS = [
   "flac",
+  "opus",
+  "ogg",
+  "oga",
+  "wv",
   "m4a",
   "m4b",
   "mp4",
@@ -7,6 +11,8 @@ export const SUPPORTED_AUDIO_EXTENSIONS = [
   "wav",
   "aif",
   "aiff",
+  "aifc",
+  "afc",
 ] as const;
 
 export interface MusicTrackSummary {

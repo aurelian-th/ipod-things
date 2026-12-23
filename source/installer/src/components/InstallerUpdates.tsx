@@ -9,7 +9,7 @@ import {
 } from "../lib/updates";
 import { InstallerUpdate } from "./InstallerUpdate";
 
-export function InstallerUpdates() {
+export function InstallerUpdates({ onVersionTap }: { onVersionTap?: () => void }) {
   const state = React.useSyncExternalStore(subscribeToUpdates, getUpdateState);
   React.useEffect(() => {
     if (getUpdateState().status === "idle") void checkInstallerUpdate();
@@ -21,6 +21,7 @@ export function InstallerUpdates() {
       onInstall={() => void installInstallerUpdate()}
       onDownload={() => void openInstallerDownload()}
       onLater={dismissUpdate}
+      onVersionTap={onVersionTap}
     />
   );
 }

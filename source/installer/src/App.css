@@ -337,11 +337,78 @@
   }
 
   .store-icon-png {
+    position: relative;
     overflow: hidden;
-    border-radius: 9px;
-    border: 1px solid #9aa4b2;
-    background: #ffffff;
-    box-shadow: 0 1px 2px #00000026;
+    border-radius: 22.5%;
+    border: none;
+    background: transparent;
+    box-shadow: 0 1px 3px #00000038;
+  }
+
+  .store-icon-png::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 22.5%;
+    box-shadow:
+      inset 0 1px 0 #ffffff66,
+      inset 0 -1px 1px #0000002e;
+    pointer-events: none;
+  }
+
+  /* Skeuomorphic iPod Classic hardware mockup for Theme Maker */
+  .ipod-bezel-silver {
+    background: linear-gradient(145deg, #e7eaef 0%, #cfd4dc 45%, #b9c0ca 100%);
+    border: 1px solid #8a929e;
+    box-shadow:
+      inset 0 1px 1px #ffffffd9,
+      inset 0 -2px 4px #00000024,
+      0 14px 28px #10182838;
+  }
+
+  .ipod-bezel-black {
+    background: linear-gradient(145deg, #43474e 0%, #272a30 48%, #181a1f 100%);
+    border: 1px solid #101216;
+    box-shadow:
+      inset 0 1px 1px #ffffff38,
+      inset 0 -2px 4px #00000059,
+      0 14px 28px #0000004d;
+  }
+
+  .ipod-bezel-mint {
+    background: linear-gradient(145deg, #a7cca0 0%, #86b482 48%, #6c9a68 100%);
+    border: 1px solid #4e744c;
+    box-shadow:
+      inset 0 1px 1px #ffffff88,
+      inset 0 -2px 4px #0000002b,
+      0 14px 28px #10201638;
+  }
+
+  .ipod-clickwheel {
+    background: radial-gradient(circle at 35% 30%, #fafbfc 0%, #e4e7ec 72%, #d2d6de 100%);
+    border: 1px solid #9aa2ae;
+    box-shadow:
+      inset 0 2px 3px #ffffffcc,
+      inset 0 -2px 4px #0000001f,
+      0 1px 2px #00000026;
+  }
+
+  .ipod-clickwheel-dark {
+    background: radial-gradient(circle at 35% 30%, #3a3d44 0%, #24272d 72%, #191b20 100%);
+    border: 1px solid #0e1014;
+    box-shadow:
+      inset 0 1px 2px #ffffff26,
+      inset 0 -2px 4px #0000004d,
+      0 1px 2px #00000040;
+  }
+
+  .ipod-screen-recess {
+    border: 2px solid #16191f;
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 4px #00000080,
+      0 1px 0 #ffffff66;
+    overflow: hidden;
   }
 
   .store-terminal {

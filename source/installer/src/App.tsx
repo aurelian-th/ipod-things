@@ -5,6 +5,8 @@ import { DeviceChecksScreen } from "./components/DeviceChecksScreen";
 import { DfuScreen } from "./components/DfuScreen";
 import { DisclaimerScreen } from "./components/DisclaimerScreen";
 import { FirmwareScreen } from "./components/FirmwareScreen";
+import { GamesScreen } from "./components/GamesScreen";
+import { FirmwareUpdateModal } from "./components/FirmwareUpdateModal";
 import { InstallationScreen } from "./components/InstallationScreen";
 import { InstallerUpdates } from "./components/InstallerUpdates";
 import { MainScreen } from "./components/MainScreen";
@@ -12,6 +14,7 @@ import { MigrateScreen } from "./components/MigrateScreen";
 import { MusicSyncScreen } from "./components/MusicSyncScreen";
 import { StoreScreen } from "./components/StoreScreen";
 import { SuccessScreen } from "./components/SuccessScreen";
+import { ThemesScreen } from "./components/ThemesScreen";
 import { UninstallScreen } from "./components/UninstallScreen";
 import { UsbPermissionsScreen } from "./components/UsbPermissionsScreen";
 import { DebugLog } from "./components/ui/DebugLog";
@@ -20,7 +23,19 @@ import { startDeviceChecks } from "./lib/deviceChecks";
 import { type FirmwareInfo, startInstallation } from "./lib/installation";
 import type { PackageInfo } from "./lib/package";
 import { appendSessionLog, getSessionLog, subscribeToSessionLog } from "./lib/sessionLog";
-import type { Catalog, ContentSelection } from "./lib/storeLogic";
+import {
+  detectIpodDrives,
+  fetchRevisionCatalog,
+  getCachedFirmwareStatus,
+  scanIpodDrive,
+} from "./lib/store";
+import {
+  type CachedFirmwareStatus,
+  type Catalog,
+  type ContentSelection,
+  type IpodScan,
+  isFirmwareUpdateAvailable,
+} from "./lib/storeLogic";
 import { getUpdateState, subscribeToUpdates, updateIsBusy } from "./lib/updates";
 import "./App.css";
 
@@ -36,6 +51,9 @@ export type Screen =
   | "success"
   | "migrate"
   | "store"
+  | "games"
+  | "homebrew"
+  | "themes"
   | "music"
   | "uninstall";
 
@@ -65,6 +83,51 @@ const App: React.FC<AppProps> = ({ initial }) => {
   const logs = React.useSyncExternalStore(subscribeToSessionLog, getSessionLog);
   const reducedMotion = useReducedMotion();
   const scrollRef = React.useRef<HTMLElement>(null);
+  const [autoFwScan, setAutoFwScan] = React.useState<IpodScan | null>(null);
+  const [experimentalTaps, setExperimentalTaps] = React.useState(0);
+  const [autoFwCache, setAutoFwCache] = React.useState<CachedFirmwareStatus>({
+    has_ipsw: false,
+    has_decrypted_osos: false,
+  });
+  const [autoFwModalOpen, setAutoFwModalOpen] = React.useState(false);
+  const promptedDriveRef = React.useRef<string | null>(null);
+
+  // Check connected iPod RevisionOS firmware version on launch (Main screen)
+  React.useEffect(() => {
+    if (screen !== "main" || !backendAvailable() || initial) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const drives = await detectIpodDrives();
+        if (cancelled || drives.length === 0) return;
+        const drive = drives[0];
+        if (promptedDriveRef.current === drive.root) return;
+        const [cat, scan, cache] = await Promise.all([
+          catalog ? Promise.resolve(catalog) : fetchRevisionCatalog(),
+          scanIpodDrive(drive.root),
+          getCachedFirmwareStatus(),
+        ]);
+        if (cancelled) return;
+        setCatalog(cat);
+        setAutoFwScan(scan);
+        setAutoFwCache(cache);
+        if (
+          scan.has_revola_bin &&
+          isFirmwareUpdateAvailable(scan.installed_firmware_version, cat.firmware.version)
+        ) {
+          promptedDriveRef.current = drive.root;
+          setAutoFwModalOpen(true);
+        }
+      } catch {
+        // Non-blocking background check
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, catalog, initial]);
+
+  const isWorkspaceScreen = ["store", "games", "homebrew", "music", "themes"].includes(screen);
 
   const beginInstall = () => {
     if (!firmware || !packageDigest) return;
@@ -76,13 +139,13 @@ const App: React.FC<AppProps> = ({ initial }) => {
     <main
       ref={scrollRef}
       className={`app-surface h-full overflow-x-hidden overscroll-none ${
-        screen === "store" || screen === "music" ? "overflow-hidden" : "overflow-y-auto"
+        isWorkspaceScreen ? "overflow-hidden" : "overflow-y-auto"
       }`}
     >
       <div
         className={`flex flex-col items-center px-6 sm:px-10 ${
-          screen === "store" || screen === "music"
-            ? "h-full overflow-hidden pt-13 pb-10"
+          isWorkspaceScreen
+            ? "h-full overflow-hidden pt-14 pb-5"
             : screen === "dfu"
               ? "min-h-full pt-13 pb-10"
               : "min-h-full py-12"
@@ -92,7 +155,7 @@ const App: React.FC<AppProps> = ({ initial }) => {
           <motion.div
             key={screen}
             className={`w-full shrink-0 ${
-              screen === "store" || screen === "music"
+              isWorkspaceScreen
                 ? "my-auto flex h-full min-h-0 max-w-6xl flex-col"
                 : screen === "migrate" || screen === "content"
                   ? "my-auto max-w-4xl"
@@ -107,7 +170,12 @@ const App: React.FC<AppProps> = ({ initial }) => {
           >
             {screen === "main" ? (
               <MainScreen
-                updates={<InstallerUpdates />}
+                updates={
+                  <InstallerUpdates
+                    onVersionTap={() => setExperimentalTaps((n) => (n >= 5 ? n : n + 1))}
+                  />
+                }
+                showExperimental={experimentalTaps >= 5}
                 installDisabled={updateIsBusy(updater.status)}
                 onInstall={() => {
                   appendSessionLog("New RevisionOS setup started.");
@@ -124,10 +192,15 @@ const App: React.FC<AppProps> = ({ initial }) => {
                   appendSessionLog("Opened Store and updates.");
                   setScreen("store");
                 }}
+                onThemes={() => {
+                  appendSessionLog("Opened Themes and Theme Maker.");
+                  setScreen("themes");
+                }}
                 onMusicSync={() => {
                   appendSessionLog("Opened Music sync.");
                   setScreen("music");
                 }}
+                onGames={() => setScreen("games")}
                 onUninstall={() => {
                   appendSessionLog("Opened Uninstall or restore.");
                   setScreen("uninstall");
@@ -216,11 +289,16 @@ const App: React.FC<AppProps> = ({ initial }) => {
                   setScreen("disclaimer");
                 }}
               />
-            ) : screen === "store" ? (
+            ) : screen === "games" ? (
+              <GamesScreen onBack={() => setScreen("main")} onHomebrew={() => setScreen("homebrew")} />
+            ) : screen === "store" || screen === "homebrew" ? (
               <StoreScreen
-                onBack={() => setScreen("main")}
+                initialSection={screen === "homebrew" ? "games" : "all"}
+                onBack={() => setScreen(screen === "homebrew" ? "games" : "main")}
                 onOpenMigrate={() => setScreen("migrate")}
               />
+            ) : screen === "themes" ? (
+              <ThemesScreen onBack={() => setScreen("main")} />
             ) : screen === "music" ? (
               <MusicSyncScreen
                 onBack={() => setScreen("main")}
@@ -234,21 +312,41 @@ const App: React.FC<AppProps> = ({ initial }) => {
           </motion.div>
         </AnimatePresence>
       </div>
-      <a
-        href="https://github.com/aurelian-th/ipod-things"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="absolute bottom-4 left-4 rounded text-xs text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
-        onClick={(event) => {
-          if (!backendAvailable()) return;
-          event.preventDefault();
-          void openExternalUrl(event.currentTarget.href).catch((error: unknown) => {
-            appendSessionLog(`Could not open catalog repo: ${String(error)}`);
-          });
-        }}
-      >
-        aurelian-th/ipod-things
-      </a>
+      {!isWorkspaceScreen && (
+        <a
+          href="https://github.com/aurelian-th/ipod-things"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-4 left-4 rounded text-xs text-muted underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          onClick={(event) => {
+            if (!backendAvailable()) return;
+            event.preventDefault();
+            void openExternalUrl(event.currentTarget.href).catch((error: unknown) => {
+              appendSessionLog(`Could not open catalog repo: ${String(error)}`);
+            });
+          }}
+        >
+          aurelian-th/ipod-things
+        </a>
+      )}
+      {autoFwScan && catalog && (
+        <FirmwareUpdateModal
+          open={autoFwModalOpen}
+          scan={autoFwScan}
+          catalog={catalog}
+          fwCache={autoFwCache}
+          onFwCacheChange={setAutoFwCache}
+          onUpdated={async () => {
+            try {
+              const refreshed = await scanIpodDrive(autoFwScan.root);
+              setAutoFwScan(refreshed);
+            } catch {
+              // ignore refresh error
+            }
+          }}
+          onClose={() => setAutoFwModalOpen(false)}
+        />
+      )}
       <DebugLog entries={logs} />
       {import.meta.env.DEV && !initial && screen === "main" && !updateIsBusy(updater.status) && (
         <a

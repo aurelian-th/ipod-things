@@ -1,5 +1,6 @@
 use crate::{
     plist::parse_manifest_plist,
+    rvt_packer::{inspect_rvt, RvtError, MAX_RVT_BYTES},
     rvx::{parse_rvx, ExtensionType, Stability},
 };
 use serde::{Deserialize, Serialize};
@@ -46,6 +47,30 @@ pub struct InstalledExtension {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InstalledTheme {
+    pub id: String,
+    pub name: String,
+    pub appearances: Vec<String>,
+    pub file_name: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+impl InstalledTheme {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, RvtError> {
+        let meta = inspect_rvt(bytes)?;
+        Ok(Self {
+            file_name: format!("{}.rvt", meta.id),
+            id: meta.id,
+            name: meta.name,
+            appearances: meta.appearances,
+            bytes: bytes.len() as u64,
+            sha256: sha256_hex(bytes),
+        })
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InstalledBundle {
     pub id: String,
     pub folder: String,
@@ -66,6 +91,9 @@ pub struct IpodDriveSummary {
     pub has_root_revola_bin: bool,
     pub reprise_osos_matches_revola: bool,
     pub migration_recommended: bool,
+    pub installed_firmware_version: Option<String>,
+    #[serde(default)]
+    pub themes_count: usize,
     pub extensions_count: usize,
     pub games_count: usize,
     pub reprise_games_count: usize,
@@ -87,6 +115,9 @@ pub struct IpodScan {
     pub reprise_osos_matches_revola: bool,
     pub migration_recommended: bool,
     pub has_ipod_control: bool,
+    pub installed_firmware_version: Option<String>,
+    #[serde(default)]
+    pub themes: Vec<InstalledTheme>,
     pub extensions: Vec<InstalledExtension>,
     pub games: Vec<InstalledBundle>,
     pub reprise_games: Vec<InstalledBundle>,
@@ -214,6 +245,8 @@ impl IpodScan {
             has_root_revola_bin: self.has_root_revola_bin,
             reprise_osos_matches_revola: self.reprise_osos_matches_revola,
             migration_recommended: self.migration_recommended,
+            installed_firmware_version: self.installed_firmware_version.clone(),
+            themes_count: self.themes.len(),
             extensions_count: self.extensions.len(),
             games_count: self.games.len(),
             reprise_games_count: self.reprise_games.len(),
@@ -318,6 +351,66 @@ fn scan_games_ro(dir: &Path) -> (Vec<InstalledBundle>, usize) {
     (homebrew, apple_count)
 }
 
+// A firmware image also contains strings such as "RevisionOS crash report".
+pub fn extract_firmware_version(bytes: &[u8]) -> Option<String> {
+    const PREFIX: &[u8] = b"RevisionOS ";
+    let mut remaining = bytes;
+    while let Some(i) = remaining.iter().position(|&c| c == PREFIX[0]) {
+        let candidate = &remaining[i..];
+        remaining = &candidate[1..];
+        let Some(version) = candidate.strip_prefix(PREFIX) else {
+            continue;
+        };
+        let len = version
+            .iter()
+            .take(32)
+            .take_while(|&&c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+            .count();
+        let token = &version[..len];
+        let number = token.strip_prefix(b"v").unwrap_or(token);
+        if number.first().is_some_and(u8::is_ascii_digit) {
+            return String::from_utf8(token.to_vec()).ok();
+        }
+    }
+    None
+}
+
+pub fn active_root(root: &Path) -> PathBuf {
+    let revision = resolve_ci_dir(root, "Revision");
+    let revola = resolve_ci_dir(root, "Revola");
+    if !revision.is_dir() && revola.is_dir() {
+        revola
+    } else {
+        revision
+    }
+}
+
+fn scan_themes(dir: &Path) -> Vec<InstalledTheme> {
+    let mut themes = Vec::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return themes;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("rvt"))
+            || !entry
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.len() <= MAX_RVT_BYTES as u64)
+        {
+            continue;
+        }
+        let Ok(bytes) = fs::read(path) else { continue };
+        if let Ok(mut theme) = InstalledTheme::from_bytes(&bytes) {
+            theme.file_name = entry.file_name().to_string_lossy().into_owned();
+            themes.push(theme);
+        }
+    }
+    themes.sort_by(|a, b| (&a.id, &a.file_name).cmp(&(&b.id, &b.file_name)));
+    themes
+}
+
 pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     if !looks_like_ipod_root(root) {
         return Err(DriveError::NotAnIpod);
@@ -326,12 +419,15 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     let revision_dir = resolve_ci_dir(root, "Revision");
     let revola_dir = resolve_ci_dir(root, "Revola");
     let ipod_control_dir = resolve_ci_dir(root, "iPod_Control");
-    let rev_firmware_bin = resolve_ci_dir(&revision_dir, "Firmware").join("revision.bin");
+    let rev_firmware_bin =
+        resolve_ci_dir(&resolve_ci_dir(&revision_dir, "Firmware"), "revision.bin");
     let rev_loader_bin = resolve_ci_dir(&revision_dir, "Firmware").join("loader.bin");
     let legacy_revola_fw_bin = resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin");
     let legacy_revola_loader_bin = resolve_ci_dir(&revola_dir, "Firmware").join("loader.bin");
     let firmware_bin = if rev_firmware_bin.is_file() {
         rev_firmware_bin.clone()
+    } else if resolve_ci_dir(root, "revision.bin").is_file() {
+        resolve_ci_dir(root, "revision.bin")
     } else {
         legacy_revola_fw_bin.clone()
     };
@@ -340,15 +436,12 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
     } else {
         legacy_revola_loader_bin.clone()
     };
-    let active_root_dir = if revision_dir.is_dir() {
-        &revision_dir
-    } else {
-        &revola_dir
-    };
-    let legacy_bin = root.join("revola.bin");
-    let legacy_loader = root.join("loader.bin");
-    let reprise_osos = root.join("osos-cfw.bin");
-    let reprise_loader = root.join("cfw-loader.bin");
+    let active_root_dir = &active_root(root);
+    let themes = scan_themes(&resolve_ci_dir(active_root_dir, "Themes"));
+    let legacy_bin = resolve_ci_dir(root, "revola.bin");
+    let legacy_loader = resolve_ci_dir(root, "loader.bin");
+    let reprise_osos = resolve_ci_dir(root, "osos-cfw.bin");
+    let reprise_loader = resolve_ci_dir(root, "cfw-loader.bin");
 
     let has_firmware_bin = firmware_bin.is_file();
     let has_firmware_loader = loader_bin.is_file();
@@ -392,6 +485,7 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
 
     let has_revola_backbone_files = has_firmware_bin
         || has_firmware_loader
+        || !themes.is_empty()
         || !extensions.is_empty()
         || !games.is_empty()
         || !apps.is_empty();
@@ -425,10 +519,11 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
         None
     };
 
-    let revola_bin_sha256 = bin_path
+    let (revola_bin_sha256, installed_firmware_version) = bin_path
         .as_ref()
         .and_then(|p| fs::read(p).ok())
-        .map(|bytes| sha256_hex(&bytes));
+        .map(|bytes| (Some(sha256_hex(&bytes)), extract_firmware_version(&bytes)))
+        .unwrap_or_default();
 
     let migration_recommended = has_root_revola_bin
         || has_root_loader_bin
@@ -441,6 +536,8 @@ pub fn scan_ipod_root(root: &Path) -> Result<IpodScan, DriveError> {
         layout,
         has_revola_bin: has_firmware_bin || has_root_revola_bin,
         revola_bin_sha256,
+        installed_firmware_version,
+        themes,
         has_loader_bin: has_firmware_loader || has_root_loader_bin,
         has_reprise_osos,
         has_reprise_loader,
@@ -697,6 +794,58 @@ mod tests {
     use super::*;
     use crate::rvx::test_helpers::build_test_rvx;
     use tempfile::tempdir;
+
+    #[test]
+    fn extracts_revisionos_version_only_from_version_strings() {
+        for (bytes, expected) in [
+            (
+                b"RevisionOS Phase 1\0RevisionOS crash report\0RevisionOS 1.80.0\0".as_slice(),
+                Some("1.80.0"),
+            ),
+            (b"RevisionOS 0.0.0-dev (dirty)", Some("0.0.0-dev")),
+            (b"RevisionOS v1.2.3-rc_4+build", Some("v1.2.3-rc_4")),
+            (
+                b"RevisionOS 123456789012345678901234567890123",
+                Some("12345678901234567890123456789012"),
+            ),
+            (b"RevisionOS info\0RevisionOS ", None),
+            (b"RevolaOS 1.2.3", None),
+        ] {
+            assert_eq!(extract_firmware_version(bytes).as_deref(), expected);
+        }
+    }
+
+    #[test]
+    fn scans_valid_themes_in_the_active_directory() {
+        let root = tempdir().unwrap();
+        let path = root.path();
+        let bytes = crate::rvt_packer::tests::sample_theme();
+        for folder in ["Revola", "revision"] {
+            let dir = path.join(folder).join("themes");
+            fs::create_dir_all(&dir).unwrap();
+            let file = format!("{folder}.RVT");
+            fs::write(dir.join(&file), &bytes).unwrap();
+            fs::write(dir.join("broken.rvt"), b"RVT0").unwrap();
+            fs::write(dir.join("other.bin"), &bytes).unwrap();
+            let scan = scan_ipod_root(path).unwrap();
+            assert_eq!(scan.summary().themes_count, 1);
+            assert_eq!(scan.themes[0].file_name, file);
+            assert_eq!(scan.themes[0].sha256, sha256_hex(&bytes));
+            assert_eq!(scan.themes[0].appearances, ["light"]);
+        }
+        fs::create_dir(path.join("revision/Firmware")).unwrap();
+        fs::write(
+            path.join("revision/Firmware/revision.bin"),
+            b"RevisionOS 1.80.0",
+        )
+        .unwrap();
+        let scan = scan_ipod_root(path).unwrap();
+        assert_eq!(scan.installed_firmware_version.as_deref(), Some("1.80.0"));
+        assert_eq!(
+            scan.summary().installed_firmware_version,
+            scan.installed_firmware_version
+        );
+    }
 
     const SAMPLE_EAPP_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

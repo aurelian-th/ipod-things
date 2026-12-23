@@ -342,6 +342,66 @@ export const mockCatalog: Catalog = {
       files: [],
     },
   ],
+  themes: [
+    {
+      id: "ios7",
+      name: "Flat iOS 7",
+      version: "1.0.0",
+      author: "0xAu",
+      description: "Clean iOS 7 flat aesthetic with light and dark appearances.",
+      file: "Themes/ios7.rvt",
+      bytes: 54064,
+      sha256: "sha-ios7",
+      url: "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/ios7.rvt",
+      appearances: ["light", "dark"],
+      preview_colors: {
+        light: {
+          background: "#ffffff",
+          text: "#111111",
+          accent_fill: "#006ee6",
+          accent_text: "#0062cc",
+          on_accent: "#ffffff",
+          selection: "#006ee6",
+          cover_border: "#d1d1d6",
+          icon_tint: "#007aff",
+        },
+        dark: {
+          background: "#121216",
+          text: "#f2f2f7",
+          accent_fill: "#0a84ff",
+          accent_text: "#409cff",
+          on_accent: "#ffffff",
+          selection: "#0a84ff",
+          cover_border: "#2c2c34",
+          icon_tint: "#409cff",
+        },
+      },
+    },
+    {
+      id: "ios26-glass",
+      name: "iOS 26 Glass",
+      version: "1.0.0",
+      author: "0xAu",
+      description: "Liquid Glass frosted translucent aesthetic with crystal cyan accents.",
+      file: "Themes/ios26-glass.rvt",
+      bytes: 58292,
+      sha256: "sha-ios26-glass",
+      url: "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/ios26-glass.rvt",
+      appearances: ["light", "dark"],
+    },
+    {
+      id: "caesar-veridis",
+      name: "Caesar Veridis",
+      version: "1.0.0",
+      author: "0xAu",
+      description: "Mint emerald theme inspired by green 7G shells.",
+      file: "Themes/caesar-veridis.rvt",
+      bytes: 55744,
+      sha256: "sha-caesar-veridis",
+      url: "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/caesar-veridis.rvt",
+      appearances: ["light", "dark"],
+    },
+  ],
 };
 
 export const mockDriveSummary: IpodDriveSummary = {
@@ -349,6 +409,7 @@ export const mockDriveSummary: IpodDriveSummary = {
   label: "IPOD",
   layout: "revola_backbone",
   has_revola_bin: true,
+  installed_firmware_version: "1.74.0",
   has_loader_bin: true,
   has_reprise_osos: false,
   has_root_revola_bin: false,
@@ -359,6 +420,7 @@ export const mockDriveSummary: IpodDriveSummary = {
   reprise_games_count: 0,
   apple_games_count: 0,
   apps_count: 0,
+  themes_count: 1,
 };
 
 export const mockIpodScan: IpodScan = {
@@ -366,6 +428,7 @@ export const mockIpodScan: IpodScan = {
   layout: "revola_backbone",
   has_revola_bin: true,
   revola_bin_sha256: "mock-revola-sha",
+  installed_firmware_version: "1.74.0",
   has_loader_bin: true,
   has_reprise_osos: false,
   has_reprise_loader: false,
@@ -411,6 +474,16 @@ export const mockIpodScan: IpodScan = {
   reprise_games: [],
   apple_games_count: 49,
   apps: [],
+  themes: [
+    {
+      id: "ios7",
+      name: "Flat iOS 7",
+      appearances: ["light", "dark"],
+      file_name: "ios7.rvt",
+      bytes: 54064,
+      sha256: "sha-ios7",
+    },
+  ],
 };
 
 export const mockRepriseScan: IpodScan = {
@@ -418,6 +491,7 @@ export const mockRepriseScan: IpodScan = {
   layout: "reprise_os",
   has_revola_bin: false,
   revola_bin_sha256: null,
+  installed_firmware_version: null,
   has_loader_bin: false,
   has_reprise_osos: true,
   has_reprise_loader: true,
@@ -440,4 +514,5 @@ export const mockRepriseScan: IpodScan = {
   ],
   apple_games_count: 49,
   apps: [],
+  themes: [],
 };

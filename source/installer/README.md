@@ -13,6 +13,18 @@ Desktop manager, installer, and music sync app for RevisionOS on the iPod Classi
 
 RevisionOS uses native `/Revision/` paths (`/Revision/Firmware/revision.bin`, `/Revision/Extensions/`, `/Revision/Games/`, `/Revision/Apps/`, `/Revision/Themes/`) with a dual-path bootloader that falls back to `/Revola/` when migrating older installs.
 
+## Click Wheel games
+
+Open **Games** to browse installed titles or preview files on your computer. On the **Apple games** tab, drop local `.ipg` or `.zip` files, or choose a folder. For [Olsro's collection](https://github.com/Olsro/ipodclickwheelgamespreservationproject#how-to-use), extract the `.7z` first and choose `All iPods`. A single game folder or `iPod_Control/Games_RO` also works.
+
+Connect the Classic in Disk Mode, select titles and choose **Review & install**. The importer checks the game ID against the 49 Classic packages in [iOpenPod's catalog](https://github.com/TheRealSavi/iOpenPod/blob/main/docs/ipod-games.md#authorization-preparation). It checks the Classic executable, declared file sizes, paths and available space. A package needs a nonempty `Manifest.plist.p7b`. The iPod verifies that signature. Existing games and conflicting copies stay untouched.
+
+The manager stages each game outside `Games_RO`, reads the files back to verify the copy, then moves the complete folder to `iPod_Control/Games_RO/<GUID>`. If a transfer stops, reconnect the iPod, refresh and retry the missing games. A sudden disconnect can leave a hidden staging folder under `iPod_Control`. The next scan reports it and leaves its contents alone.
+
+Apple games need authorization to launch. The manager checks for a nonempty `iPod_Control/iTunes/IC-Info.sidb` file. Its presence cannot confirm that a specific game will run. The importer leaves authorizations, saved games, statistics, homebrew and `iTunesDB` intact. No Apple game binaries or authorization files are included. Commercial game launch and saving still need testing on a physical Classic 7G.
+
+The gallery uses `iTunesArtwork` as the cover. It reads up to six images named `Screenshot*.png`, `Screenshot*.jpg` or `Screenshot*.jpeg` from the game folder or its `Screenshots` subfolder. The previews for Cubis 2, Mini Golf, The Sims Bowling and Texas Hold'em come from [iPodClickWheelRecomps](https://github.com/DogParty/iPodClickWheelRecomps/tree/main/docs/screenshots). **Homebrew** shows RevisionOS captures and opens the Games section of the Store for installation.
+
 ## Project structure
 
 - `crates/revisionos-core/`: Pure-Rust library for GitHub catalog fetching, `.rvx` (`RVMF` v3) parsing, `Manifest.plist` parsing, firmware recipe assembly, Disk Mode iPod scanning, and atomic sync/uninstall.

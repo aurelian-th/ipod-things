@@ -281,6 +281,8 @@ export const scenarios: Scenario[] = [
   { id: "content", group: "RevisionOS", label: "Select extensions & homebrew", screen: "content" },
   { id: "migrate", group: "RevisionOS", label: "Migrate from RepriseOS / RevolaOS", screen: "migrate" },
   { id: "store", group: "RevisionOS", label: "Store and updates", screen: "store" },
+  { id: "games", group: "RevisionOS", label: "Click Wheel games", screen: "games" },
+  { id: "themes", group: "RevisionOS", label: "Themes and Theme Maker", screen: "themes" },
   { id: "uninstall", group: "RevisionOS", label: "Uninstall or restore", screen: "uninstall" },
   {
     id: "update-available",

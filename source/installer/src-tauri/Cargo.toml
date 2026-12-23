@@ -1,6 +1,6 @@
 [package]
 name = "revisionos-installer"
-version = "0.4.3"
+version = "0.4.4"
 license = "GPL-3.0-only"
 description = "Revision Manager desktop app for RevisionOS on iPod Classic"
 edition = "2021"
@@ -14,6 +14,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.22"
+fs2 = "0.4"
+plist = "1"
+sha2 = "0.10"
 reprise-bundle = { path = "../../archive/upstream/osos-lab/host/crates/reprise-bundle" }
 reprise-device = { path = "../../archive/upstream/osos-lab/host/crates/reprise-device" }
 revisionos-core = { path = "../crates/revisionos-core" }
@@ -25,7 +29,7 @@ tauri-plugin-dialog = ">=2.8.4, <3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 semver = "1"
-tauri-plugin-opener = "~2.5.5"
+tauri-plugin-opener = ">=2.7.3, <3"
 zip = { version = "8", default-features = false, features = ["deflate"] }
 tempfile = "3"
 

@@ -88,6 +88,7 @@ export interface BundleVersion {
 }
 
 export interface BundleItem {
+  screenshots?: string[];
   id: string;
   folder: string;
   kind: "game" | "app";
@@ -129,7 +130,70 @@ export interface RepoSourceStatus {
   apps?: BundleItem[];
 }
 
+export interface ThemeItem {
+  id: string;
+  name: string;
+  author: string;
+  version: string;
+  appearances: string[];
+  description: string;
+  preview_colors?: Record<string, Record<string, string>>;
+  file: string;
+  bytes: number;
+  sha256: string;
+  url: string;
+}
+
+export interface InstalledTheme {
+  id: string;
+  name: string;
+  appearances: string[];
+  file_name: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface CustomIconSwap {
+  owner: string;
+  asset: string;
+  image_base64: string;
+  auto_reflect: boolean;
+}
+
+export interface CustomThemeAppearanceSpec {
+  background: string;
+  text: string;
+  accent_fill: string;
+  accent_text: string;
+  on_accent: string;
+  selection: string;
+  cover_border: string;
+  icon_tint: string;
+  flat_selection: boolean;
+  flat_now_playing: boolean;
+  flat_icons: boolean;
+  menu_covers_default: boolean;
+  rounded_ui?: boolean;
+  glass_ui?: boolean;
+  no_split_screen?: boolean;
+  font_preset?: string | null;
+  status_bar_top: string | null;
+  status_bar_bottom: string | null;
+  status_bar_border: string | null;
+  status_bar_gloss: boolean;
+  background_image_base64: string | null;
+  icon_swaps: CustomIconSwap[];
+}
+
+export interface CustomThemeSpec {
+  id: string;
+  name: string;
+  light: CustomThemeAppearanceSpec | null;
+  dark: CustomThemeAppearanceSpec | null;
+}
+
 export interface Catalog {
+  apple_game_previews?: { guid: string; name: string; screenshots: string[] }[];
   schema: number;
   repo: string;
   repo_name?: string | null;
@@ -146,6 +210,7 @@ export interface Catalog {
   extensions: ExtensionItem[];
   games: BundleItem[];
   apps: BundleItem[];
+  themes?: ThemeItem[];
   sources?: RepoSourceStatus[];
 }
 
@@ -271,6 +336,7 @@ export interface IpodDriveSummary {
   label: string;
   layout: FirmwareLayout;
   has_revola_bin: boolean;
+  installed_firmware_version?: string | null;
   has_loader_bin: boolean;
   has_reprise_osos: boolean;
   has_root_revola_bin: boolean;
@@ -281,6 +347,7 @@ export interface IpodDriveSummary {
   reprise_games_count: number;
   apple_games_count: number;
   apps_count: number;
+  themes_count?: number;
 }
 
 export interface IpodScan {
@@ -288,6 +355,7 @@ export interface IpodScan {
   layout: FirmwareLayout;
   has_revola_bin: boolean;
   revola_bin_sha256: string | null;
+  installed_firmware_version?: string | null;
   has_loader_bin: boolean;
   has_reprise_osos: boolean;
   has_reprise_loader: boolean;
@@ -301,6 +369,7 @@ export interface IpodScan {
   reprise_games: InstalledBundle[];
   apple_games_count: number;
   apps: InstalledBundle[];
+  themes?: InstalledTheme[];
 }
 
 export interface ProgressEvent {
@@ -650,6 +719,7 @@ export function computePresetSelection(
   return ensureHomebrewRequirement({ extensions, games, apps }).selection;
 }
 
+
 export function filterExtensions(
   extensions: ExtensionItem[],
   category: "all" | ExtensionType,
@@ -733,4 +803,39 @@ export function importSelectionFromScan(catalog: Catalog, scan: IpodScan): Conte
 
   return ensureHomebrewRequirement({ extensions, games, apps }).selection;
 }
+
+export function compareFirmwareVersions(a: string, b: string): number {
+  const parse = (raw: string): number[] =>
+    raw
+      .trim()
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((part) => {
+        const n = Number.parseInt(part, 10);
+        return Number.isNaN(n) ? 0 : n;
+      });
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va !== vb) return va < vb ? -1 : 1;
+  }
+  return 0;
+}
+
+export function isFirmwareUpdateAvailable(
+  installedVersion: string | null | undefined,
+  catalogVersion: string | null | undefined,
+): boolean {
+  if (!catalogVersion || !catalogVersion.trim()) return false;
+  if (!installedVersion || !installedVersion.trim()) return false;
+  const cleanInstalled = installedVersion.trim();
+  if (cleanInstalled.startsWith("0.0.0")) return true;
+  return compareFirmwareVersions(cleanInstalled, catalogVersion) < 0;
+}
+
+
 

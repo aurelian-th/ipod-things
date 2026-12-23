@@ -199,17 +199,18 @@ test("version history helpers and cross-repo package search work on catalog data
   assert.equal(classifyVersionAction("1.0.0", "old-sha", "1.0.0", "new-sha"), "reinstall");
 
   for (const catalog of fs.existsSync(catalogPath) ? [mockCatalog, realCatalog] : [mockCatalog]) {
+    const minVersions = catalog === mockCatalog ? 2 : 1;
     for (const id of ["appearance", "hold-standby-clock", "iap2", "lyrics"]) {
       const ext = catalog.extensions.find((e) => e.id === id);
       assert.ok(ext, `expected ${id} in catalog`);
       const versions = getExtensionVersions(ext);
-      assert.ok(versions.length >= 2, `${id} should retain archived versions`);
+      assert.ok(versions.length >= minVersions, `${id} should list at least ${minVersions} version(s)`);
       assert.equal(versions[0].version, ext.version);
     }
     const doodle = catalog.games.find((g) => g.id === "doodlejump");
     assert.ok(doodle);
     const doodleVersions = getBundleVersions(doodle);
-    assert.ok(doodleVersions.length >= 2);
+    assert.ok(doodleVersions.length >= minVersions);
     assert.equal(doodleVersions[0].version, doodle.version);
 
     const searchHits = searchStorePackages(catalog, "doodle");

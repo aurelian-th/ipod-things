@@ -3,12 +3,15 @@ import {
   CUSTOM_REPOS_STORAGE_KEY,
   type CachedFirmwareStatus,
   type Catalog,
+  type CustomThemeSpec,
+  type InstalledTheme,
   type IpodDriveSummary,
   type IpodScan,
   type MigrationOptions,
   type MigrationReport,
   type ProgressEvent,
   type StoreAction,
+  type ThemeItem,
 } from "./storeLogic.ts";
 
 export function loadCustomRepoUrls(): string[] {
@@ -195,4 +198,72 @@ export async function migrateIpodDrive(
     extraCatalogUrls: extraCatalogUrls ?? loadCustomRepoUrls(),
     onEvent,
   });
+}
+
+export async function installCatalogTheme(
+  root: string,
+  theme: ThemeItem,
+): Promise<InstalledTheme> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to install themes on your iPod.");
+  }
+  return invoke<InstalledTheme>("install_catalog_theme", { root, theme });
+}
+
+export async function installLocalRvtFiles(
+  root: string,
+  paths: string[],
+): Promise<InstalledTheme[]> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to install local .rvt files.");
+  }
+  return invoke<InstalledTheme[]>("install_local_rvt_files", { root, paths });
+}
+
+export async function removeIpodTheme(root: string, fileName: string): Promise<void> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to remove themes.");
+  }
+  return invoke<void>("remove_ipod_theme", { root, fileName });
+}
+
+export async function compileAndInstallTheme(
+  root: string,
+  spec: CustomThemeSpec,
+): Promise<InstalledTheme> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to pack and install custom themes.");
+  }
+  return invoke<InstalledTheme>("compile_and_install_theme", { root, spec });
+}
+
+export async function exportCustomTheme(spec: CustomThemeSpec): Promise<string | null> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to export .rvt theme files.");
+  }
+  return invoke<string | null>("export_custom_theme", { spec });
+}
+
+export async function pickRvtFiles(): Promise<string[]> {
+  if (!backendAvailable()) return [];
+  return invoke<string[]>("pick_rvt_files");
+}
+
+export async function pickFontFiles(): Promise<string[]> {
+  if (!backendAvailable()) return [];
+  return invoke<string[]>("pick_font_files");
+}
+
+export async function installFontFiles(root: string, paths: string[]): Promise<string[]> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to install fonts to your iPod.");
+  }
+  return invoke<string[]>("install_font_files", { root, paths });
+}
+
+export async function readImageAsDataUrl(path: string): Promise<string> {
+  if (!backendAvailable()) {
+    throw new Error("Open Revision Manager to load local image files.");
+  }
+  return invoke<string>("read_image_as_data_url", { path });
 }

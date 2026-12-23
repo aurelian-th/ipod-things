@@ -233,7 +233,23 @@ fn parse_mhit_chunk(raw_chunk: &[u8]) -> Option<ParsedTrackRecord> {
     let duration_ms = read_u32(raw_chunk, 0x28);
     let track_number = read_u32(raw_chunk, 0x2c);
     let bitrate_kbps = read_u32(raw_chunk, 0x38);
-    let sr1 = read_u32(raw_chunk, 0x3c) >> 16;
+    let sr_fixed = read_u32(raw_chunk, 0x3c) >> 16;
+    let sr_float = if hdr_len >= 0x8c {
+        let f = f32::from_le_bytes([
+            raw_chunk[0x88],
+            raw_chunk[0x89],
+            raw_chunk[0x8a],
+            raw_chunk[0x8b],
+        ]);
+        if f.is_finite() && f > 0.0 {
+            f.round() as u32
+        } else {
+            0
+        }
+    } else {
+        0
+    };
+    let sr1 = if sr_float > 0 { sr_float } else { sr_fixed };
     let disc_number = if hdr_len >= 0x60 { read_u32(raw_chunk, 0x5c) } else { 0 };
     let db_track_id = if hdr_len >= 0x78 {
         read_u64(raw_chunk, 0x70)
@@ -866,9 +882,14 @@ impl ItunesDatabaseState {
 
         let mac_now = current_mac_timestamp();
         let file_size_u32 = u32::try_from(meta.file_size).unwrap_or(u32::MAX);
-        // RetailOS mhit sample_rate_1 is (hz << 16), which overflows u32 above 65535 Hz;
-        // clamp header rate to 48 kHz while flac.rvx reads the exact rate from FLAC STREAMINFO.
-        let clamped_sr = meta.sample_rate_hz.clamp(8_000, 48_000);
+        // RetailOS reads float sample rate at +0x88 (e.g. 96000.0) and falls back
+        // to 16.16 at +0x3c only when +0x88 is 0; write 0 to +0x3c above 65535 Hz.
+        let sr_fixed16 = if meta.sample_rate_hz <= 65_535 {
+            meta.sample_rate_hz << 16
+        } else {
+            0
+        };
+        let sr_float = meta.sample_rate_hz.max(8_000) as f32;
 
         hdr[0x00..0x04].copy_from_slice(b"mhit");
         hdr[0x04..0x08].copy_from_slice(&0x270u32.to_le_bytes());
@@ -885,13 +906,13 @@ impl ItunesDatabaseState {
         hdr[0x30..0x34].copy_from_slice(&meta.total_tracks.to_le_bytes());
         hdr[0x34..0x38].copy_from_slice(&meta.year.to_le_bytes());
         hdr[0x38..0x3c].copy_from_slice(&meta.bitrate_kbps.to_le_bytes());
-        hdr[0x3c..0x40].copy_from_slice(&(clamped_sr << 16).to_le_bytes());
+        hdr[0x3c..0x40].copy_from_slice(&sr_fixed16.to_le_bytes());
         hdr[0x5c..0x60].copy_from_slice(&meta.disc_number.to_le_bytes());
         hdr[0x60..0x64].copy_from_slice(&meta.total_discs.to_le_bytes());
         hdr[0x68..0x6c].copy_from_slice(&mac_now.to_le_bytes());
         hdr[0x70..0x78].copy_from_slice(&db_track_id.to_le_bytes());
         hdr[0x7e..0x80].copy_from_slice(&0xffffu16.to_le_bytes());
-        hdr[0x88..0x8c].copy_from_slice(&(clamped_sr as f32).to_le_bytes());
+        hdr[0x88..0x8c].copy_from_slice(&sr_float.to_le_bytes());
         hdr[0x90..0x92].copy_from_slice(&meta.mpeg_audio_type.to_le_bytes());
         hdr[0xa8..0xb0].copy_from_slice(&db_track_id.to_le_bytes());
         hdr[0xb2] = 2; // not_played_flag
@@ -1187,8 +1208,8 @@ mod tests {
 
         let reloaded = load_or_init_itunesdb(dir.path()).unwrap();
         assert_eq!(reloaded.tracks.len(), 2);
-        // 96 kHz sample_rate_1 should be clamped to 48000 Hz in mhit header.
-        assert_eq!(reloaded.tracks[0].sample_rate_hz, 48_000);
+        // 96 kHz is preserved via float +0x88 while 16.16 +0x3c stays 0 above 65535 Hz.
+        assert_eq!(reloaded.tracks[0].sample_rate_hz, 96_000);
         assert_eq!(reloaded.tracks[1].sample_rate_hz, 44_100);
 
         // Verify Dataset 2 precedes Dataset 3 and Dataset 4 (mhla) is present.

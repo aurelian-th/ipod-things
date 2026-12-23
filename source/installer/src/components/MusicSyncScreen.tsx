@@ -90,7 +90,7 @@ const MusicSyncScreen: React.FC<IMusicSyncScreenProps> = ({ onBack, onOpenStore 
     try {
       const previews = await inspectMusicPaths(paths);
       if (previews.length === 0) {
-        setStatusMessage("No supported audio files (.flac, .m4a, .mp3, .wav, .aiff) found.");
+        setStatusMessage("No supported audio files (.flac, .opus, .ogg, .wv, .m4a, .mp3, .wav, .aiff) found.");
         return;
       }
       setQueue((prev) => mergeQueuedPreviews(prev, previews));

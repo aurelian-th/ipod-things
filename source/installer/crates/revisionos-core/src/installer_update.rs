@@ -83,6 +83,9 @@ fn find_version_after_marker(text: &str, markers: &[&str]) -> Option<String> {
 
 fn extract_release_version(release: &GitHubRelease) -> Option<String> {
     let tag = release.tag_name.trim();
+    // Only trust tags explicitly scoped to the desktop app (manager-v* / installer-v*).
+    // Bare vX.Y.Z tags are RevisionOS firmware versions (e.g. v1.74.0) and must not be
+    // compared against the Revision Manager app version.
     for prefix in [
         "manager-v",
         "manager-V",
@@ -90,17 +93,12 @@ fn extract_release_version(release: &GitHubRelease) -> Option<String> {
         "installer-v",
         "installer-V",
         "installer_v",
-        "v",
-        "V",
     ] {
         if let Some(rest) = tag.strip_prefix(prefix) {
             if Version::parse(rest).is_ok() {
                 return Some(rest.to_string());
             }
         }
-    }
-    if Version::parse(tag).is_ok() {
-        return Some(tag.to_string());
     }
 
     if let Some(title) = release.name.as_deref() {
@@ -117,7 +115,7 @@ fn extract_release_version(release: &GitHubRelease) -> Option<String> {
         }
         if let Some(ver) = find_version_after_marker(
             &asset.name,
-            &["manager_", "manager-", "installer_", "installer-", "_", "-"],
+            &["manager_", "manager-", "installer_", "installer-"],
         ) {
             return Some(ver);
         }
@@ -306,5 +304,49 @@ mod tests {
         .unwrap();
         let res = find_newer_installer_release("0.3.1", &releases);
         assert_eq!(res.latest_version.as_deref(), Some("0.3.5"));
+    }
+
+    #[test]
+    fn os_version_tag_with_old_installer_assets_does_not_trigger_false_update() {
+        let releases: Vec<GitHubRelease> = serde_json::from_value(json!([
+            {
+                "tag_name": "v1.74.0",
+                "name": "RevisionOS v1.74.0 (Installer v0.3.0)",
+                "html_url": "https://github.com/aurelian-th/ipod-things/releases/tag/v1.74.0",
+                "body": "Initial RevisionOS release.",
+                "draft": false,
+                "prerelease": true,
+                "assets": [
+                    { "name": "RevisionOS.Installer_0.3.0_universal.dmg" },
+                    { "name": "RevisionOS.Installer_0.3.0_x64_en-US.msi" }
+                ]
+            },
+            {
+                "tag_name": "v1.78.0",
+                "name": "RevisionOS v1.78.0",
+                "html_url": "https://github.com/aurelian-th/ipod-things/releases/tag/v1.78.0",
+                "body": "OS firmware bundle only.",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                    { "name": "classic-manifest.json" },
+                    { "name": "revisionos-classic-1.78.0.zip" }
+                ]
+            },
+            {
+                "tag_name": "manager-v0.4.1",
+                "name": "Revision Manager v0.4.1",
+                "html_url": "https://github.com/aurelian-th/ipod-things/releases/tag/manager-v0.4.1",
+                "body": "Current app release.",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                    { "name": "Revision.Manager_0.4.1_universal.dmg" }
+                ]
+            }
+        ]))
+        .unwrap();
+        let res = find_newer_installer_release("0.4.1", &releases);
+        assert_eq!(res.latest_version, None);
     }
 }

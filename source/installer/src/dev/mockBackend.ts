@@ -1,4 +1,5 @@
 import type { Backend, EventChannel } from "../lib/backend.ts";
+import type { Game, GameInstallProgress } from "../lib/games.ts";
 import type { IpodScan, StoreAction } from "../lib/storeLogic.ts";
 import { simulateChecks, type Wait } from "./checks.ts";
 import {
@@ -25,10 +26,15 @@ export function createMockBackend(
   saveDebug?: (sessionLog: string) => Promise<string | null>,
 ): Backend {
   let cancelled = false;
+  let gameReadonly = false;
   let checkId = 0;
   let overrideAvailable = false;
   let usbReady = !scenario.usbSetup;
   let usbAttempts = 0;
+  const game = (guid: string, name: string, bytes: number): Game =>
+    ({ guid, name, bytes, version: "1.0", cover: null, screenshots: [], blocked: null });
+  const installed = [game("13100", "Cubis 2", 13_504_000), game("88908", "Mini Golf", 31_560_000)];
+  const imports = [game("15032", "The Sims Bowling", 18_500_000), game("33353", "Texas Hold'em", 21_500_000)];
   let simScan: IpodScan = structuredClone(
     scenario.id === "migrate" ? mockRepriseScan : mockIpodScan,
   );
@@ -229,13 +235,67 @@ export function createMockBackend(
       case "cached_firmware_status":
         return { has_ipsw: false, has_decrypted_osos: false };
       case "cancel_store_task":
+      case "cancel_games":
         cancelled = true;
         return;
+      case "open_game_backups":
+      case "open_game_guide":
+        return;
+      case "pick_game_auth_source":
+        return "/Demo/classic65-IC-Info.sidb";
+      case "game_authorization_status":
+      case "backup_game_data":
+      case "set_game_protection":
+      case "import_game_auth_source":
+      case "authorize_ipod_games":
+        if (command === "set_game_protection") gameReadonly = Boolean(args.readonly);
+        return {
+          present: true,
+          readonly: gameReadonly,
+          supported: true,
+          backup_path: command === "backup_game_data" ? "/Demo/Backups/" + args.stage : null,
+          firewire_guid: "000A270012345678",
+          source_ready: true,
+          source_accounts: 12,
+          source_keys: 199,
+          last_transfer_summary:
+            command === "authorize_ipod_games"
+              ? "Created fresh IC-Info.sidb for 000A270012345678 (199 keys added)."
+              : command === "import_game_auth_source"
+                ? "Loaded source IC-Info.sidb (12 accounts, 199 keys)."
+                : null,
+        };
+      case "pick_game_sources":
+        return args.folders ? ["/Demo/All iPods"] : imports.map((g) => `/Demo/${g.name}.ipg`);
+      case "scan_games":
+        return {
+          review_id: args.root ? "demo" : "",
+          installed: args.root ? [...installed] : [],
+          available: (args.paths as string[]).length ? imports.filter((g) => !installed.includes(g)) : [],
+          warnings: [],
+          authorization_present: Boolean(args.root),
+          free_bytes: args.root ? 16_000_000_000 : null,
+        };
+      case "install_games": {
+        cancelled = false;
+        const selected = imports.filter((g) => (args.selected as string[]).includes(g.guid) && !installed.includes(g));
+        const total = selected.reduce((n, g) => n + g.bytes, 0);
+        let done = 0;
+        for (const g of selected) {
+          await wait();
+          if (cancelled) throw new Error("Installation cancelled.");
+          done += g.bytes;
+          channel<GameInstallProgress>(args).onmessage({ name: g.name, done, total });
+          installed.push(g);
+        }
+        return selected.map((g) => g.guid);
+      }
       case "detect_ipod_drives":
         return [{
           ...mockDriveSummary,
           layout: simScan.layout,
           has_revola_bin: simScan.has_revola_bin,
+          installed_firmware_version: simScan.installed_firmware_version ?? null,
           has_loader_bin: simScan.has_loader_bin,
           has_reprise_osos: simScan.has_reprise_osos,
           has_root_revola_bin: simScan.has_root_revola_bin,
@@ -246,6 +306,7 @@ export function createMockBackend(
           reprise_games_count: simScan.reprise_games.length,
           apple_games_count: simScan.apple_games_count,
           apps_count: simScan.apps.length,
+          themes_count: simScan.themes?.length ?? 0,
         }];
       case "migrate_ipod_drive": {
         channel<{ step: string; detail: string; completed: number; total: number }>(args).onmessage({
@@ -396,8 +457,83 @@ export function createMockBackend(
         await wait();
         ch?.onmessage?.({ step: "complete", detail: "Core firmware update complete.", completed: 5, total: 5 });
         simScan.has_revola_bin = true;
+        simScan.installed_firmware_version = mockCatalog.firmware.version;
         return;
       }
+      case "install_catalog_theme": {
+        await wait();
+        const themeArg = args.theme as { id?: string; name?: string; appearances?: string[]; bytes?: number; sha256?: string } | undefined;
+        const theme = themeArg?.id
+          ? mockCatalog.themes?.find((t) => t.id === themeArg.id) ?? themeArg
+          : undefined;
+        if (!theme?.id) throw new Error("Missing theme payload");
+        const installed = {
+          id: theme.id,
+          name: theme.name ?? theme.id,
+          appearances: theme.appearances ?? ["light", "dark"],
+          file_name: `${theme.id}.rvt`,
+          bytes: theme.bytes ?? 54000,
+          sha256: theme.sha256 ?? `sha-${theme.id}`,
+        };
+        simScan.themes = [...(simScan.themes ?? []).filter((t) => t.id !== installed.id), installed];
+        return installed;
+      }
+      case "install_local_rvt_files": {
+        await wait();
+        const paths = (args.paths as string[] | undefined) ?? [];
+        const added = paths.map((p) => {
+          const base = p.split(/[\\/]/).pop() || "custom.rvt";
+          const id = base.replace(/\.rvt$/i, "");
+          return {
+            id,
+            name: id,
+            appearances: ["light", "dark"],
+            file_name: base,
+            bytes: 32768,
+            sha256: `sha-${id}`,
+          };
+        });
+        const existing = (simScan.themes ?? []).filter((t) => !added.some((a) => a.id === t.id));
+        simScan.themes = [...existing, ...added];
+        return added;
+      }
+      case "remove_ipod_theme": {
+        await wait();
+        const fileName = String(args.fileName ?? "");
+        simScan.themes = (simScan.themes ?? []).filter((t) => t.file_name !== fileName);
+        return;
+      }
+      case "compile_and_install_theme": {
+        await wait();
+        const spec = (args.spec as { id?: string; name?: string } | undefined) ?? {};
+        const id = spec.id || "custom-theme";
+        const installed = {
+          id,
+          name: spec.name || id,
+          appearances: ["light", "dark"],
+          file_name: `${id}.rvt`,
+          bytes: 49152,
+          sha256: `sha-${id}`,
+        };
+        simScan.themes = [...(simScan.themes ?? []).filter((t) => t.id !== id), installed];
+        return installed;
+      }
+      case "export_custom_theme": {
+        await wait();
+        const spec = (args.spec as { id?: string } | undefined) ?? {};
+        return `/tmp/${spec.id || "custom-theme"}.rvt`;
+      }
+      case "pick_rvt_files":
+        return [];
+      case "pick_font_files":
+        return [];
+      case "install_font_files": {
+        await wait();
+        const paths = (args.paths as string[] | undefined) ?? [];
+        return paths.map((p) => p.split(/[\\/]/).pop() || "font.ttf");
+      }
+      case "read_image_as_data_url":
+        return "";
       case "import_decrypted_osos":
         await wait();
         return { has_ipsw: true, has_decrypted_osos: true };

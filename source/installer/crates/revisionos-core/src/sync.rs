@@ -711,7 +711,7 @@ where
                 completed: 1,
                 total: 5,
             });
-            disk_mode_upgrade_firmware(root, bin, None)?;
+            disk_mode_upgrade_firmware_inner(root, bin, None, true)?;
             report.firmware_updated = true;
         } else {
             report.notes.push(
@@ -859,20 +859,31 @@ pub fn disk_mode_upgrade_firmware(
     revision_bin: &[u8],
     loader_bin: Option<&[u8]>,
 ) -> Result<(), SyncError> {
+    disk_mode_upgrade_firmware_inner(root, revision_bin, loader_bin, false)
+}
+
+fn disk_mode_upgrade_firmware_inner(
+    root: &Path,
+    revision_bin: &[u8],
+    loader_bin: Option<&[u8]>,
+    force_mirror_osos_cfw: bool,
+) -> Result<(), SyncError> {
     let revision_dir = crate::ipod_drive::resolve_ci_dir(root, "Revision");
     let revola_dir = crate::ipod_drive::resolve_ci_dir(root, "Revola");
     let fw_revision = crate::ipod_drive::resolve_ci_dir(&revision_dir, "Firmware").join("revision.bin");
     let legacy_revola_fw = crate::ipod_drive::resolve_ci_dir(&revola_dir, "Firmware").join("revola.bin");
-    let root_revola = root.join("revola.bin");
-    let osos_cfw = root.join("osos-cfw.bin");
+    let root_revola = crate::ipod_drive::resolve_ci_dir(root, "revola.bin");
+    let osos_cfw = crate::ipod_drive::resolve_ci_dir(root, "osos-cfw.bin");
 
     let existing_primary = if fw_revision.is_file() {
         &fw_revision
     } else {
         &legacy_revola_fw
     };
-    let osos_mirrored =
-        osos_cfw.is_file() && (!existing_primary.is_file() || files_identical(&osos_cfw, existing_primary));
+    let osos_mirrored = osos_cfw.is_file()
+        && (force_mirror_osos_cfw
+            || !existing_primary.is_file()
+            || files_identical(&osos_cfw, existing_primary));
 
     atomic_write_verified(&fw_revision, revision_bin, None, "revision.bin")?;
     if legacy_revola_fw.is_file() {
@@ -1047,6 +1058,8 @@ mod tests {
         };
 
         let catalog = Catalog {
+            themes: Vec::new(),
+            apple_game_previews: Vec::new(),
             schema: 1,
             repo: "aurelian-th/ipod-things".into(),
             repo_name: Some("RevisionOS Official".into()),
@@ -1131,6 +1144,7 @@ mod tests {
                 description: "Dice".into(),
                 changelog: "v0.2.0".into(),
                 icon: None,
+                screenshots: Vec::new(),
                 total_bytes: dice_plist.len() as u64,
                 files: vec![dice_latest_file.clone()],
                 versions: vec![
@@ -1388,6 +1402,32 @@ mod tests {
         assert!(ipod.join("Revision/Extensions/homebrew.rvx").is_file());
         assert_eq!(fs::read(ipod.join("osos-cfw.bin")).unwrap(), b"revision-bin");
         assert!(ipod.join("cfw-loader.bin").is_file());
+
+        /* Re-running migration when revision.bin already exists and differs from
+         * a RepriseOS osos-cfw.bin must still replace osos-cfw.bin with RevisionOS. */
+        fs::write(ipod.join("osos-cfw.bin"), b"reprise-old-osos").unwrap();
+        let report2 = migrate_to_revisionos(
+            ipod,
+            &catalog,
+            Some(b"revision-bin-v2"),
+            &MigrationOptions::default(),
+            |url| {
+                blobs
+                    .get(url)
+                    .cloned()
+                    .ok_or_else(|| SyncError::Download(url.into()))
+            },
+        )
+        .unwrap();
+        assert!(report2.firmware_updated);
+        assert_eq!(
+            fs::read(ipod.join("osos-cfw.bin")).unwrap(),
+            b"revision-bin-v2"
+        );
+        assert_eq!(
+            fs::read(ipod.join("Revision/Firmware/revision.bin")).unwrap(),
+            b"revision-bin-v2"
+        );
     }
 
     #[test]
@@ -1458,5 +1498,54 @@ mod tests {
             fs::read(ipod.join("Revision/Data/Extensions/foldersync/covers.db")).unwrap(),
             b"cached-art"
         );
+    }
+
+    #[test]
+    fn apple_game_previews_never_install_as_games_and_screenshots_stay_out_of_install() {
+        let (mut catalog, blobs) = make_synthetic_assets();
+        catalog.apple_game_previews.push(crate::catalog::AppleGamePreview {
+            guid: "1D000".into(),
+            name: "Vortex".into(),
+            screenshots: vec!["https://example.invalid/AppleGamePreviews/1D000/01.png".into()],
+        });
+        catalog.apps[0].screenshots = vec![
+            "https://example.invalid/Apps/dice/Screenshots/01.png".into(),
+        ];
+
+        let dir = tempdir().unwrap();
+        let ipod = dir.path();
+        fs::create_dir_all(ipod.join("iPod_Control")).unwrap();
+
+        let err = apply_store_actions(
+            ipod,
+            &catalog,
+            &[StoreAction::InstallGame {
+                id: "1D000".into(),
+                version: None,
+                source_url: None,
+            }],
+            |_| unreachable!(),
+        );
+        assert!(matches!(err, Err(SyncError::UnknownItem(_))));
+
+        let report = apply_store_actions(
+            ipod,
+            &catalog,
+            &[StoreAction::InstallApp {
+                id: "dice".into(),
+                version: None,
+                source_url: None,
+            }],
+            |url| {
+                assert!(!url.contains("Screenshots"));
+                blobs
+                    .get(url)
+                    .cloned()
+                    .ok_or_else(|| SyncError::Download(url.into()))
+            },
+        )
+        .unwrap();
+        assert_eq!(report.installed_apps, vec!["dice"]);
+        assert!(!ipod.join("Revision/Apps/dice/Screenshots").exists());
     }
 }

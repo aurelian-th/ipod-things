@@ -8,8 +8,10 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SUPPORTED_AUDIO_EXTENSIONS: &[&str] =
-    &["flac", "m4a", "m4b", "mp4", "mp3", "wav", "aif", "aiff"];
+const SUPPORTED_AUDIO_EXTENSIONS: &[&str] = &[
+    "flac", "opus", "ogg", "oga", "wv", "m4a", "m4b", "mp4", "mp3", "wav", "aif", "aiff", "aifc",
+    "afc",
+];
 
 const SIDECAR_ART_NAMES: &[&str] = &[
     "cover.jpg",
@@ -134,11 +136,14 @@ fn collect_recursive(
 fn format_info_for_ext(ext: &str) -> (u32, &'static str, u8, u16) {
     match ext {
         "flac" => (u32::from_be_bytes(*b"FLAC"), "FLAC audio file", 0, 0),
+        "opus" => (u32::from_be_bytes(*b"OPUS"), "Opus audio file", 0, 0),
+        "ogg" | "oga" => (u32::from_be_bytes(*b"OGG "), "Ogg audio file", 0, 0),
+        "wv" => (u32::from_be_bytes(*b"WV  "), "WavPack audio file", 0, 0),
         "m4b" => (u32::from_be_bytes(*b"M4B "), "Audiobook file", 0, 0),
         "m4a" | "mp4" => (u32::from_be_bytes(*b"M4A "), "AAC audio file", 0, 0),
         "mp3" => (u32::from_be_bytes(*b"MP3 "), "MPEG audio file", 1, 0x0100),
         "wav" => (u32::from_be_bytes(*b"WAV "), "WAV audio file", 0, 0),
-        "aif" | "aiff" => (u32::from_be_bytes(*b"AIFF"), "AIFF audio file", 0, 0),
+        "aif" | "aiff" | "aifc" | "afc" => (u32::from_be_bytes(*b"AIFF"), "AIFF audio file", 0, 0),
         _ => (u32::from_be_bytes(*b"M4A "), "Audio file", 0, 0),
     }
 }

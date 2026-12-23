@@ -149,6 +149,7 @@ pub async fn inspect_music_paths(paths: Vec<String>) -> Result<Vec<HostAudioPrev
 #[tauri::command]
 pub async fn save_ipod_firewire_guid(root: String, guid: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         let parsed = parse_firewire_guid(&guid).map_err(|e| e.to_string())?;
         write_sysinfo_guid(Path::new(&root), &parsed).map_err(|e| e.to_string())?;
         Ok(format_firewire_guid(&parsed))
@@ -179,6 +180,7 @@ pub async fn sync_ipod_music(
     cancel.store(false, Ordering::Release);
 
     tauri::async_runtime::spawn_blocking(move || {
+        let _drive = crate::reserve_drive_operation()?;
         let _guard = running_guard;
         let resolved_guid = match firewire_guid {
             Some(g) if !g.trim().is_empty() => Some(g),

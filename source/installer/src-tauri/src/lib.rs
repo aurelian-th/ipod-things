@@ -1,12 +1,25 @@
 mod device;
 mod firmware;
+mod game_catalog;
+mod games;
 mod install;
 mod music;
 mod package;
 mod store;
 mod theme;
+mod themes_cmd;
 mod updates;
 mod usb_permissions;
+
+// Disk Mode commands run on separate blocking workers. Keep a game install
+// exclusive through its last rename, including against an eject request.
+static GAME_INSTALL: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+fn reserve_drive_operation() -> Result<std::sync::RwLockReadGuard<'static, ()>, String> {
+    GAME_INSTALL
+        .try_read()
+        .map_err(|_| "Wait for the game installation to finish.".into())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,6 +34,7 @@ pub fn run() {
         .manage(install::InstallState::default())
         .manage(store::StoreTaskState::default())
         .manage(music::MusicSyncTaskState::default())
+        .manage(games::GamesState::default())
         .setup(|app| {
             use tauri::Manager;
             let dirs: Vec<_> = [
@@ -45,6 +59,10 @@ pub fn run() {
                     || window
                         .state::<updates::UpdateState>()
                         .installing
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    || window
+                        .state::<games::GamesState>()
+                        .running
                         .load(std::sync::atomic::Ordering::Acquire)
                     || window
                         .state::<music::MusicSyncTaskState>()
@@ -74,6 +92,27 @@ pub fn run() {
             store::detect_ipod_drives,
             store::pick_ipod_drive,
             store::scan_ipod_drive,
+            games::pick_game_sources,
+            games::scan_games,
+            games::install_games,
+            games::cancel_games,
+            games::game_authorization_status,
+            games::backup_game_data,
+            games::set_game_protection,
+            games::open_game_backups,
+            games::open_game_guide,
+            games::pick_game_auth_source,
+            games::import_game_auth_source,
+            games::authorize_ipod_games,
+            themes_cmd::install_catalog_theme,
+            themes_cmd::install_local_rvt_files,
+            themes_cmd::remove_ipod_theme,
+            themes_cmd::compile_and_install_theme,
+            themes_cmd::export_custom_theme,
+            themes_cmd::pick_rvt_files,
+            themes_cmd::pick_font_files,
+            themes_cmd::install_font_files,
+            themes_cmd::read_image_as_data_url,
             store::eject_ipod_drive,
             store::apply_store_changes,
             store::disk_mode_upgrade_firmware,
@@ -104,6 +143,10 @@ pub fn run() {
                     || app
                         .state::<updates::UpdateState>()
                         .installing
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    || app
+                        .state::<games::GamesState>()
+                        .running
                         .load(std::sync::atomic::Ordering::Acquire)
                     || app
                         .state::<music::MusicSyncTaskState>()

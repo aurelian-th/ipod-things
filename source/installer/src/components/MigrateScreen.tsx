@@ -437,9 +437,21 @@ const MigrateScreen: React.FC<IMigrateScreenProps> = ({ onBack, onContinueToInst
         )}
 
         {report && (
-          <section className="rounded-xl border border-[#3e7d47]/40 bg-[#eef7ef] p-4 text-[12px] leading-5 text-[#225129]">
+          <section
+            className={
+              !report.firmware_updated &&
+              (report.source_layout === "reprise_os" || report.source_layout === "mixed")
+                ? "rounded-xl border border-[#c98b42]/50 bg-[#fdf6ec] p-4 text-[12px] leading-5 text-[#6b4410]"
+                : "rounded-xl border border-[#3e7d47]/40 bg-[#eef7ef] p-4 text-[12px] leading-5 text-[#225129]"
+            }
+          >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-[13px] font-bold">Migration complete</h2>
+              <h2 className="text-[13px] font-bold">
+                {!report.firmware_updated &&
+                (report.source_layout === "reprise_os" || report.source_layout === "mixed")
+                  ? "Files migrated (firmware still RepriseOS)"
+                  : "Migration complete"}
+              </h2>
               <button
                 type="button"
                 aria-label="Dismiss migration report"

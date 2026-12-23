@@ -6,11 +6,9 @@ import {
   applyStoreChanges,
   cancelStoreTask,
   detectIpodDrives,
-  diskModeUpgradeFirmware,
   ejectIpodDrive,
   fetchRevisionCatalog,
   getCachedFirmwareStatus,
-  importDecryptedOsos,
   loadCustomRepoUrls,
   pickIpodDrive,
   saveCustomRepoUrls,
@@ -38,14 +36,17 @@ import {
   getExtensionStatus,
   getExtensionVersions,
   isApiCompatible,
+  isFirmwareUpdateAvailable,
   normalizeRepoInput,
   searchStorePackages,
 } from "../lib/storeLogic";
+import { FirmwareUpdateModal } from "./FirmwareUpdateModal";
 import { InstallerScreen } from "./ui/InstallerScreen";
 
 interface IStoreScreenProps {
   onBack: () => void;
   onOpenMigrate: () => void;
+  initialSection?: SectionKind;
 }
 
 type StoreTab = "changes" | "sources" | "sections" | "installed" | "search";
@@ -325,7 +326,7 @@ const TabIcon: React.FC<{ id: StoreTab; active: boolean }> = ({ id, active }) =>
   );
 };
 
-export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate }) => {
+export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate, initialSection = "all" }) => {
   const { headingRef } = useHeadingFocus();
   const [catalog, setCatalog] = React.useState<Catalog | null>(null);
   const [drives, setDrives] = React.useState<IpodDriveSummary[]>([]);
@@ -336,7 +337,7 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
     has_decrypted_osos: false,
   });
   const [tab, setTab] = React.useState<StoreTab>("sections");
-  const [section, setSection] = React.useState<SectionKind>("all");
+  const [section, setSection] = React.useState<SectionKind>(initialSection);
   const [statusFilter, setStatusFilter] = React.useState<"all" | "installed" | "available">("all");
   const [sourceFilter, setSourceFilter] = React.useState<string>("");
   const [query, setQuery] = React.useState("");
@@ -360,6 +361,8 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
   const [pendingRemoveSource, setPendingRemoveSource] = React.useState<RepoSourceStatus | null>(null);
   const [selectedPackageKey, setSelectedPackageKey] = React.useState<string | null>(null);
   const [selectedSourceUrl, setSelectedSourceUrl] = React.useState<string | null>(null);
+  const [showFwModal, setShowFwModal] = React.useState(false);
+  const promptedFwRootRef = React.useRef<string>("");
   const consolePreRef = React.useRef<HTMLPreElement | null>(null);
 
   React.useEffect(() => {
@@ -513,67 +516,18 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
     }
   };
 
-  const upgradeFirmware = async () => {
-    if (!selectedRoot) return;
-    setBusy(true);
-    setShowConsole(true);
-    setError("");
-    setStatusMessage("");
-    setLogLines([]);
-    const startDetail = fwCache.has_decrypted_osos
-      ? "Preparing revision.bin rebuild from cached Apple 2.0.5 firmware..."
-      : "Preparing revision.bin rebuild from existing iPod firmware...";
-    setProgress({ step: "start", detail: startDetail, completed: 0, total: 5 });
-    appendLog(startDetail);
-    try {
-      await diskModeUpgradeFirmware(selectedRoot, (ev) => {
-        setProgress(ev);
-        appendLog(ev.detail);
-      });
-      setProgress({
-        step: "scan",
-        detail: "Rescanning iPod drive...",
-        completed: 5,
-        total: 5,
-      });
-      appendLog("Rescanning iPod drive...");
-      const updated = await scanIpodDrive(selectedRoot);
-      setScan(updated);
-      setFwCache(await getCachedFirmwareStatus());
-      setStatusMessage(
-        updated.reprise_osos_matches_revola
-          ? "Updated /Revision/Firmware/revision.bin and synced /osos-cfw.bin."
-          : "Updated /Revision/Firmware/revision.bin on your iPod.",
-      );
-      appendLog("Core firmware update complete.");
-    } catch (err) {
-      const msg = errorDetail(err);
-      setError(msg);
-      appendLog(`Error: ${msg}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImportOsos = async () => {
-    setError("");
-    setStatusMessage("");
-    try {
-      const next = await importDecryptedOsos();
-      setFwCache(next);
-      if (next.has_decrypted_osos) {
-        setStatusMessage(
-          "Cached verified Apple 2.0.5 firmware. You can now update revision.bin without DFU.",
-        );
-      }
-    } catch (err) {
-      setError(errorDetail(err));
-    }
-  };
-
-  const canRebuildWithoutDfu = Boolean(
-    scan && (fwCache.has_decrypted_osos || scan.has_revola_bin || scan.has_reprise_osos),
+  const fwUpdateAvailable = Boolean(
+    catalog &&
+      scan &&
+      isFirmwareUpdateAvailable(scan.installed_firmware_version, catalog.firmware.version),
   );
+
+  React.useEffect(() => {
+    if (fwUpdateAvailable && scan && promptedFwRootRef.current !== scan.root) {
+      promptedFwRootRef.current = scan.root;
+      setShowFwModal(true);
+    }
+  }, [fwUpdateAvailable, scan]);
 
   const sources = React.useMemo(() => (catalog ? resolveSources(catalog) : []), [catalog]);
   const updates = React.useMemo(
@@ -1321,32 +1275,25 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
                 {ejecting ? "Ejecting..." : "Eject"}
               </button>
             )}
-            {scan && (
-              <button
-                type="button"
-                disabled={busy || loading || ejecting || !canRebuildWithoutDfu}
-                title={
-                  fwCache.has_decrypted_osos
-                    ? "Rebuild and update revision.bin on your iPod without DFU"
-                    : canRebuildWithoutDfu
-                      ? "Recover Apple 2.0.5 base from your iPod's existing firmware and rebuild without DFU"
-                      : "Import a decrypted osos.bin or revision.bin, or run DFU install once first"
-                }
-                onClick={() => void upgradeFirmware()}
-                className="store-nav-btn px-2.5 py-1 text-[11px] font-semibold"
-              >
-                {canRebuildWithoutDfu ? "Update revision.bin" : "Update revision.bin (no cache)"}
-              </button>
-            )}
-            {!fwCache.has_decrypted_osos && (
+            {scan && catalog && (
               <button
                 type="button"
                 disabled={busy || loading || ejecting}
-                title="Import a local decrypted Apple 2.0.5 osos.bin or existing revision.bin to rebuild firmware without DFU"
-                onClick={() => void handleImportOsos()}
-                className="store-nav-btn px-2.5 py-1 text-[11px] font-semibold"
+                title={
+                  fwUpdateAvailable
+                    ? `Update iPod from v${scan.installed_firmware_version ?? "unknown"} to RevisionOS v${catalog.firmware.version}`
+                    : `Manage RevisionOS core firmware (${scan.installed_firmware_version ? `v${scan.installed_firmware_version}` : `v${catalog.firmware.version}`})`
+                }
+                onClick={() => setShowFwModal(true)}
+                className={
+                  fwUpdateAvailable
+                    ? "store-btn-green px-2.5 py-1 text-[11px] font-bold"
+                    : "store-nav-btn px-2.5 py-1 text-[11px] font-semibold"
+                }
               >
-                Import osos.bin...
+                {fwUpdateAvailable
+                  ? `Update to v${catalog.firmware.version}`
+                  : "Software update"}
               </button>
             )}
             {logLines.length > 0 && !busy && (
@@ -1727,6 +1674,24 @@ export const StoreScreen: React.FC<IStoreScreenProps> = ({ onBack, onOpenMigrate
               </pre>
             </div>
           </div>
+        )}
+
+        {scan && catalog && (
+          <FirmwareUpdateModal
+            open={showFwModal}
+            scan={scan}
+            catalog={catalog}
+            fwCache={fwCache}
+            onFwCacheChange={setFwCache}
+            onUpdated={async () => {
+              const updated = await scanIpodDrive(scan.root);
+              setScan(updated);
+              setStatusMessage(
+                `Updated iPod to RevisionOS v${catalog.firmware.version}. Safely eject and reboot your iPod.`,
+              );
+            }}
+            onClose={() => setShowFwModal(false)}
+          />
         )}
 
         {pendingRemoveSource && (
