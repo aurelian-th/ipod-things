@@ -11,15 +11,15 @@
   "whats_new": [
     {
       "id": "album-artists",
-      "title": "Album Artists 0.2.1",
-      "summary": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
-      "version": "0.2.1"
+      "title": "Album Artists 0.2.2",
+      "summary": "Fixed featured tracks appearing last in Albums, Album Artists, and Artists when Split Artists is enabled. Tracks now follow disc and track order.",
+      "version": "0.2.2"
     },
     {
       "id": "appearance",
-      "title": "Appearance 0.2.3",
-      "summary": "Appearance 0.2.3 built for RevisionOS API 1.47.",
-      "version": "0.2.3"
+      "title": "Appearance 0.3.0",
+      "summary": "Added rounded pill and translucent Liquid Glass selection bars, rounded Cover Flow and Now Playing album art, Classic 5G full-width menu mode (no split screen), and live FreeType custom system fonts loaded from /Revision/Fonts.",
+      "version": "0.3.0"
     },
     {
       "id": "flac",
@@ -29,21 +29,21 @@
     },
     {
       "id": "foldersync",
-      "title": "Folder Sync 0.1.2",
-      "summary": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
-      "version": "0.1.2"
+      "title": "Folder Sync 0.1.3",
+      "summary": "Restored rotating album covers in the Music preview and the current track's cover in the Now Playing preview on the main menu.",
+      "version": "0.1.3"
     },
     {
       "id": "hold-standby-clock",
-      "title": "Hold Standby Clock 1.0.2",
-      "summary": "Fixed Now Playing volume slider staying stuck after Hold lock/unlock or inline remote volume changes, and used an instant standby clock transition over full-screen canvas views like Synced Lyrics.",
-      "version": "1.0.2"
+      "title": "Hold Standby Clock 1.1.0",
+      "summary": "Added a full-screen clock with light and dark backgrounds, a Never option, and support for headset controls while locked.",
+      "version": "1.1.0"
     },
     {
       "id": "iap2",
-      "title": "Car Audio 1.3.4",
-      "summary": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
-      "version": "1.3.4"
+      "title": "Car Audio 1.3.5",
+      "summary": "Car Audio 1.3.5 built for RevisionOS API 1.77.",
+      "version": "1.3.5"
     },
     {
       "id": "lyrics",
@@ -67,7 +67,7 @@
       "id": "extension-categories",
       "title": "Extension categories",
       "summary": "Every .rvx extension now encodes its category (Audio, Customization, Media, Utility, Connectivity, Developer) in RVMF.",
-      "version": "1.80.0"
+      "version": "1.81.0"
     }
   ],
   "categories": [
@@ -104,23 +104,23 @@
   ],
   "firmware": {
     "name": "RevisionOS Core",
-    "version": "1.80.0",
-    "api": "1.80",
+    "version": "1.81.0",
+    "api": "1.81",
     "target": "classic7g",
-    "checks": 312,
-    "output_bytes": 10765568,
+    "checks": 320,
+    "output_bytes": 10769664,
     "requires_custom_build": true,
     "files": {
       "firmware.json": {
         "path": "Firmware/firmware.json",
-        "bytes": 22965,
-        "sha256": "4cad7f345e5b08135f14e54b944e07ad308c3cefd13030c43c355ff912e220ba",
+        "bytes": 23792,
+        "sha256": "b6b9c875edacd85b7c470686c3b345e751e8a084224e3028c5efb885eda7fa88",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.json"
       },
       "firmware.data": {
         "path": "Firmware/firmware.data",
-        "bytes": 115913,
-        "sha256": "8daf1ee6deebdd49533c16aa29694d98423a30529d182ae4d51f8db61951c811",
+        "bytes": 119081,
+        "sha256": "696203948ebe38e93cf6c4fd3429e02b2c1ff4ef4d733e60207b12bde2fee368",
         "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Firmware/firmware.data"
       },
       "companion.json": {
@@ -142,7 +142,7 @@
       "id": "album-artists",
       "name": "Album Artists",
       "type": "media",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "0xAu",
       "note": "Adapted from RepriseOS",
       "stability": "beta",
@@ -153,29 +153,30 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Browse music grouped by Album Artist (TPE2) with Track Artist fallback, sort-tag ordering, album artwork, and long-press artist context menu.",
-      "changelog": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
+      "changelog": "Fixed featured tracks appearing last in Albums, Album Artists, and Artists when Split Artists is enabled. Tracks now follow disc and track order.",
       "file": "Extensions/album-artists.rvx",
-      "bytes": 11444,
-      "sha256": "a54d315a5c2e32e163448d9511f2d4f60c4b23087e16bc50a564dc8b0815ff79",
+      "bytes": 11452,
+      "sha256": "d481a2d49fd76420060ec8e56c5ea8b34fef9522092a8b3679dd97ef02300419",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx",
       "versions": [
         {
-          "version": "0.2.1",
+          "version": "0.2.2",
           "date": "",
-          "changelog": "Album Artists 0.2.1 built for RevisionOS API 1.80.",
+          "changelog": "Fixed featured tracks appearing last in Albums, Album Artists, and Artists when Split Artists is enabled. Tracks now follow disc and track order.",
           "api": "1.80",
           "file": "Extensions/album-artists.rvx",
-          "bytes": 11444,
-          "sha256": "a54d315a5c2e32e163448d9511f2d4f60c4b23087e16bc50a564dc8b0815ff79",
+          "bytes": 11452,
+          "sha256": "d481a2d49fd76420060ec8e56c5ea8b34fef9522092a8b3679dd97ef02300419",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/album-artists.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/album-artists.png"
     },
     {
       "id": "ambient-art",
       "name": "Ambient Art",
       "type": "customization",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -185,63 +186,65 @@
       "api": "1.78",
       "default_enabled": false,
       "requires_custom_core": false,
-      "description": "Dynamic album-art ambient background glow behind Cover Flow and Now Playing in Light and Dark mode.",
-      "changelog": "Ambient Art 0.1.1 built for RevisionOS API 1.78.",
+      "description": "Dynamic album-art ambient glow, full-screen backdrop, and frosted glass styles for Cover Flow and Now Playing.",
+      "changelog": "Added Glow Style selector (Halo, Full Screen, and Full + Frosted) with full-screen album-color-matched Cover Flow and Now Playing backdrops and a frosted title in Cover Flow.",
       "file": "Extensions/ambient-art.rvx",
-      "bytes": 6840,
-      "sha256": "69fd04d7c66e9dc773b757a759eed10ddf6002f25e389134238406ee5f2ad2d7",
+      "bytes": 9084,
+      "sha256": "05f93744d8f53ffc2deef471669291758b306e90bb6cc7254bfb6f42b90b2044",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/ambient-art.rvx",
       "versions": [
         {
-          "version": "0.1.1",
+          "version": "0.2.0",
           "date": "",
-          "changelog": "Ambient Art 0.1.1 built for RevisionOS API 1.78.",
+          "changelog": "Added Glow Style selector (Halo, Full Screen, and Full + Frosted) with full-screen album-color-matched Cover Flow and Now Playing backdrops and a frosted title in Cover Flow.",
           "api": "1.78",
           "file": "Extensions/ambient-art.rvx",
-          "bytes": 6840,
-          "sha256": "69fd04d7c66e9dc773b757a759eed10ddf6002f25e389134238406ee5f2ad2d7",
+          "bytes": 9084,
+          "sha256": "05f93744d8f53ffc2deef471669291758b306e90bb6cc7254bfb6f42b90b2044",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/ambient-art.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/ambient-art.png"
     },
     {
       "id": "appearance",
       "name": "Appearance",
       "type": "customization",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "author": "0xAu",
       "note": "Adapted from RevolaOS and RepriseOS",
       "stability": "alpha",
       "models": [
         "classic7g"
       ],
-      "api": "1.47",
+      "api": "1.81",
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Dark Mode, Accent Color and themes that recolour the screens and replace the artwork.",
-      "changelog": "Appearance 0.2.3 built for RevisionOS API 1.47.",
+      "changelog": "Added rounded pill and translucent Liquid Glass selection bars, rounded Cover Flow and Now Playing album art, Classic 5G full-width menu mode (no split screen), and live FreeType custom system fonts loaded from /Revision/Fonts.",
       "file": "Extensions/appearance.rvx",
-      "bytes": 128788,
-      "sha256": "c1f18fe7da8fbe390081a1d4f1283b15da343a854b3d607bd871f808b1ce5b60",
+      "bytes": 145840,
+      "sha256": "67700a02c471f0fa133012bb56c7b9408cf4096925e34ad638e3ca6a883ac895",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx",
       "versions": [
         {
-          "version": "0.2.3",
+          "version": "0.3.0",
           "date": "",
-          "changelog": "Appearance 0.2.3 built for RevisionOS API 1.47.",
-          "api": "1.47",
+          "changelog": "Added rounded pill and translucent Liquid Glass selection bars, rounded Cover Flow and Now Playing album art, Classic 5G full-width menu mode (no split screen), and live FreeType custom system fonts loaded from /Revision/Fonts.",
+          "api": "1.81",
           "file": "Extensions/appearance.rvx",
-          "bytes": 128788,
-          "sha256": "c1f18fe7da8fbe390081a1d4f1283b15da343a854b3d607bd871f808b1ce5b60",
+          "bytes": 145840,
+          "sha256": "67700a02c471f0fa133012bb56c7b9408cf4096925e34ad638e3ca6a883ac895",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/appearance.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/appearance.png"
     },
     {
       "id": "battery-percentage",
       "name": "Battery Percentage",
       "type": "customization",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -252,23 +255,24 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Shows live battery percentage in the status bar with four selectable modes under Settings > Display & Theme > Battery Percentage: Off, Near Battery, Inside Battery, and Only Percentage.",
-      "changelog": "Battery Percentage 0.1.6 built for RevisionOS API 1.74.",
+      "changelog": "Battery Percentage 0.1.7 built for RevisionOS API 1.74.",
       "file": "Extensions/battery-percentage.rvx",
-      "bytes": 6152,
-      "sha256": "432391ecf38fdd8fcc1025040bf90ec1811e39a42ebb9b3233d8c15c3e05b0c2",
+      "bytes": 6296,
+      "sha256": "1845d849fa7e8fe6565fa85576ac205b0ce9224f3ed4d9a469c41c9997ca3e8a",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/battery-percentage.rvx",
       "versions": [
         {
-          "version": "0.1.6",
+          "version": "0.1.7",
           "date": "",
-          "changelog": "Battery Percentage 0.1.6 built for RevisionOS API 1.74.",
+          "changelog": "Battery Percentage 0.1.7 built for RevisionOS API 1.74.",
           "api": "1.74",
           "file": "Extensions/battery-percentage.rvx",
-          "bytes": 6152,
-          "sha256": "432391ecf38fdd8fcc1025040bf90ec1811e39a42ebb9b3233d8c15c3e05b0c2",
+          "bytes": 6296,
+          "sha256": "1845d849fa7e8fe6565fa85576ac205b0ce9224f3ed4d9a469c41c9997ca3e8a",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/battery-percentage.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/battery-percentage.png"
     },
     {
       "id": "channels",
@@ -301,7 +305,8 @@
           "sha256": "bfa25b64d66512d7d201cd328a4f11dbaf7c4a473062329c6306f53de647e19e",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/channels.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/channels.png"
     },
     {
       "id": "chapter-marks",
@@ -334,7 +339,8 @@
           "sha256": "f763988fae4fb883f7c9d6303c7477f144d0fbe9379e9f0834f8f084a8cd69fc",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/chapter-marks.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/chapter-marks.png"
     },
     {
       "id": "chapter-menu",
@@ -367,7 +373,8 @@
           "sha256": "5fc87c6d2b1acb515327aef61294de3e23c8c3e4536e31bbbf644ab10e8bd75d",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/chapter-menu.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/chapter-menu.png"
     },
     {
       "id": "clicker-modes",
@@ -400,7 +407,8 @@
           "sha256": "3c0c014fe1e7f3951680b0ceb92f8cd02e68eda30028d206529a19466414d10a",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/clicker-modes.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/clicker-modes.png"
     },
     {
       "id": "codec",
@@ -433,7 +441,8 @@
           "sha256": "099bdbe5f7e651564464755ac144256db698c20e4554100b8426013d4ccafa54",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/codec.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/codec.png"
     },
     {
       "id": "compressor",
@@ -466,7 +475,8 @@
           "sha256": "8ec8ca963dc4c1f197ff36fd23b6cbd5404866fa0639166e98d187d6049cda71",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/compressor.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/compressor.png"
     },
     {
       "id": "cover-grid",
@@ -499,7 +509,8 @@
           "sha256": "f9289c6b6d3106ea21099e0036dd8050b678add8500aca41c864a88b51bba9e6",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/cover-grid.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/cover-grid.png"
     },
     {
       "id": "crossfeed",
@@ -532,13 +543,14 @@
           "sha256": "65b82cd922bd831ecf358891c05c22a1caf08692921b0be8694c807ba1cf194b",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/crossfeed.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/crossfeed.png"
     },
     {
       "id": "equalizer",
       "name": "Equalizer",
       "type": "audio",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "RevolaOS",
       "note": "Partly adapted from RepriseOS",
       "stability": "beta",
@@ -549,23 +561,24 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Stop the EQ presets from distorting, and add a Custom preset with five bands you shape yourself.",
-      "changelog": "Equalizer 0.1.0 built for RevisionOS API 1.66.",
+      "changelog": "Equalizer 0.1.1 built for RevisionOS API 1.66.",
       "file": "Extensions/equalizer.rvx",
-      "bytes": 19288,
-      "sha256": "495afe8beefebeabe5f34bd00727df60e10efe824530f6e73c201d08f536c424",
+      "bytes": 19384,
+      "sha256": "6c33be2f7bab4c7faa4b3527b68148ecac9d5e88de9ebd727e3d009d43db83f6",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/equalizer.rvx",
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "date": "",
-          "changelog": "Equalizer 0.1.0 built for RevisionOS API 1.66.",
+          "changelog": "Equalizer 0.1.1 built for RevisionOS API 1.66.",
           "api": "1.66",
           "file": "Extensions/equalizer.rvx",
-          "bytes": 19288,
-          "sha256": "495afe8beefebeabe5f34bd00727df60e10efe824530f6e73c201d08f536c424",
+          "bytes": 19384,
+          "sha256": "6c33be2f7bab4c7faa4b3527b68148ecac9d5e88de9ebd727e3d009d43db83f6",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/equalizer.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/equalizer.png"
     },
     {
       "id": "eu-volume-limit",
@@ -598,7 +611,8 @@
           "sha256": "d61babbdac686e635c24b5240a6b4eec73c6144d7b317b11a8ad88200d4f22b4",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/eu-volume-limit.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/eu-volume-limit.png"
     },
     {
       "id": "fast-seek",
@@ -631,7 +645,8 @@
           "sha256": "3d22a4ee14c0bdd19d12b6663c25268f146b1dcc23a546e72f435dff89e7f1c3",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/fast-seek.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/fast-seek.png"
     },
     {
       "id": "file-info",
@@ -664,7 +679,8 @@
           "sha256": "fcf0e4bcd10cd0704691a8bae49d8a997f51c81fc7bf944b978a0e9ad099a2c1",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/file-info.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/file-info.png"
     },
     {
       "id": "flac",
@@ -697,7 +713,8 @@
           "sha256": "8c1ddc0a8def4458584afe7d5180ed80e1b91cfa09edcf0ed43f14756b2f1510",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flac.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/flac.png"
     },
     {
       "id": "flat-cover",
@@ -730,13 +747,14 @@
           "sha256": "011caecafabe446e0b5af0b405a546ac1478feb160b30690f21015e665c17d53",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/flat-cover.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/flat-cover.png"
     },
     {
       "id": "foldersync",
       "name": "Folder Sync",
       "type": "media",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "author": "0xAu",
       "note": "Adapted from IpodOS-Research",
       "stability": "beta",
@@ -747,23 +765,24 @@
       "default_enabled": false,
       "requires_custom_core": true,
       "description": "On-device drag-and-drop sync for FLAC, Opus, Ogg Vorbis, WavPack, ALAC/AAC (.m4a/.m4b/.mp4), MP3, WAV, and AIFF under /Music and .m3u playlists under /Playlists, with 255-byte long paths, FAT32 Unicode LFN fix, and cached RGB565 album art; requires RevisionOS core API 1.76+.",
-      "changelog": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
+      "changelog": "Restored rotating album covers in the Music preview and the current track's cover in the Now Playing preview on the main menu.",
       "file": "Extensions/foldersync.rvx",
-      "bytes": 120636,
-      "sha256": "53bbe650f74878a4667a0062b4d35f15ecd405ec4ae1c217826fb48ff9a62869",
+      "bytes": 122348,
+      "sha256": "f3b625f7f121093da160a77eca14ec6b449e6d36615f3ba9914ecb838b6bb8e5",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx",
       "versions": [
         {
-          "version": "0.1.2",
+          "version": "0.1.3",
           "date": "",
-          "changelog": "Folder Sync 0.1.2 built for RevisionOS API 1.76.",
+          "changelog": "Restored rotating album covers in the Music preview and the current track's cover in the Now Playing preview on the main menu.",
           "api": "1.76",
           "file": "Extensions/foldersync.rvx",
-          "bytes": 120636,
-          "sha256": "53bbe650f74878a4667a0062b4d35f15ecd405ec4ae1c217826fb48ff9a62869",
+          "bytes": 122348,
+          "sha256": "f3b625f7f121093da160a77eca14ec6b449e6d36615f3ba9914ecb838b6bb8e5",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/foldersync.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/foldersync.png"
     },
     {
       "id": "hires-wav",
@@ -796,13 +815,14 @@
           "sha256": "e2c5034f2702be3bad828ef83e8f0cb0eb35a9c320e2def3a1b09b95ff08bd23",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hires-wav.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/hires-wav.png"
     },
     {
       "id": "hold-standby-clock",
       "name": "Hold Standby Clock",
       "type": "customization",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -812,24 +832,25 @@
       "api": "1.74",
       "default_enabled": false,
       "requires_custom_core": true,
-      "description": "Jumps straight to Apple's standby clock when Hold is locked while keeping the Backlight Timer; requires RevisionOS revision.bin.",
-      "changelog": "Fixed Now Playing volume slider staying stuck after Hold lock/unlock or inline remote volume changes, and used an instant standby clock transition over full-screen canvas views like Synced Lyrics.",
+      "description": "Choose the Apple clock, Always-On, or Never. Hold Standby controls whether the clock opens as soon as you lock the iPod.",
+      "changelog": "Added a full-screen clock with light and dark backgrounds, a Never option, and support for headset controls while locked.",
       "file": "Extensions/hold-standby-clock.rvx",
-      "bytes": 1236,
-      "sha256": "0a6084475a2766fd9e9e24ac01581ff9bc9a75ef4b6463b5456c98440da2650e",
+      "bytes": 16012,
+      "sha256": "8533f2673544f1b814448df29ab8f84bdba96aff33aefa925eb53735a6d8b5f1",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hold-standby-clock.rvx",
       "versions": [
         {
-          "version": "1.0.2",
-          "date": "2026-11-26",
-          "changelog": "Fixed Now Playing volume slider staying stuck after Hold lock/unlock or inline remote volume changes, and used an instant standby clock transition over full-screen canvas views like Synced Lyrics.",
+          "version": "1.1.0",
+          "date": "",
+          "changelog": "Added a full-screen clock with light and dark backgrounds, a Never option, and support for headset controls while locked.",
           "api": "1.74",
           "file": "Extensions/hold-standby-clock.rvx",
-          "bytes": 1236,
-          "sha256": "0a6084475a2766fd9e9e24ac01581ff9bc9a75ef4b6463b5456c98440da2650e",
+          "bytes": 16012,
+          "sha256": "8533f2673544f1b814448df29ab8f84bdba96aff33aefa925eb53735a6d8b5f1",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/hold-standby-clock.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/hold-standby-clock.png"
     },
     {
       "id": "homebrew",
@@ -862,7 +883,8 @@
           "sha256": "91d80bd49da0857261d7729412f56f7454f3111c4ad310af8caf33dc1c3d79e7",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/homebrew.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/homebrew.png"
     },
     {
       "id": "iap-auth-bypass",
@@ -895,13 +917,14 @@
           "sha256": "7e1ec66823550a9c14babd6d55af4216bddf9608a0bad55d2b94d03740cf4fd7",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap-auth-bypass.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/iap-auth-bypass.png"
     },
     {
       "id": "iap2",
       "name": "Car Audio",
       "type": "connectivity",
-      "version": "1.3.4",
+      "version": "1.3.5",
       "author": "0xAu",
       "note": "Adapted from PodBox",
       "stability": "stable",
@@ -911,30 +934,31 @@
       "api": "1.77",
       "default_enabled": true,
       "requires_custom_core": true,
-      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz / 48 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Verified working on VW MIB3, UConnect 4, 2023 Honda CR-V Hybrid, 2026 Subaru Crosstrek, 2023 Toyota GR86, and Mazda MX-30.",
-      "changelog": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
+      "description": "Switch USB car protocol between iAP1 and iAP2 with 44.1 kHz / 48 kHz digital audio, artwork, library sync, steering-wheel controls, connect play guard, and opt-in diagnostics logging. Verified working on VW Group MIB3, Stellantis UConnect 4, Honda Display Audio, Mazda Connect 2, Subaru STARLINK, and Toyota / Subaru BRZ Multimedia.",
+      "changelog": "Car Audio 1.3.5 built for RevisionOS API 1.77.",
       "file": "Extensions/iap2.rvx",
-      "bytes": 57148,
-      "sha256": "bb66df8ff337450ba076fbef2d186bed832eb846a4d464178c71af2baf010a5e",
+      "bytes": 57968,
+      "sha256": "b9f41eabcbdae8eb3c16d86c995327661d1d02f9029c2e22ce4a6a473e616416",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx",
       "versions": [
         {
-          "version": "1.3.4",
+          "version": "1.3.5",
           "date": "",
-          "changelog": "Car Audio 1.3.4 built for RevisionOS API 1.77.",
+          "changelog": "Car Audio 1.3.5 built for RevisionOS API 1.77.",
           "api": "1.77",
           "file": "Extensions/iap2.rvx",
-          "bytes": 57148,
-          "sha256": "bb66df8ff337450ba076fbef2d186bed832eb846a4d464178c71af2baf010a5e",
+          "bytes": 57968,
+          "sha256": "b9f41eabcbdae8eb3c16d86c995327661d1d02f9029c2e22ce4a6a473e616416",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/iap2.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/iap2.png"
     },
     {
       "id": "listening-stats",
       "name": "Listening Stats",
       "type": "media",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "0xAu",
       "note": "",
       "stability": "beta",
@@ -945,23 +969,24 @@
       "default_enabled": false,
       "requires_custom_core": false,
       "description": "Logs plays to Last.fm / ListenBrainz /.scrobbler.log with configurable Count Play At threshold and shows on-device Year in Review (Wrapped), Top Songs, Top Artists, Top Albums, and Recent Plays under Music.",
-      "changelog": "Listening Stats 0.1.0 built for RevisionOS API 1.80.",
+      "changelog": "Listening Stats 0.1.1 built for RevisionOS API 1.80.",
       "file": "Extensions/listening-stats.rvx",
-      "bytes": 12924,
-      "sha256": "232f76aaea2ce04fb850d569f6d1f676d8f304d3cfb8dc2a3677fa8c1e5e053e",
+      "bytes": 12932,
+      "sha256": "da64db79b62d4ec34af95dcfa7a9d7f7ac5684b23266b0c6b9051c8ae183d299",
       "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/listening-stats.rvx",
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "date": "",
-          "changelog": "Listening Stats 0.1.0 built for RevisionOS API 1.80.",
+          "changelog": "Listening Stats 0.1.1 built for RevisionOS API 1.80.",
           "api": "1.80",
           "file": "Extensions/listening-stats.rvx",
-          "bytes": 12924,
-          "sha256": "232f76aaea2ce04fb850d569f6d1f676d8f304d3cfb8dc2a3677fa8c1e5e053e",
+          "bytes": 12932,
+          "sha256": "da64db79b62d4ec34af95dcfa7a9d7f7ac5684b23266b0c6b9051c8ae183d299",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/listening-stats.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/listening-stats.png"
     },
     {
       "id": "long-audio-fix",
@@ -994,7 +1019,8 @@
           "sha256": "194bcb7fae77b4d630828eb0c0c4aa08bbaa3cc54c151678d88d4914d6bd52a4",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/long-audio-fix.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/long-audio-fix.png"
     },
     {
       "id": "lyrics",
@@ -1027,7 +1053,8 @@
           "sha256": "eeb55e37cf983ca6945010506fa9539504bec8451513f39e30667b16314b39d3",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/lyrics.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/lyrics.png"
     },
     {
       "id": "night-shift",
@@ -1060,7 +1087,8 @@
           "sha256": "d3ab7e9acedcd6b250a56af5f066f9629ed1db226eb946d2dcd61c4f3f5ef1df",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/night-shift.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/night-shift.png"
     },
     {
       "id": "opus",
@@ -1093,7 +1121,8 @@
           "sha256": "51a3908c6c85b9fc193298ad04b6e9803e16698716ae9ef8f4d1c1fb53196f01",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/opus.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/opus.png"
     },
     {
       "id": "playback-queue",
@@ -1126,7 +1155,8 @@
           "sha256": "e79d0e6ac9e6579852d0a08d9b389a8486371f2ef10eaa565679205c3a02c18d",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/playback-queue.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/playback-queue.png"
     },
     {
       "id": "progress-indicator",
@@ -1159,7 +1189,8 @@
           "sha256": "c925a28b190b3e37203b2102ee8b3a5cff314b068bebb1a24a20c1c597f99b8b",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/progress-indicator.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/progress-indicator.png"
     },
     {
       "id": "recently-added",
@@ -1192,7 +1223,8 @@
           "sha256": "d8f5d6b8607dd99c0bfa4963d8206a07b2dd8cee848b9469ef573091da4ad131",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/recently-added.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/recently-added.png"
     },
     {
       "id": "silent-remote-volume",
@@ -1225,7 +1257,8 @@
           "sha256": "151a6b3639ddb8e9402aa1b94bc8c4cde8d990f2f9c1b30b2c897d67be657400",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/silent-remote-volume.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/silent-remote-volume.png"
     },
     {
       "id": "split-artists",
@@ -1258,7 +1291,8 @@
           "sha256": "6de315be5fbd7a2d28fd9cbcba9e3a213e1b4afe0dfd0797ff085eac3967431a",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/split-artists.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/split-artists.png"
     },
     {
       "id": "starred-songs",
@@ -1291,7 +1325,8 @@
           "sha256": "951ab565d24c3127faebaab0e45b7145d2a354336de26ba11b25d9031bbe866c",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/starred-songs.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/starred-songs.png"
     },
     {
       "id": "usb-debug",
@@ -1324,7 +1359,8 @@
           "sha256": "830370305f050d4b15141ba6cc70612206b4d7e0f2a3ad32bca6ec0edae24710",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/usb-debug.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/usb-debug.png"
     },
     {
       "id": "vorbis",
@@ -1357,7 +1393,8 @@
           "sha256": "cd5ce40a1722703b2920be62477b22768613711359d4812c7e20b76560b590be",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/vorbis.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/vorbis.png"
     },
     {
       "id": "wavpack",
@@ -1390,7 +1427,8 @@
           "sha256": "84b049eda99e2b31da3b30af7f71214c6d5129b02afc27b584f00ef7e36a7ba5",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/wavpack.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/wavpack.png"
     },
     {
       "id": "years",
@@ -1423,7 +1461,8 @@
           "sha256": "7ef4d5aebc1e76f4a0b54d5cb6586adc1bea869176a48673ac236b6cf8052fc5",
           "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Extensions/years.rvx"
         }
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/years.png"
     }
   ],
   "games": [
@@ -1491,6 +1530,10 @@
             }
           ]
         }
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/2048.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/2048/Screenshots/Screenshot1.png"
       ]
     },
     {
@@ -2159,6 +2202,11 @@
             }
           ]
         }
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/angrybirds.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Screenshots/Screenshot1.png",
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/angrybirds/Screenshots/Screenshot2.png"
       ]
     },
     {
@@ -2561,6 +2609,11 @@
             }
           ]
         }
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/doodlejump.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/doodlejump/Screenshots/Screenshot1.png",
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/doodlejump/Screenshots/Screenshot2.png"
       ]
     },
     {
@@ -2935,6 +2988,11 @@
             }
           ]
         }
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/pvz.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Screenshots/Screenshot1.png",
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Games/pvz/Screenshots/Screenshot2.png"
       ]
     }
   ],
@@ -3003,6 +3061,224 @@
             }
           ]
         }
+      ],
+      "icon": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Icons/dice.png"
+    }
+  ],
+  "themes": [
+    {
+      "id": "caesar-veridis",
+      "name": "Caesar Veridis",
+      "author": "0xAu",
+      "version": "1.2",
+      "appearances": [
+        "light",
+        "dark"
+      ],
+      "description": "Botanical dark pine green and light sage theme with organic leafy vines, emerald highlights, and book-style serif typography.",
+      "preview_colors": {
+        "light": {
+          "background": "#f2f7f3",
+          "text": "#162e23",
+          "accent_fill": "#127c5a",
+          "accent_text": "#0f6a4d",
+          "on_accent": "#ffffff",
+          "selection": "#127c5a",
+          "cover_border": "#a8c7b5",
+          "icon_tint": "#0f6a4d"
+        },
+        "dark": {
+          "background": "#21392f",
+          "text": "#f0f5f1",
+          "accent_fill": "#118260",
+          "accent_text": "#62e6ba",
+          "on_accent": "#ffffff",
+          "selection": "#118260",
+          "cover_border": "#3d6252",
+          "icon_tint": "#62e6ba"
+        }
+      },
+      "file": "Themes/caesar-veridis.rvt",
+      "bytes": 87844,
+      "sha256": "9dec4f89f5d0190a014976c39fd16feddc8832287bee3c125e2486301240fa6b",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/caesar-veridis.rvt"
+    },
+    {
+      "id": "flat",
+      "name": "Flat",
+      "author": "0xAu",
+      "version": "1.2",
+      "appearances": [
+        "light",
+        "dark"
+      ],
+      "description": "Minimal flat light and dark appearances with flat Apple logos, flat selection bars, reflection-free panels, and clean sans typography.",
+      "preview_colors": {
+        "light": {
+          "background": "#ffffff",
+          "text": "#1c1c1e",
+          "accent_fill": "#0066cc",
+          "accent_text": "#005bb5",
+          "on_accent": "#ffffff",
+          "selection": "#0066cc",
+          "cover_border": "#d1d1d6",
+          "icon_tint": "#0066cc"
+        },
+        "dark": {
+          "background": "#0e0e10",
+          "text": "#f2f2f7",
+          "accent_fill": "#006ee6",
+          "accent_text": "#5aa9ff",
+          "on_accent": "#ffffff",
+          "selection": "#006ee6",
+          "cover_border": "#2c2c2e",
+          "icon_tint": "#5aa9ff"
+        }
+      },
+      "file": "Themes/flat.rvt",
+      "bytes": 55876,
+      "sha256": "f519e2128ff2eb3e3113e03bf2e490e56983fe2d4f1696431730319701bc2b9a",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/flat.rvt"
+    },
+    {
+      "id": "ios26-glass",
+      "name": "iOS 26 Glass",
+      "author": "0xAu",
+      "version": "1.2",
+      "appearances": [
+        "light",
+        "dark"
+      ],
+      "description": "Frosted Liquid Glass light and dark appearances with translucent rounded selection pills, floating rounded covers, specular glass panels, and flat Apple logos.",
+      "preview_colors": {
+        "light": {
+          "background": "#f2f6fc",
+          "text": "#101828",
+          "accent_fill": "#0066db",
+          "accent_text": "#005cc5",
+          "on_accent": "#ffffff",
+          "selection": "#0066db",
+          "cover_border": "#b8cbe2",
+          "icon_tint": "#ffffff"
+        },
+        "dark": {
+          "background": "#0b111d",
+          "text": "#f0f5fc",
+          "accent_fill": "#0e6cd6",
+          "accent_text": "#5cb4ff",
+          "on_accent": "#ffffff",
+          "selection": "#0e6cd6",
+          "cover_border": "#2a3b55",
+          "icon_tint": "#ffffff"
+        }
+      },
+      "file": "Themes/ios26-glass.rvt",
+      "bytes": 380088,
+      "sha256": "fbf3eddf60ca760305b111f639c23269ef91103b771cfb070d2726add8135ad0",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/ios26-glass.rvt"
+    },
+    {
+      "id": "ios7",
+      "name": "Flat iOS 7",
+      "author": "0xAu",
+      "version": "1.2",
+      "appearances": [
+        "light",
+        "dark"
+      ],
+      "description": "Flat iOS 7 styling with rounded selection pills, flat Apple logos, reflection-free panels, rounded covers, and clean sans typography.",
+      "preview_colors": {
+        "light": {
+          "background": "#ffffff",
+          "text": "#111114",
+          "accent_fill": "#006ee6",
+          "accent_text": "#0062cc",
+          "on_accent": "#ffffff",
+          "selection": "#006ee6",
+          "cover_border": "#d1d1d6",
+          "icon_tint": "#0062cc"
+        },
+        "dark": {
+          "background": "#0c0c0e",
+          "text": "#f2f2f7",
+          "accent_fill": "#006ee6",
+          "accent_text": "#5aa9ff",
+          "on_accent": "#ffffff",
+          "selection": "#006ee6",
+          "cover_border": "#2c2c2e",
+          "icon_tint": "#5aa9ff"
+        }
+      },
+      "file": "Themes/ios7.rvt",
+      "bytes": 71632,
+      "sha256": "3eff082d97586cb0f27ef66d7337a02f9372ac7d4122783e562c8af73d659b4c",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/ios7.rvt"
+    },
+    {
+      "id": "zune",
+      "name": "Zune",
+      "author": "0xAu",
+      "version": "1.0",
+      "appearances": [
+        "light",
+        "dark"
+      ],
+      "description": "Zune HD obsidian dark and pearl light appearances with magenta and sunset orange accents, diagonal ribbon wallpaper, flat sharp panels, and clean humanist typography.",
+      "preview_colors": {
+        "light": {
+          "background": "#f7f6f4",
+          "text": "#161618",
+          "accent_fill": "#c8006a",
+          "accent_text": "#b80062",
+          "on_accent": "#ffffff",
+          "selection": "#c8006a",
+          "cover_border": "#d2ccd0",
+          "icon_tint": "#c8006a"
+        },
+        "dark": {
+          "background": "#0b0b0d",
+          "text": "#f4f4f6",
+          "accent_fill": "#d80073",
+          "accent_text": "#ff4da6",
+          "on_accent": "#ffffff",
+          "selection": "#d80073",
+          "cover_border": "#30282e",
+          "icon_tint": "#ff5c93"
+        }
+      },
+      "file": "Themes/zune.rvt",
+      "bytes": 72940,
+      "sha256": "1e722a4abb6178522bc8b705a7532d951a37dc05e27e82318ade0899bbf1c3b9",
+      "url": "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/Themes/zune.rvt"
+    }
+  ],
+  "apple_game_previews": [
+    {
+      "guid": "13100",
+      "name": "Cubis 2",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/AppleGamePreviews/13100/Screenshot1.png"
+      ]
+    },
+    {
+      "guid": "15032",
+      "name": "The Sims Bowling",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/AppleGamePreviews/15032/Screenshot1.png"
+      ]
+    },
+    {
+      "guid": "33353",
+      "name": "Texas Hold'em",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/AppleGamePreviews/33353/Screenshot1.png"
+      ]
+    },
+    {
+      "guid": "88908",
+      "name": "Mini Golf",
+      "screenshots": [
+        "https://raw.githubusercontent.com/aurelian-th/ipod-things/main/AppleGamePreviews/88908/Screenshot1.png"
       ]
     }
   ],

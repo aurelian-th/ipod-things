@@ -70,8 +70,6 @@ RevisionOS is a modular firmware distribution for the iPod Classic (6G, 6.5G, an
 
 If RevisionOS is useful on your iPod Classic, you can support ongoing development on [Ko-fi](https://ko-fi.com/aurelianth).
 
-## License and open-source credits
+## License and credits
 
-Distributed under GPL-3.0-only; see [COPYING](COPYING) and [NOTICE](NOTICE) for full license terms, attribution, and corresponding source details. Complete corresponding source code is included under [`source/`](source/). Apple copyrighted firmware is never distributed here.
-
-RevisionOS builds on [RevolaOS](https://github.com/RevolaOS) (core firmware, extension loader, SDK, theme engine, `eapp-sdk`, QEMU emulator updates, and first-party extensions, GPL-3.0-only), [RepriseOS](https://github.com/lgreitis/osos-lab) and [RepriseOS Installer](https://github.com/lgreitis/repriseos-installer) by lgreitis and contributors (2.0.5 boot chain, reverse engineering, dark palette/artwork, and original game SDK, GPL-3.0-only), [PodBox](https://github.com/anthonyfletcher/podbox) by Anthony Fletcher (iAP2 packet framing and HID reassembly reference, GPL-2.0-or-later), [Rockbox](https://github.com/Rockbox/rockbox) (bootloader, dual-boot installer, hardware drivers, USB helper, `libffmpegFLAC`, and Crossfeed/Channels/Compressor DSP, GPL-2.0-or-later), [IpodOS-Research](https://github.com/BlackAndBlue95/IpodOS-Research) by BlackAndBlue95 (`rbflac`/`rbfir` FLAC integration, noise-shaped dithering, and `libsync`/`rbjpeg` Folder Sync reference), [wInd3x](https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski (BootROM DFU exploit and tooling, GPL-2.0-or-later), [giek2000](https://github.com/giek2000/ipod-classic-firmware-research) (iPod Classic firmware research), [Cupertino Icons](https://github.com/flutter/packages) (MIT), and Khronos OpenGL ES 1.1 / EGL headers (MIT / Apache-2.0).
+Distributed under GPL-3.0-only. See [COPYING](COPYING) and [NOTICE](NOTICE) for license terms, and [CREDITS.md](CREDITS.md) for project credits. Complete corresponding source code is included under [`source/`](source/). Apple copyrighted firmware is never distributed here.

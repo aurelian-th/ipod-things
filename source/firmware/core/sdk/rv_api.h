@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 80
+#define RV_API_MINOR 81
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* Whether a table with a leading `size` (rv_api, rv_gfx, rv_debug_info) has
@@ -804,6 +804,12 @@ struct rv_api {
      * (RV_ALREADY_BOUND while another holds it); NULL releases. Automatically
      * released when the extension unloads. UI task. */
     int (*coverflow_set_bg_painter)(rv_extension_handle self, rv_coverflow_bg_fn painter);
+
+    /* Sets Cover Flow rounded cover corner radius (bits 0..5: radius 0..31 in
+     * 128-texel units, 0 = sharp stock corners; bit 7 = 0x80 hides rectangular
+     * pre-baked reflections for floating rounded/glass covers). Released on
+     * unload. UI task. */
+    int (*coverflow_set_rounded)(rv_extension_handle self, uint8_t radius_flags);
 };
 
 /* Every module exports this as rv_module_entry. The main module returns its

@@ -1,0 +1,62 @@
+schema = 1
+id = "caesar-veridis"
+name = "Caesar Veridis"
+author = "0xAu"
+version = "1.2"
+
+[light]
+menu_covers_default = true
+
+[light.colors]
+background = "#f2f7f3"
+text = "#162e23"
+accent_fill = "#127c5a"
+accent_text = "#0f6a4d"
+on_accent = "#ffffff"
+selection = "#127c5a"
+cover_border = "#a8c7b5"
+icon_tint = "#0f6a4d"
+
+[light.accents]
+blue = { accent_fill = "#127c5a", accent_text = "#0f6a4d", selection = "#127c5a", on_accent = "#ffffff", icon_tint = "#0f6a4d" }
+
+[light.rendering]
+flat_selection = true
+flat_now_playing = false
+flat_icons = true
+font = "serif"
+
+[dark]
+menu_covers_default = true
+
+[dark.colors]
+background = "#21392f"
+text = "#f0f5f1"
+accent_fill = "#118260"
+accent_text = "#62e6ba"
+on_accent = "#ffffff"
+selection = "#118260"
+cover_border = "#3d6252"
+icon_tint = "#62e6ba"
+
+[dark.accents]
+blue = { accent_fill = "#118260", accent_text = "#62e6ba", selection = "#118260", on_accent = "#ffffff", icon_tint = "#62e6ba" }
+pink = { accent_fill = "#c91e42", accent_text = "#ff85a2", selection = "#c91e42", on_accent = "#ffffff", icon_tint = "#ff85a2" }
+red = { accent_fill = "#c9251c", accent_text = "#ff827a", selection = "#c9251c", on_accent = "#ffffff", icon_tint = "#ff827a" }
+
+[dark.rendering]
+flat_selection = false
+flat_now_playing = false
+flat_icons = true
+font = "serif"
+
+[dark.derive]
+"Media_NowPlayingIcon_*Black_Image" = { kind = "invert" }
+"No_Content_Albums_Small_Image" = { kind = "alias", source = "Media_AlbumsProxy_Image" }
+"No_Content_AudioBooks_Small_Image" = { kind = "alias", source = "Media_AudioBooksProxy_Image" }
+"No_Content_MusicVideos_Small_Image" = { kind = "alias", source = "Media_MusicVideosProxy_Image" }
+"No_Content_Podcasts_Small_Image" = { kind = "alias", source = "Media_PodcastsProxy_Image" }
+"No_Content_TVShows_Small_Image" = { kind = "alias", source = "Media_TVShowsProxy_Image" }
+"No_Content_Videos_Small_Image" = { kind = "alias", source = "Media_VideosProxy_Image" }
+"NowPlaying_White_Pause_Image" = { kind = "alias", source = "NowPlaying_Black_Pause_Image" }
+"NowPlaying_White_Play_Image" = { kind = "alias", source = "NowPlaying_Black_Play_Image" }

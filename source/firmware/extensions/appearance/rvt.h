@@ -100,7 +100,12 @@ enum rvt_accent_slot {
 #define RVT_FLAG_FLAT_SELECTION 1
 #define RVT_FLAG_MENU_COVERS_OFF 2
 #define RVT_FLAG_FLAT_NOW_PLAYING 4
-#define RVT_FLAG_FLAT_ICONS 8 /* extension menu icons without their reflection */
+#define RVT_FLAG_FLAT_ICONS 8       /* extension menu icons without their reflection */
+#define RVT_FLAG_ROUNDED_UI 16      /* rounded pill selection bar and rounded covers */
+#define RVT_FLAG_GLASS_UI 32        /* translucent Liquid Glass pill, frosted menus and specular rims */
+#define RVT_FLAG_NO_SPLIT_SCREEN 64 /* classic 5G full-width 320 px menus */
+#define RVT_FONT_SHIFT 8
+#define RVT_FONT_MASK 0x0f00u /* 4-bit font preset hint: 0=stock, 1=sans, 2=serif, 3=zune, 4=retro, 5=mono */
 
 /* Tint bytes: RVT_TINT_ROLE plus an rvt_role. A reader packs them two per
  * byte, so they stay below 16. One coverage bit may be or-ed into the byte. */

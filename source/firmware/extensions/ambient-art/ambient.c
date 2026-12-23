@@ -29,6 +29,10 @@ static uint8_t cf_gx[AMBIENT_FB_W];
 static uint8_t cf_gy[CF_GLOW_END_Y];
 static uint8_t np_gx[NP_X1 - NP_X0];
 static uint8_t np_gy[NP_Y1 - NP_Y0];
+static uint8_t cf_full_gx[AMBIENT_FB_W];
+static uint8_t cf_full_gy[AMBIENT_FB_H];
+static uint8_t np_full_gx[AMBIENT_FB_W];
+static uint8_t np_full_gy[AMBIENT_FB_H];
 
 static inline uint32_t smooth_quad(uint32_t dist, uint32_t radius)
 {
@@ -83,6 +87,50 @@ void ambient_init_tables(void)
         uint32_t d = y > 94u ? y - 94u : 94u - y;
         uint32_t r = y > 94u ? (NP_Y1 - 94u) : (94u - NP_Y0);
         np_gy[y - NP_Y0] = (uint8_t)smooth_quad(d, r);
+    }
+
+    /* Full-screen Cover Flow stage wash: lush bloom centered behind artwork (160, 88),
+     * gently tapering toward screen edges and deepening at the bottom floor. */
+    for (uint32_t x = 0; x < AMBIENT_FB_W; x++) {
+        uint32_t d = x > 160u ? x - 160u : 160u - x;
+        uint32_t fall = smooth_quad(d, 260u);
+        uint32_t v = 112u + ((fall * 143u) >> 8);
+        cf_full_gx[x] = (uint8_t)(v > 255u ? 255u : v);
+    }
+    for (uint32_t y = 0; y < AMBIENT_FB_H; y++) {
+        uint32_t v;
+        if (y <= 88u) {
+            uint32_t d = 88u - y;
+            uint32_t fall = smooth_quad(d, 130u);
+            v = 148u + ((fall * 107u) >> 8);
+        } else {
+            uint32_t d = y - 88u;
+            uint32_t fall = smooth_quad(d, 196u);
+            v = 48u + ((fall * 207u) >> 8);
+        }
+        cf_full_gy[y] = (uint8_t)(v > 255u ? 255u : v);
+    }
+
+    /* Full-screen Now Playing backdrop: brightest behind the album art (x=82, y=96),
+     * sweeping cleanly across track metadata and tapering gently toward the bottom bar. */
+    for (uint32_t x = 0; x < AMBIENT_FB_W; x++) {
+        uint32_t d = x > 82u ? x - 82u : 82u - x;
+        uint32_t fall = smooth_quad(d, 300u);
+        uint32_t v = 96u + ((fall * 159u) >> 8);
+        np_full_gx[x] = (uint8_t)(v > 255u ? 255u : v);
+    }
+    for (uint32_t y = 0; y < AMBIENT_FB_H; y++) {
+        uint32_t v;
+        if (y <= 96u) {
+            uint32_t d = 96u - y;
+            uint32_t fall = smooth_quad(d, 140u);
+            v = 136u + ((fall * 119u) >> 8);
+        } else {
+            uint32_t d = y - 96u;
+            uint32_t fall = smooth_quad(d, 192u);
+            v = 56u + ((fall * 199u) >> 8);
+        }
+        np_full_gy[y] = (uint8_t)(v > 255u ? 255u : v);
     }
 
     tables_ready = 1;
@@ -362,6 +410,131 @@ AMBIENT_ARM static void paint_now_playing_region(uint16_t *fb, const uint16_t *l
     }
 }
 
+AMBIENT_ARM static void paint_fullscreen_rows(uint16_t *fb, uint32_t y_start, uint32_t y_end,
+                                              const uint8_t *gx_tab, const uint8_t *gy_tab,
+                                              const uint16_t *lut_lo, const uint16_t *lut_hi)
+{
+    for (uint32_t y = y_start; y < y_end; y++) {
+        uint32_t gy = gy_tab[y];
+        uint32_t *dst = (uint32_t *)(fb + y * AMBIENT_FB_W);
+        const uint16_t *even_lut = (y & 1u) ? lut_hi : lut_lo;
+        const uint16_t *odd_lut = (y & 1u) ? lut_lo : lut_hi;
+        const uint8_t *gx = gx_tab;
+
+        for (uint32_t x = 0; x < AMBIENT_FB_W; x += 2u) {
+            uint32_t i0 = (gy * gx[x]) >> 10;
+            uint32_t i1 = (gy * gx[x + 1u]) >> 10;
+            if (i0 > 63u)
+                i0 = 63u;
+            if (i1 > 63u)
+                i1 = 63u;
+            *dst++ = (uint32_t)even_lut[i0] | ((uint32_t)odd_lut[i1] << 16);
+        }
+    }
+}
+
+static inline uint16_t blend_565(uint16_t dst, uint8_t sr, uint8_t sg, uint8_t sb, uint32_t alpha)
+{
+    uint32_t dr = ((dst >> 11) & 31u) * 8u;
+    uint32_t dg = ((dst >> 5) & 63u) * 4u;
+    uint32_t db = (dst & 31u) * 8u;
+    uint32_t inv = 256u - alpha;
+    uint32_t r = (dr * inv + (uint32_t)sr * alpha) >> 8;
+    uint32_t g = (dg * inv + (uint32_t)sg * alpha) >> 8;
+    uint32_t b = (db * inv + (uint32_t)sb * alpha) >> 8;
+    return (uint16_t)(((r & 0xf8u) << 8) | ((g & 0xfcu) << 3) | (b >> 3));
+}
+
+static uint32_t isqrt_u32(uint32_t v)
+{
+    uint32_t r = 0u;
+    uint32_t bit = 1u << 14;
+    while (bit > v)
+        bit >>= 2;
+    while (bit != 0u) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+        bit >>= 2;
+    }
+    return r;
+}
+
+/* Draws a genuinely translucent Liquid Glass pill/card blended over the already-painted
+ * album-matched gradient, with smooth circular corners (up to full stadium pill) and a
+ * delicate 1 px specular glass rim. */
+static void paint_frosted_bar(uint16_t *fb, uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1,
+                              uint32_t radius, uint16_t base_bg565)
+{
+    if (x1 <= x0 + 16u || y1 <= y0 + 16u || x1 > AMBIENT_FB_W || y1 > AMBIENT_FB_H)
+        return;
+
+    uint8_t br, bg, bb;
+    unpack_565(base_bg565, &br, &bg, &bb);
+    uint32_t luma = (54u * br + 183u * bg + 19u * bb) >> 8;
+    int is_dark = luma < 128u;
+    uint32_t h = y1 - y0;
+    uint32_t r = radius;
+    if (r > h / 2u)
+        r = h / 2u;
+    if (r > 24u)
+        r = 24u;
+
+    uint32_t insets[24];
+    for (uint32_t i = 0; i < r; i++) {
+        uint32_t dy = r - i;
+        /* Center-of-pixel circle inset: r - sqrt(r^2 - (r - i - 0.5)^2) via 2x scaling. */
+        uint32_t r2 = r * 2u;
+        uint32_t dy2 = dy * 2u - 1u;
+        uint32_t dx2 = isqrt_u32(r2 * r2 - dy2 * dy2);
+        uint32_t ins = (r2 - dx2) / 2u;
+        insets[i] = ins;
+    }
+
+    for (uint32_t row = 0; row < h; row++) {
+        uint32_t inset = 0u;
+        if (row < r)
+            inset = insets[row];
+        else if (row + r >= h)
+            inset = insets[h - 1u - row];
+        uint32_t rx0 = x0 + inset;
+        uint32_t rx1 = x1 - inset;
+        if (rx1 <= rx0 + 2u)
+            continue;
+        uint16_t *line = fb + (y0 + row) * AMBIENT_FB_W;
+
+        /* Subtle, genuinely translucent frost sheen so the album wash shines through. */
+        uint32_t sheen = ((h - 1u - row) * 14u) / h;
+        uint32_t fill_a = is_dark ? (16u + sheen) : (64u + sheen);
+        uint32_t rim_a = is_dark ? (row < h / 2u ? 78u : 44u) : (row < h / 2u ? 156u : 84u);
+
+        for (uint32_t x = rx0; x < rx1; x++) {
+            int on_rim = (row == 0u || row + 1u == h || x == rx0 || x + 1u == rx1);
+            if (on_rim) {
+                line[x] = blend_565(line[x], 255u, 255u, 255u, rim_a);
+            } else {
+                line[x] = blend_565(line[x], 255u, 255u, 255u, fill_a);
+            }
+        }
+    }
+}
+
+void ambient_progress_glass(uint16_t *fb, uint16_t base_bg565)
+{
+    /* Keep the glass inside the elapsed/remaining time labels. */
+    paint_frosted_bar(fb, 48u, 202u, 272u, 228u, 13u, base_bg565);
+}
+
+void ambient_controls_glass(uint16_t *fb, uint16_t base, int mode)
+{
+    /* mode 2: progress/seek (times inside pill), mode 3: volume, mode 4: rating stars. */
+    unsigned side = mode == 3 ? 24u : (mode == 4 ? 88u : 4u);
+    paint_frosted_bar(fb, side, 205u, AMBIENT_FB_W - side, 231u, 13u, base);
+}
+
 static void step_channel(int32_t *cur, int32_t tgt)
 {
     int32_t diff = tgt - *cur;
@@ -375,8 +548,9 @@ static void step_channel(int32_t *cur, int32_t tgt)
     }
 }
 
-void ambient_paint_coverflow(struct ambient_state *st, uint16_t *fb, const uint16_t *center_pixels,
-                             uint32_t tex_w, uint32_t tex_h, uint16_t base_bg565)
+void ambient_paint_coverflow_ex(struct ambient_state *st, uint16_t *fb,
+                                const uint16_t *center_pixels, uint32_t tex_w, uint32_t tex_h,
+                                uint16_t base_bg565, uint8_t style)
 {
     if (!st || !fb)
         return;
@@ -428,13 +602,57 @@ void ambient_paint_coverflow(struct ambient_state *st, uint16_t *fb, const uint1
     };
     ambient_build_lut(st, base_bg565, cur_rgb);
 
-    paint_coverflow_rows(fb, st->lut_lo, st->lut_hi);
-    fill_flat_rows(fb, CF_GLOW_END_Y, AMBIENT_FB_H, base_bg565);
+    if (style >= AMBIENT_STYLE_FULL) {
+        paint_fullscreen_rows(fb, 0u, AMBIENT_FB_H, cf_full_gx, cf_full_gy, st->lut_lo, st->lut_hi);
+        if (style == AMBIENT_STYLE_FROSTED)
+            paint_frosted_bar(fb, 16u, 186u, 304u, 228u, 16u, base_bg565);
+    } else {
+        paint_coverflow_rows(fb, st->lut_lo, st->lut_hi);
+        fill_flat_rows(fb, CF_GLOW_END_Y, AMBIENT_FB_H, base_bg565);
+    }
 }
 
-void ambient_paint_now_playing(struct ambient_state *st, uint16_t *fb, const uint16_t *art_pixels,
-                               uint32_t art_w, uint32_t art_h, uint32_t art_stride_px,
-                               uint16_t base_bg565)
+void ambient_paint_coverflow(struct ambient_state *st, uint16_t *fb, const uint16_t *center_pixels,
+                             uint32_t tex_w, uint32_t tex_h, uint16_t base_bg565)
+{
+    ambient_paint_coverflow_ex(st, fb, center_pixels, tex_w, tex_h, base_bg565, AMBIENT_STYLE_HALO);
+}
+
+static void ambient_frosted_endpoints(uint16_t base_bg565, const uint8_t glow_rgb[3],
+                                      uint16_t *out_bg565, uint8_t out_glow[3])
+{
+    uint8_t bg_r, bg_g, bg_b;
+    unpack_565(base_bg565, &bg_r, &bg_g, &bg_b);
+    uint32_t bg_luma = (54u * bg_r + 183u * bg_g + 19u * bg_b) >> 8;
+
+    if (bg_luma < 128u) {
+        /* Dark mode: lift shadow floor with a milky album-tinted veil and soften
+         * the peak toward frosted white while keeping white text crisp. */
+        int32_t base_r = clamp255(((int32_t)bg_r * 168 + (int32_t)glow_rgb[0] * 88) / 256 + 22);
+        int32_t base_g = clamp255(((int32_t)bg_g * 168 + (int32_t)glow_rgb[1] * 88) / 256 + 22);
+        int32_t base_b = clamp255(((int32_t)bg_b * 168 + (int32_t)glow_rgb[2] * 88) / 256 + 22);
+        *out_bg565 = pack_565_dither(base_r, base_g, base_b, 4);
+
+        out_glow[0] = (uint8_t)clamp255(((int32_t)glow_rgb[0] * 212 + 224 * 44) >> 8);
+        out_glow[1] = (uint8_t)clamp255(((int32_t)glow_rgb[1] * 212 + 224 * 44) >> 8);
+        out_glow[2] = (uint8_t)clamp255(((int32_t)glow_rgb[2] * 212 + 224 * 44) >> 8);
+    } else {
+        /* Light mode: pull the base into a soft pastel tint and soften the peak
+         * toward milky white for an even diffuse wash with crisp dark text. */
+        int32_t base_r = clamp255(((int32_t)bg_r * 156 + (int32_t)glow_rgb[0] * 100) >> 8);
+        int32_t base_g = clamp255(((int32_t)bg_g * 156 + (int32_t)glow_rgb[1] * 100) >> 8);
+        int32_t base_b = clamp255(((int32_t)bg_b * 156 + (int32_t)glow_rgb[2] * 100) >> 8);
+        *out_bg565 = pack_565_dither(base_r, base_g, base_b, 4);
+
+        out_glow[0] = (uint8_t)clamp255(((int32_t)bg_r * 104 + (int32_t)glow_rgb[0] * 152) >> 8);
+        out_glow[1] = (uint8_t)clamp255(((int32_t)bg_g * 104 + (int32_t)glow_rgb[1] * 152) >> 8);
+        out_glow[2] = (uint8_t)clamp255(((int32_t)bg_b * 104 + (int32_t)glow_rgb[2] * 152) >> 8);
+    }
+}
+
+void ambient_paint_now_playing_ex(struct ambient_state *st, uint16_t *fb,
+                                  const uint16_t *art_pixels, uint32_t art_w, uint32_t art_h,
+                                  uint32_t art_stride_px, uint16_t base_bg565, uint8_t style)
 {
     if (!st || !fb || !art_pixels || art_w < 8u || art_h < 8u || art_stride_px < art_w)
         return;
@@ -454,6 +672,27 @@ void ambient_paint_now_playing(struct ambient_state *st, uint16_t *fb, const uin
 
     uint8_t glow_rgb[3];
     ambient_target_rgb(st->extracted_rgb, base_bg565, glow_rgb);
-    ambient_build_lut(st, base_bg565, glow_rgb);
-    paint_now_playing_region(fb, st->lut_lo, st->lut_hi);
+
+    uint16_t lut_bg565 = base_bg565;
+    if (style == AMBIENT_STYLE_FROSTED)
+        ambient_frosted_endpoints(base_bg565, glow_rgb, &lut_bg565, glow_rgb);
+    ambient_build_lut(st, lut_bg565, glow_rgb);
+
+    if (style >= AMBIENT_STYLE_FULL) {
+        /* Wash the entire 320x240 layer-0 canvas (y=0..239) so translucent status
+         * bars pick up the album-matched ambient tint seamlessly while leaving
+         * native progress and volume bars untouched. */
+        paint_fullscreen_rows(fb, 0u, AMBIENT_FB_H, np_full_gx, np_full_gy, st->lut_lo,
+                              st->lut_hi);
+    } else {
+        paint_now_playing_region(fb, st->lut_lo, st->lut_hi);
+    }
+}
+
+void ambient_paint_now_playing(struct ambient_state *st, uint16_t *fb, const uint16_t *art_pixels,
+                               uint32_t art_w, uint32_t art_h, uint32_t art_stride_px,
+                               uint16_t base_bg565)
+{
+    ambient_paint_now_playing_ex(st, fb, art_pixels, art_w, art_h, art_stride_px, base_bg565,
+                                 AMBIENT_STYLE_HALO);
 }

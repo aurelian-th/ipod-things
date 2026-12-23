@@ -20,5 +20,7 @@ void core_coverflow_fast_set_enabled(int enabled);
 void core_coverflow_fast_get_stats(struct core_cf_fast_stats *out);
 int core_coverflow_fast_set_bg_painter(rv_extension_handle owner, rv_coverflow_bg_fn painter);
 void core_coverflow_fast_release_bg_painter(rv_extension_handle owner);
+int core_coverflow_fast_set_rounded(rv_extension_handle owner, uint8_t radius_flags);
+void core_coverflow_fast_release_rounded(rv_extension_handle owner);
 
 #endif

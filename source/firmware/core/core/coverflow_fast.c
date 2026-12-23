@@ -5,7 +5,7 @@
  * Replaces Apple's software OpenGL ES 1.1 rasterizer in CoverFlowView_RenderFrame
  * with a direct RGB565 vertical-strip renderer reading Apple's existing GL texture
  * buffers (zero extra RAM). Falls back to stock GLES whenever any visible cover
- * is tilted on X/Z or flipped to its backside tracklist. */
+ * is tilted on X/Z or uses an unsupported track list texture. */
 
 #include "coverflow_fast.h"
 #include "hooks/sites.h"
@@ -32,6 +32,26 @@ static uint8_t cf_hook_bound;
 static struct core_cf_fast_stats cf_stats;
 static rv_extension_handle cf_bg_owner;
 static rv_coverflow_bg_fn cf_bg_painter;
+static rv_extension_handle cf_round_owner;
+static uint8_t cf_corner_radius; /* 0..31 in 128-texel units */
+static uint8_t cf_hide_refl;     /* 1 to omit rectangular pre-baked reflection */
+static uint8_t cf_corner_inset[32];
+
+static void rebuild_corner_table(uint8_t r)
+{
+    for (uint32_t i = 0; i < 32u; i++) {
+        if (i >= r) {
+            cf_corner_inset[i] = 0;
+            continue;
+        }
+        uint32_t dx = (uint32_t)r - i;
+        uint32_t sq = (uint32_t)r * (uint32_t)r - dx * dx;
+        uint32_t s = 0;
+        while ((s + 1u) * (s + 1u) <= sq)
+            s++;
+        cf_corner_inset[i] = (uint8_t)(r - s);
+    }
+}
 
 static int32_t prop_val(const void *renderer, uint32_t prop_off)
 {
@@ -74,7 +94,7 @@ PATCH_ARM static void fast_clear_fb(uint16_t *fb, uint32_t fill32)
 
 PATCH_ARM static void draw_vertical_strip(uint16_t *fb, int32_t sx, int32_t y_top, int32_t y_bot,
                                           const uint16_t *tex, uint32_t tex_w, uint32_t tex_h,
-                                          uint32_t u_col)
+                                          uint32_t u_col, uint32_t corner_inset)
 {
     int32_t h = y_bot - y_top;
     if (h <= 0)
@@ -90,11 +110,30 @@ PATCH_ARM static void draw_vertical_strip(uint16_t *fb, int32_t sx, int32_t y_to
     uint16_t *dst = fb + y0 * CF_FB_W + sx;
     const uint16_t *col_base = tex + u_col;
 
+    if (corner_inset == 0u) {
+        for (int32_t y = y0; y < y1; y++) {
+            uint32_t ty = v >> 16;
+            if (ty >= tex_h)
+                ty = tex_h - 1u;
+            *dst = col_base[ty * tex_w];
+            dst += CF_FB_W;
+            v += dv;
+        }
+        return;
+    }
+
+    uint32_t ty_hi = tex_h > corner_inset ? tex_h - corner_inset : 0u;
     for (int32_t y = y0; y < y1; y++) {
         uint32_t ty = v >> 16;
         if (ty >= tex_h)
             ty = tex_h - 1u;
-        *dst = col_base[ty * tex_w];
+        if (ty >= corner_inset && ty < ty_hi) {
+            uint16_t px = col_base[ty * tex_w];
+            if (ty == corner_inset || ty + 1u == ty_hi)
+                *dst = (uint16_t)(((px & 0xf7deu) + (*dst & 0xf7deu)) >> 1);
+            else
+                *dst = px;
+        }
         dst += CF_FB_W;
         v += dv;
     }
@@ -137,6 +176,26 @@ static int project_edge(const int32_t *P, int32_t wx, int32_t wy_top, int32_t wy
     if (out->q <= 0)
         out->q = 1;
     return 1;
+}
+
+/* The opened album is a mirrored 256 px RGB565 texture. Only its top
+ * 213 rows are visible below the title bar. Sample at native resolution so
+ * text, scroll offsets and the selection line stay on the same pixels. */
+static void draw_track_list(uint16_t *fb, const uint16_t *pixels)
+{
+    enum { width = 256, top = 27, height = CF_FB_H - top, left = (CF_FB_W - width) / 2 };
+    for (unsigned y = 0; y < height; y++) {
+        unsigned edge = y < height / 2 ? y : height - 1 - y;
+        unsigned inset = edge < cf_corner_radius ? cf_corner_inset[edge] : 0;
+        uint16_t *row = fb + (y + top) * CF_FB_W + left;
+        for (unsigned x = inset; x < width - inset; x++) {
+            unsigned px = pixels[y * width + width - 1 - x];
+            /* Keep three quarters of the text layer and a quarter of
+             * the album wash. Mask the low bits to avoid channel bleed. */
+            unsigned mid = ((px & 0xf7deu) + (row[x] & 0xf7deu)) >> 1;
+            row[x] = (uint16_t)(((mid & 0xf7deu) + (px & 0xf7deu)) >> 1);
+        }
+    }
 }
 
 static int draw_cover(uint16_t *fb, void *tex_map, const int32_t *P, const void *cover)
@@ -186,6 +245,33 @@ static int draw_cover(uint16_t *fb, void *tex_map, const int32_t *P, const void 
         flip_u = 1;
     }
 
+    const void *back = RV_FIELD(renderer, CoverFlowTexture_gl_back_tex, const void *);
+    /* RetailOS parks the closed face at 180 degrees and the open
+     * track list at 360. Keep the flipping card centered vertically toward the
+     * [27..240] backside slot instead of letting cy zoom shoot into the ceiling. */
+    if (back) {
+        if (left.sy_top < 27)
+            left.sy_top = 27;
+        if (right.sy_top < 27)
+            right.sy_top = 27;
+        if (cos_y > 0) {
+            tex = lookup_gl_tex(tex_map, back);
+            if (!tex)
+                return 0;
+            if (ry == (360 << 16) || ry == 0) {
+                draw_track_list(fb, tex->pixels);
+                return 1;
+            }
+            int32_t w_flip = cos_y > 0x10000 ? 0x10000 : cos_y;
+            left.sy_top += (int32_t)(((int64_t)(27 - left.sy_top) * w_flip) >> 16);
+            right.sy_top += (int32_t)(((int64_t)(27 - right.sy_top) * w_flip) >> 16);
+            left.sy_mid += (int32_t)(((int64_t)(240 - left.sy_mid) * w_flip) >> 16);
+            right.sy_mid += (int32_t)(((int64_t)(240 - right.sy_mid) * w_flip) >> 16);
+            flip_u = 1;
+        }
+        refl = NULL;
+    }
+
     int32_t span = right.sx - left.sx;
     if (span <= 0)
         return 0;
@@ -219,23 +305,38 @@ static int draw_cover(uint16_t *fb, void *tex_map, const int32_t *P, const void 
         int32_t ym = left.sy_mid + (dy_mid * t) / span;
         int32_t yb = left.sy_bot + (dy_bot * t) / span;
 
-        draw_vertical_strip(fb, sx, yt, ym, tex->pixels, tex_w, tex_h, u);
-        if (refl) {
+        uint32_t inset = 0u;
+        if (cf_corner_radius > 0u) {
+            uint32_t u128 = (u << 7) / tex_w;
+            if (u128 < cf_corner_radius)
+                inset = ((uint32_t)cf_corner_inset[u128] * tex_h) >> 7;
+            else if (u128 >= 128u - cf_corner_radius)
+                inset = ((uint32_t)cf_corner_inset[127u - u128] * tex_h) >> 7;
+        }
+
+        draw_vertical_strip(fb, sx, yt, ym, tex->pixels, tex_w, tex_h, u, inset);
+        if (refl && !cf_hide_refl) {
             uint32_t ru = (refl_w == tex_w) ? u : ((u * refl_w) / tex_w);
-            draw_vertical_strip(fb, sx, ym, yb, refl->pixels, refl_w, refl_h, ru);
+            draw_vertical_strip(fb, sx, ym, yb, refl->pixels, refl_w, refl_h, ru, 0u);
         }
     }
     return 1;
 }
 
-static int can_render_fast(void *head)
+static int can_render_fast(void *head, void *tex_map)
 {
     for (void *c = head; c; c = RV_FIELD(c, CoverFlowCover_next, void *)) {
         const void *r = RV_FIELD(c, CoverFlowCover_renderer, const void *);
         if (!r)
             continue;
-        if (RV_FIELD(r, CoverFlowTexture_gl_back_tex, void *) != NULL)
-            return 0;
+        const void *back = RV_FIELD(r, CoverFlowTexture_gl_back_tex, const void *);
+        if (back) {
+            if (!cf_corner_radius || !cf_hide_refl)
+                return 0;
+            const struct gl_tex_level0 *tex = lookup_gl_tex(tex_map, back);
+            if (!tex || tex->log2_w != 8 || tex->log2_h != 8)
+                return 0;
+        }
         if (prop_val(r, CoverFlowTexture_prop_rx) != 0 ||
             prop_val(r, CoverFlowTexture_prop_rz) != 0)
             return 0;
@@ -293,7 +394,8 @@ static uint32_t on_coverflow_render(uint32_t view_addr, const struct core_next *
     }
 
     void *head = RV_FIELD(view, CoverFlowView_scene_head, void *);
-    if (!head || !can_render_fast(head))
+    void *tex_map = (void *)((uintptr_t)ctx + GLContext_tex_map);
+    if (!head || !can_render_fast(head, tex_map))
         return core_next_call(next, view_addr, 0, 0, 0);
 
     cf_stats.last_p0 = P[0];
@@ -301,7 +403,6 @@ static uint32_t on_coverflow_render(uint32_t view_addr, const struct core_next *
     cf_stats.last_p11 = P[11];
     cf_stats.last_p15 = P[15];
 
-    void *tex_map = (void *)((uintptr_t)ctx + GLContext_tex_map);
     uint32_t bg = gl_clear_rgb565_pair(ctx);
 
     /* Locate center cover (minimum |slot_offset|, normally slot_offset == 0). */
@@ -405,5 +506,40 @@ void core_coverflow_fast_release_bg_painter(rv_extension_handle owner)
     if (owner && cf_bg_owner == owner) {
         cf_bg_owner = NULL;
         cf_bg_painter = NULL;
+    }
+}
+
+int core_coverflow_fast_set_rounded(rv_extension_handle owner, uint8_t radius_flags)
+{
+    if (!owner)
+        return RV_BAD_ARGUMENT;
+    uint8_t r = radius_flags & 0x3fu;
+    uint8_t hide = (radius_flags & 0x80u) != 0;
+    if (r > 31u)
+        r = 31u;
+    if (r == 0u && !hide) {
+        if (cf_round_owner == owner) {
+            cf_round_owner = NULL;
+            cf_corner_radius = 0;
+            cf_hide_refl = 0;
+        }
+        return RV_OK;
+    }
+    if (cf_round_owner && cf_round_owner != owner)
+        return RV_ALREADY_BOUND;
+    cf_round_owner = owner;
+    cf_corner_radius = r;
+    cf_hide_refl = hide;
+    if (r > 0u)
+        rebuild_corner_table(r);
+    return RV_OK;
+}
+
+void core_coverflow_fast_release_rounded(rv_extension_handle owner)
+{
+    if (owner && cf_round_owner == owner) {
+        cf_round_owner = NULL;
+        cf_corner_radius = 0;
+        cf_hide_refl = 0;
     }
 }

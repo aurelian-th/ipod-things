@@ -32,6 +32,8 @@
 #define PERIOD_SCREEN_OFF_MS 250u
 #define ACTIVE_GRACE_US 900000u
 #define EARLY_WAKE_MARGIN_US 8000u
+#define TE_WAIT_TIMEOUT_US 22000u
+#define DMA_WAIT_TIMEOUT_US 20000u
 #define COVERFLOW_SMOOTH_MS 360u
 #define PROXY_SLOTS 32u
 
@@ -75,6 +77,7 @@ static uint8_t game_60fps_enabled;
 static uint8_t hooks_bound;
 static uint8_t game_hook_bound;
 static uint8_t prev_backlight_on = 1;
+static uint8_t te_irq_seen;
 static uint8_t anim_hash_valid;
 static uint32_t prev_anim_hash;
 static uint32_t current_period_ms = PERIOD_IDLE_MS;
@@ -105,6 +108,46 @@ static int animations_moving(void)
     prev_anim_hash = h;
     anim_hash_valid = 1;
     return moved;
+}
+
+/* Apple's UI_RunMessageLoop draws directly into the live single-buffered DRAM
+ * framebuffer without synchronizing to S5L8702Display's TE VSYNC latch
+ * (+0x1e8) or the LCD frame engine status (0x3830008C bits [1:0]). At 33 ms
+ * the previous transfer finishes with margin; at 16 ms (62.5 Hz) the CPU
+ * outruns the ~60 Hz panel and races with bottom scanlines (y=180..239),
+ * causing flickering and blotching where the scrollbar overlaps highlighted
+ * rows. Sleep-wait (1 ms RTXC ticks) until any pending VSYNC latch and active
+ * LCD DMA transfer finish before the next frame draws. */
+static void wait_for_lcd_idle(int wait)
+{
+    volatile uint8_t *pending = &S5L8702Display_Instance[S5L8702Display_pending_present];
+    volatile uint32_t *lcd_status =
+        (volatile uint32_t *)(uintptr_t)(LCD_CONTROLLER_BASE + LCDController_frame_status);
+
+    if (*pending == 0)
+        te_irq_seen = 1;
+    if (!wait)
+        return;
+
+    uint32_t start_us = Clock_GetMicroseconds();
+    if (te_irq_seen && *pending != 0) {
+        while (*pending != 0) {
+            if ((Clock_GetMicroseconds() - start_us) >= TE_WAIT_TIMEOUT_US) {
+                /* TE IRQ stopped firing (e.g. TV-Out or panel suspend);
+                 * skip TE waits until pending_present clears again. */
+                te_irq_seen = 0;
+                break;
+            }
+            Scheduler_YieldOrDelay(1u);
+        }
+    }
+
+    start_us = Clock_GetMicroseconds();
+    while ((*lcd_status & LCDFrameStatus_BusyMask) != 0) {
+        if ((Clock_GetMicroseconds() - start_us) >= DMA_WAIT_TIMEOUT_US)
+            break;
+        Scheduler_YieldOrDelay(1u);
+    }
 }
 
 static uint32_t on_frame_timer_start(uint32_t timer, const struct core_next *next)
@@ -152,6 +195,9 @@ static uint32_t on_frame_timer_start(uint32_t timer, const struct core_next *nex
             target = PERIOD_ACTIVE_MS;
         else
             target = PERIOD_IDLE_MS;
+
+        wait_for_lcd_idle(target == PERIOD_ACTIVE_MS);
+        prev_tick_us = Clock_GetMicroseconds();
     }
 
     if (target != current_period_ms) {

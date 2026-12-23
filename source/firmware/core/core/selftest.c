@@ -194,7 +194,7 @@ static void raw_sites_test(void)
     results[5] = core_raw_claim(owner, other, CORE_SITE_ENTRY, *(volatile uint32_t *)other, 4,
                                 &ignored);
     static struct core_hook hook = {0, CORE_HOOK_REPLACE, 0, pass_through};
-    hook.site = (uint8_t)site;
+    hook.site = (uint16_t)site;
     results[6] = core_hook_bind(&hook);
     core_selftest.raw_words[1] = *(volatile uint32_t *)address;
     core_raw_release(site); /* unbinds the hook */

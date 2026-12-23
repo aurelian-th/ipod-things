@@ -22,10 +22,12 @@
 #include "rv_menus.h"
 #include "rv_sites.h"
 #include "rv_ui.h"
+#include "selection_bar.h"
 #include "services.h"
 #include "style.h"
 #include "theme_picker.h"
 #include "tint.h"
+#include "ui_effects.h"
 #include <stddef.h>
 
 const struct rv_api *api;
@@ -40,6 +42,8 @@ struct ambient_art_service {
     int (*get_now_playing)(void);
     void (*toggle_now_playing)(void);
     void (*set_hosted)(int hosted);
+    const char *(*get_style_label)(void);
+    void (*cycle_style)(void);
 };
 
 static const struct ambient_art_service *ambient_service(void)
@@ -51,11 +55,29 @@ static const struct ambient_art_service *ambient_service(void)
     return (svc && svc->magic == AMBIENT_ART_SERVICE_MAGIC) ? svc : NULL;
 }
 
+static const char *const motion_names[] = {"Off", "Stretch", "Spring"};
+
+static int glass_theme(void)
+{
+    return !strcmp(look_active()->id, "ios26-glass");
+}
+
+void appearance_sync_glass(void)
+{
+    const struct ambient_art_service *amb = ambient_service();
+    if (amb && amb->set_hosted)
+        amb->set_hosted(glass_theme() ? 2 : 1);
+}
+
 static const struct rv_setting settings[] = {
+    RV_SETTING_CHOICE(KEY_MOTION, "Scroll motion", 0, motion_names),
+    RV_SETTING_BOOL(KEY_SMOOTH, "Smooth edges", 1),
     RV_SETTING_BOOL(KEY_DARK, "Dark Mode", 0),
     RV_SETTING_CHOICE(KEY_ACCENT, "Accent Color", ACCENT_DEFAULT, accent_labels),
     RV_SETTING_CHOICE(KEY_MENU_COVERS, "Menu Covers", COVERS_THEME, menu_covers_labels),
     RV_SETTING_CHOICE(KEY_FLAT_COVER, "Flat Covers", FLAT_COVERS_THEME, flat_cover_labels),
+    RV_SETTING_CHOICE(KEY_ROUNDED_UI, "Rounded & Glass", ROUNDED_THEME, rounded_ui_labels),
+    RV_SETTING_CHOICE(KEY_SPLIT_SCREEN, "Split Screen", SPLIT_THEME, split_screen_labels),
     RV_SETTING_BOOL(KEY_AVAILABLE, "Appearance", 1),
 };
 
@@ -67,6 +89,9 @@ static void setting_changed(uint16_t key)
     int dark = api->setting_int(self, KEY_DARK);
     unsigned accent = (unsigned)api->setting_int(self, KEY_ACCENT);
     const struct look *active = look_active();
+    if (key == RV_SETTING_KEY_ALL || key == KEY_MOTION || key == KEY_SMOOTH)
+        ui_effects_set_glass_options(api->setting_int(self, KEY_MOTION),
+                                     api->setting_int(self, KEY_SMOOTH));
     switch (key) {
     case RV_SETTING_KEY_ALL: {
         /* At load, and after Reset All Settings emptied the store. */
@@ -74,13 +99,23 @@ static void setting_changed(uint16_t key)
             api->setting_set_int(self, KEY_AVAILABLE, 1);
         menu_covers_set(api->setting_int(self, KEY_MENU_COVERS));
         flat_cover_set(api->setting_int(self, KEY_FLAT_COVER));
+        ui_effects_set_rounded(api->setting_int(self, KEY_ROUNDED_UI));
+        ui_effects_set_split(api->setting_int(self, KEY_SPLIT_SCREEN));
+        {
+            char font_val[48];
+            memset(font_val, 0, sizeof font_val);
+            api->setting_read(self, KEY_FONT, font_val, sizeof font_val - 1);
+            ui_effects_set_font(font_val);
+        }
         memset(id, 0, sizeof id);
         api->setting_read(self, KEY_THEME, id, sizeof id - 1);
         if (memcmp(id, active->id, RVT_ID_BYTES) || dark != active->dark || accent != active->accent)
             look_switch(id, dark, accent, PANE_THEME);
+        else
+            flat_cover_sync();
         const struct ambient_art_service *amb = ambient_service();
         if (amb && amb->set_hosted)
-            amb->set_hosted(1);
+            amb->set_hosted(glass_theme() ? 2 : 1);
         break;
     }
     case KEY_DARK:
@@ -98,6 +133,16 @@ static void setting_changed(uint16_t key)
         break;
     case KEY_FLAT_COVER:
         flat_cover_set(api->setting_int(self, KEY_FLAT_COVER));
+        api->ui_redraw(self);
+        break;
+    case KEY_ROUNDED_UI:
+        ui_effects_set_rounded(api->setting_int(self, KEY_ROUNDED_UI));
+        selection_bar_apply();
+        flat_cover_sync();
+        api->ui_redraw(self);
+        break;
+    case KEY_SPLIT_SCREEN:
+        ui_effects_set_split(api->setting_int(self, KEY_SPLIT_SCREEN));
         api->ui_redraw(self);
         break;
     default:
@@ -154,13 +199,26 @@ static const char *flat_covers_caption(const struct rv_context *ctx)
 static uint32_t appearance_rows(const struct rv_context *ctx)
 {
     (void)ctx;
-    return ambient_service() ? 7u : 5u;
+    const struct ambient_art_service *amb = ambient_service();
+    return (amb ? (amb->get_style_label ? 11u : 10u) : 8u) + (glass_theme() ? 2u : 0u);
 }
 
 static const char *appearance_row(const struct rv_context *ctx, uint32_t index,
                                   const char **detail)
 {
     const struct ambient_art_service *amb = ambient_service();
+    if (glass_theme() && index >= 4) {
+        if (index == 4) {
+            unsigned mode = api->setting_int(self, KEY_MOTION);
+            *detail = motion_names[mode < 3 ? mode : 0];
+            return "Scroll motion";
+        }
+        if (index == 5) {
+            *detail = api->setting_int(self, KEY_SMOOTH) ? "On" : "Off";
+            return "Smooth edges";
+        }
+        index -= 2;
+    }
     switch (index) {
     case 0:
         *detail = theme_caption(ctx);
@@ -172,17 +230,29 @@ static const char *appearance_row(const struct rv_context *ctx, uint32_t index,
         *detail = style_accent() == ACCENT_DEFAULT ? "" : accent_caption(ctx);
         return "Accent Color";
     case 3:
+        *detail = ui_effects_rounded_caption();
+        return "Rounded & Glass";
+    case 4:
+        *detail = ui_effects_split_caption();
+        return "Split Screen";
+    case 5:
+        *detail = ui_effects_font_caption();
+        return "System Font";
+    case 6:
         *detail = covers_caption(ctx);
         return "Menu Covers";
-    case 4:
+    case 7:
         *detail = flat_covers_caption(ctx);
         return "Flat Covers";
-    case 5:
+    case 8:
         *detail = (amb && amb->get_coverflow && amb->get_coverflow()) ? "On" : "Off";
         return "Cover Glow";
-    case 6:
+    case 9:
         *detail = (amb && amb->get_now_playing && amb->get_now_playing()) ? "On" : "Off";
         return "Art Glow";
+    case 10:
+        *detail = (amb && amb->get_style_label) ? amb->get_style_label() : "";
+        return "Glow Style";
     default:
         *detail = "";
         return "";
@@ -193,6 +263,15 @@ static int appearance_select(const struct rv_context *ctx, uint32_t index)
 {
     (void)ctx;
     const struct ambient_art_service *amb = ambient_service();
+    if (glass_theme() && index >= 4) {
+        if (index < 6) {
+            unsigned key = index == 4 ? KEY_MOTION : KEY_SMOOTH;
+            api->setting_set_int(self, key, (api->setting_int(self, key) + 1) % (index == 4 ? 3 : 2));
+            api->ui_redraw(self);
+            return 0;
+        }
+        index -= 2;
+    }
     switch (index) {
     case 0:
         api->ui_push(self, "theme", NULL);
@@ -204,20 +283,35 @@ static int appearance_select(const struct rv_context *ctx, uint32_t index)
         api->ui_push(self, "accent", NULL);
         break;
     case 3:
-        api->ui_push(self, "menu-covers", NULL);
+        api->ui_push(self, "rounded-ui", NULL);
         break;
     case 4:
-        api->ui_push(self, "flat-covers", NULL);
+        api->ui_push(self, "split-screen", NULL);
         break;
     case 5:
+        api->ui_push(self, "font", NULL);
+        break;
+    case 6:
+        api->ui_push(self, "menu-covers", NULL);
+        break;
+    case 7:
+        api->ui_push(self, "flat-covers", NULL);
+        break;
+    case 8:
         if (amb && amb->toggle_coverflow) {
             amb->toggle_coverflow();
             api->ui_refresh(self, "appearance");
         }
         break;
-    case 6:
+    case 9:
         if (amb && amb->toggle_now_playing) {
             amb->toggle_now_playing();
+            api->ui_refresh(self, "appearance");
+        }
+        break;
+    case 10:
+        if (amb && amb->cycle_style) {
+            amb->cycle_style();
             api->ui_refresh(self, "appearance");
         }
         break;
@@ -232,7 +326,7 @@ static void appearance_opened(const struct rv_context *ctx)
     (void)ctx;
     const struct ambient_art_service *amb = ambient_service();
     if (amb && amb->set_hosted)
-        amb->set_hosted(1);
+        amb->set_hosted(glass_theme() ? 2 : 1);
     api->ui_refresh(self, "appearance");
 }
 
@@ -242,9 +336,18 @@ static const struct rv_screen screens[] = {
                            .caption = "Make it your own",
                            .bitmap = RV_BITMAP("settings-appearance")),
     RV_SCREEN_CHOICE("menu-covers", "Menu Covers", KEY_MENU_COVERS, menu_covers_labels,
+                     .caption = "Show artwork in main and music menus",
                      .bitmap = RV_BITMAP("settings-covers")),
     RV_SCREEN_CHOICE("flat-covers", "Flat Covers", KEY_FLAT_COVER, flat_cover_labels,
+                     .caption = "Face-on Now Playing cover without reflection",
                      .bitmap = RV_BITMAP("settings-covers")),
+    RV_SCREEN_CHOICE("rounded-ui", "Rounded & Glass", KEY_ROUNDED_UI, rounded_ui_labels,
+                     .caption = "Rounded pills, glass highlights, and rounded covers",
+                     .bitmap = RV_BITMAP("settings-appearance")),
+    RV_SCREEN_CHOICE("split-screen", "Split Screen", KEY_SPLIT_SCREEN, split_screen_labels,
+                     .caption = "Off removes right preview pane like 5th gen iPod",
+                     .bitmap = RV_BITMAP("settings-appearance")),
+    FONT_PICKER_SCREEN,
     THEME_PICKER_SCREEN,
     ACCENT_PICKER_SCREEN,
 };
@@ -275,6 +378,7 @@ static void unload(void)
     if (amb && amb->set_hosted)
         amb->set_hosted(0);
     accent_picker_unload();
+    ui_effects_unload();
     look_unload();
 }
 

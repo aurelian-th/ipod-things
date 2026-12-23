@@ -78,6 +78,9 @@ static int replacement(uint32_t owner, uint32_t asset, struct rv_asset_stream *s
 static int replacement_read(uint32_t owner, uint32_t asset, void *out, uint32_t stored)
 {
     struct rv_file *file;
+    if (App && (RV_FIELD(App, App_disk_mode_requested, uint8_t) ||
+                RV_FIELD(App, App_in_disk_mode, uint8_t)))
+        return 0;
     const struct asset_entry *entry = find(owner, asset);
     if (!entry || stored != entry->bytes || !look_file_open(look_active(), &file))
         return 0;

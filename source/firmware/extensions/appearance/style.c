@@ -76,6 +76,9 @@ const uint8_t *style_color(enum rvt_role role)
     if ((unsigned)role >= RVT_ROLES)
         role = RVT_ROLE_TEXT;
     if (from_theme) {
+        if ((pack.flags & RVT_FLAG_GLASS_UI) &&
+            (role == RVT_ROLE_ICON_TINT || role == RVT_ROLE_ACCENT_TEXT))
+            return pack.colors[role == RVT_ROLE_ICON_TINT ? role : RVT_ROLE_TEXT];
         unsigned slot = accent_slot[role];
         return accent && slot ? pack.accents[palette()][slot - 1] : pack.colors[role];
     }

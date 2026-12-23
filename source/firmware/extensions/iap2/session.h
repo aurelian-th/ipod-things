@@ -20,8 +20,9 @@
 #define IAP2_LIB_MAX_PLAY_ITEMS 256U
 #define IAP2_RX_LOG_HEAD           8U
 #define IAP2_RX_LOG_TAIL           4U
-#define IAP2_CONNECT_PLAY_GUARD_MS 6000U
-#define IAP2_PLAY_ITEMS_DEDUP_MS   1500U
+#define IAP2_CONNECT_PLAY_GUARD_MS  6000U
+#define IAP2_LIB_DONE_PLAY_GUARD_MS 3000U
+#define IAP2_PLAY_ITEMS_DEDUP_MS    1500U
 
 #define IAP2_ART_IDLE          0U
 #define IAP2_ART_SETUP_PENDING 1U
@@ -221,6 +222,8 @@ struct iap2_session {
 
     uint8_t post_ident_pending;
     uint8_t power_pending_mask;
+    uint16_t bt_conn_pending_ids[4];
+    uint8_t bt_conn_pending_count;
     uint8_t library_pending;
     uint32_t library_mask;
 
@@ -228,6 +231,8 @@ struct iap2_session {
     bool lib_want_playlists;
     bool lib_need_reset;
     uint8_t lib_phase;
+    bool lib_done_valid;
+    uint32_t lib_done_ms;
     char car_lib_rev[IAP2_LIB_REVISION_MAX];
     char lib_rev[IAP2_LIB_REVISION_MAX];
     uint32_t lib_tracks_total;

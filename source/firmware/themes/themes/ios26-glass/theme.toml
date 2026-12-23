@@ -1,0 +1,181 @@
+schema = 1
+id = "ios26-glass"
+name = "iOS 26 Glass"
+author = "0xAu"
+version = "1.2"
+
+[light]
+menu_covers_default = true
+
+[light.colors]
+background = "#f2f6fc"
+text = "#101828"
+accent_fill = "#0066db"
+accent_text = "#005cc5"
+on_accent = "#ffffff"
+selection = "#0066db"
+cover_border = "#b8cbe2"
+icon_tint = "#ffffff"
+
+[light.accents]
+blue = { accent_fill = "#0066db", accent_text = "#005cc5", selection = "#0066db", on_accent = "#ffffff", icon_tint = "#ffffff" }
+
+[light.rendering]
+flat_selection = false
+flat_now_playing = true
+flat_icons = true
+rounded_ui = true
+glass_ui = true
+font = "sans"
+
+[light.tint]
+on_accent = [
+    "Settings_About_Logo_Image",
+    "Settings_AppleLogo_Image",
+    "Settings_AppleLogoPreview_Image",
+    "MainMenu_Shuffle_Image",
+    "MainMenu_Backlight_Image",
+    "MainMenu_Sleep_Image",
+    "No_Content_Music_Preview_Image",
+    "No_Content_Movies_Preview_Image",
+    "No_Content_Photo_Preview_Image",
+    "No_Content_Podcast_Preview_Image",
+    "No_Content_Audiobooks_Preview_Image",
+    "No_Content_Playlist_Preview_Image",
+    "No_Content_TVShow_Preview_Image",
+    "No_Content_Music_Video_Preview_Image",
+    "No_Content_iTunesU_Preview_Image",
+    "Settings_ShuffleOff_Image",
+    "Settings_ShuffleSongs_Image",
+    "Settings_RepeatOff_Image",
+    "Settings_RepeatOne_Image",
+    "Settings_RepeatAll_Image",
+    "Settings_MainMenu_Image",
+    "Settings_SortBy_Image",
+    "Settings_VolumeLimit_Image",
+    "Settings_Brightness_Image",
+    "Settings_Audiobooks_Image",
+    "Settings_SoundCheckOff_Image",
+    "Settings_SoundCheckOn_Image",
+    "Settings_ClickerOn_Image",
+    "Settings_ClickerOff_Image",
+    "Settings_Reset_Image",
+    "Settings_Radio_Image",
+    "Settings_Backlight_2s_Image",
+    "Settings_Backlight_5s_Image",
+    "Settings_Backlight_10s_Image",
+    "Settings_Backlight_20s_Image",
+    "Settings_Backlight_30s_Image",
+    "Settings_Backlight_on_Image",
+    "Settings_Backlight_off_Image",
+    "DiskModeImage_SyncArrow1",
+    "DiskModeImage_SyncArrow3",
+    "DiskModeImage_SyncArrow5",
+    "DiskModeImage_SyncArrow7",
+    "DiskModeImage_SyncArrow9",
+    "DiskModeImage_SyncArrow11",
+    "DiskModeImage_SyncArrow13",
+    "DiskModeImage_SyncArrow15",
+    "DiskModeImage_SyncArrow17",
+    "DiskModeImage_SyncArrow19",
+    "DiskModeImage_SyncArrow21",
+    "DiskModeImage_SyncArrow23",
+    "DiskModeImage_SyncArrow25",
+    "DiskModeImage_SyncArrow27",
+    "DiskModeImage_SyncArrow29",
+    "DiskModeImage_SyncArrow31",
+    "DiskModeImage_SyncArrow33",
+    "DiskModeImage_SyncArrow35",
+]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+
+[dark]
+menu_covers_default = true
+
+[dark.colors]
+background = "#0b111d"
+text = "#f0f5fc"
+accent_fill = "#0e6cd6"
+accent_text = "#5cb4ff"
+on_accent = "#ffffff"
+selection = "#0e6cd6"
+cover_border = "#2a3b55"
+icon_tint = "#ffffff"
+
+[dark.accents]
+blue = { accent_fill = "#0e6cd6", accent_text = "#5cb4ff", selection = "#0e6cd6", on_accent = "#ffffff", icon_tint = "#ffffff" }
+
+[dark.rendering]
+flat_selection = false
+flat_now_playing = true
+flat_icons = true
+rounded_ui = true
+glass_ui = true
+font = "sans"
+
+[dark.tint]
+text = ["Settings_About_Logo_Image", "Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+on_accent = [
+    "MainMenu_Shuffle_Image",
+    "MainMenu_Backlight_Image",
+    "MainMenu_Sleep_Image",
+    "No_Content_Music_Preview_Image",
+    "No_Content_Movies_Preview_Image",
+    "No_Content_Photo_Preview_Image",
+    "No_Content_Podcast_Preview_Image",
+    "No_Content_Audiobooks_Preview_Image",
+    "No_Content_Playlist_Preview_Image",
+    "No_Content_TVShow_Preview_Image",
+    "No_Content_Music_Video_Preview_Image",
+    "No_Content_iTunesU_Preview_Image",
+    "Settings_ShuffleOff_Image",
+    "Settings_ShuffleSongs_Image",
+    "Settings_RepeatOff_Image",
+    "Settings_RepeatOne_Image",
+    "Settings_RepeatAll_Image",
+    "Settings_MainMenu_Image",
+    "Settings_SortBy_Image",
+    "Settings_VolumeLimit_Image",
+    "Settings_Brightness_Image",
+    "Settings_Audiobooks_Image",
+    "Settings_SoundCheckOff_Image",
+    "Settings_SoundCheckOn_Image",
+    "Settings_ClickerOn_Image",
+    "Settings_ClickerOff_Image",
+    "Settings_Reset_Image",
+    "Settings_Radio_Image",
+    "Settings_Backlight_2s_Image",
+    "Settings_Backlight_5s_Image",
+    "Settings_Backlight_10s_Image",
+    "Settings_Backlight_20s_Image",
+    "Settings_Backlight_30s_Image",
+    "Settings_Backlight_on_Image",
+    "Settings_Backlight_off_Image",
+    "DiskModeImage_SyncArrow1",
+    "DiskModeImage_SyncArrow3",
+    "DiskModeImage_SyncArrow5",
+    "DiskModeImage_SyncArrow7",
+    "DiskModeImage_SyncArrow9",
+    "DiskModeImage_SyncArrow11",
+    "DiskModeImage_SyncArrow13",
+    "DiskModeImage_SyncArrow15",
+    "DiskModeImage_SyncArrow17",
+    "DiskModeImage_SyncArrow19",
+    "DiskModeImage_SyncArrow21",
+    "DiskModeImage_SyncArrow23",
+    "DiskModeImage_SyncArrow25",
+    "DiskModeImage_SyncArrow27",
+    "DiskModeImage_SyncArrow29",
+    "DiskModeImage_SyncArrow31",
+    "DiskModeImage_SyncArrow33",
+    "DiskModeImage_SyncArrow35",
+]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+
+[dark.derive]
+"No_Content_Albums_Small_Image" = { kind = "alias", source = "Media_AlbumsProxy_Image" }
+"No_Content_AudioBooks_Small_Image" = { kind = "alias", source = "Media_AudioBooksProxy_Image" }
+"No_Content_MusicVideos_Small_Image" = { kind = "alias", source = "Media_MusicVideosProxy_Image" }
+"No_Content_Podcasts_Small_Image" = { kind = "alias", source = "Media_PodcastsProxy_Image" }
+"No_Content_TVShows_Small_Image" = { kind = "alias", source = "Media_TVShowsProxy_Image" }
+"No_Content_Videos_Small_Image" = { kind = "alias", source = "Media_VideosProxy_Image" }

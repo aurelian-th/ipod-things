@@ -2,6 +2,7 @@
 
 #include "loader/file.h"
 #include "osos-2.0.5.h"
+#include "rv_api.h"
 
 #define FORK_DATA 0x64617461u /* 'data' */
 
@@ -19,8 +20,21 @@ static void path_from(struct path *path, const char *text)
     path->text[i] = 0;
 }
 
+static int in_disk_mode(void)
+{
+    return App && RV_FIELD(App, App_in_disk_mode, uint8_t) != 0;
+}
+
+int core_file_disk_mode_busy(void)
+{
+    return App && (RV_FIELD(App, App_disk_mode_requested, uint8_t) != 0 ||
+                   RV_FIELD(App, App_in_disk_mode, uint8_t) != 0);
+}
+
 int core_file_open_status(const char *text, int mode, void **handle)
 {
+    if (in_disk_mode())
+        return -1;
     struct path path;
     path_from(&path, text);
     return File_OpenLegacyPath(&path, FORK_DATA, mode, handle);
@@ -33,6 +47,8 @@ int core_file_open(const char *text, int mode, void **handle)
 
 int core_file_delete(const char *text)
 {
+    if (in_disk_mode())
+        return 0;
     struct path path;
     path_from(&path, text);
     return File_DeleteLegacyPath(&path) == 0;
@@ -72,6 +88,8 @@ int core_file_seek(void *handle, uint32_t offset)
 
 int core_file_write(void *handle, const void *buffer, uint32_t bytes)
 {
+    if (in_disk_mode())
+        return 0;
     uint32_t written = 0;
     return File_WriteLegacyHandle(handle, buffer, bytes, 1, &written) == 0 && written == bytes;
 }
@@ -83,5 +101,7 @@ void core_file_close(void *handle)
 
 int core_file_create_directory(const char *path)
 {
+    if (in_disk_mode())
+        return 0;
     return Directory_CreateWithParents(path, 0) == 0;
 }

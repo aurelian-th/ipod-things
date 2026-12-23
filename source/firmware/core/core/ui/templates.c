@@ -250,18 +250,28 @@ static int write_slider(struct core_writer *w, uint32_t t, const void *views)
 /* Canvas: the full-screen image view with the core's view type, below the
  * 20 px title bar. Zero edge offsets with mode 0 fill the parent. */
 #define CANVAS_TOP 20
-static int write_canvas(struct core_writer *w, uint32_t t, const void *views)
+static int write_canvas_at(struct core_writer *w, uint32_t t, const void *views, uint32_t top)
 {
     struct core_block image;
     if (!core_block_at(views, 0, &image) || image.bytes < View_options_bytes)
         return 0;
-    uint32_t words[6] = {ViewDescriptor_top_offset, CANVAS_TOP, ViewDescriptor_id, t + 1,
+    uint32_t words[6] = {ViewDescriptor_top_offset, top, ViewDescriptor_id, t + 1,
                          ViewDescriptor_type, CORE_VIEW_CANVAS};
     core_write_word(w, 1);
     uint32_t begin = core_write_block_begin(w, CORE_VIEW_CANVAS);
     core_write_copy(w, image.data, image.bytes, words, 3);
     core_write_block_end(w, begin);
     return 1;
+}
+
+static int write_canvas(struct core_writer *w, uint32_t t, const void *views)
+{
+    return write_canvas_at(w, t, views, CANVAS_TOP);
+}
+
+static int write_canvas_full(struct core_writer *w, uint32_t t, const void *views)
+{
+    return write_canvas_at(w, t, views, 0);
 }
 
 /* View `i` of the stock template, then of the second one. */
@@ -341,6 +351,7 @@ static const struct {
     [CORE_TEMPLATE_TEXT] = {RES_Settings_Legal_Template, 2 + CORE_MAX_PARAGRAPHS, write_text, 0},
     [CORE_TEMPLATE_SLIDER] = {RES_Settings_Brightness_Template, 3, write_slider, 1},
     [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
+    [CORE_TEMPLATE_CANVAS_FULL] = {RES_FullScreenImage_Template, 2, write_canvas_full, 1},
     [CORE_TEMPLATE_EMPTY] = {RES_Calendar_Empty_Template, 2, write_empty, 0},
 };
 static uint32_t built[CORE_TEMPLATES]; /* 0 until built */

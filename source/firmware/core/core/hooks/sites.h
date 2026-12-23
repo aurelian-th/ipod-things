@@ -41,7 +41,7 @@ enum core_site {
  * kinds a single aligned store can patch are allowed: CALL, VTABLE and WORD. */
 #define CORE_RAW_SITES 8
 #define CORE_SITE_TOTAL (CORE_SITE_COUNT + CORE_RAW_SITES)
-_Static_assert(CORE_SITE_TOTAL <= 256, "site index is a byte");
+_Static_assert(CORE_SITE_TOTAL <= 65535, "site index is 16 bits");
 
 enum core_raw_result {
     CORE_RAW_OK,
@@ -65,7 +65,7 @@ struct core_site_row {
 /* Owned by whoever binds it; the core keeps the pointer until unbind. For WORD
  * sites `handler` is the replacement word. */
 struct core_hook {
-    uint8_t site;
+    uint16_t site;
     uint8_t mode;
     int16_t priority; /* lower runs first */
     void *handler;

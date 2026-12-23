@@ -101,4 +101,34 @@ static inline uint16_t album_artist_jump_letter(const uint32_t *jump, uint32_t i
     return (uint16_t)jump[low * 2 + 1];
 }
 
+/* RetailOS MediaList order modes (MediaList_GetOrderSortFields):
+ *   6 = Album -> Disc -> Track -> Display Artist -> Title
+ *   7 = Display Artist -> Album -> Disc -> Track -> Title
+ *   9 = Genre -> Display Artist -> Album -> Disc -> Track -> Title */
+enum {
+    ALBUM_ORDER_MODE = 6,
+    ARTIST_ORDER_MODE = 7,
+    GENRE_ORDER_MODE = 9,
+};
+
+static inline uint32_t album_artist_resolve_order_mode(uint32_t mode, int imported,
+                                                       int selected_album, int owned_browser,
+                                                       int has_album_artist_order,
+                                                       uint32_t album_artist_mode)
+{
+    if (!imported || (mode != ARTIST_ORDER_MODE && mode != GENRE_ORDER_MODE))
+        return mode;
+    /* When browsing or playing a selected album from Cover Flow, Album Artists,
+     * Artists, or Genres, Artist/Genre order (7/9) sorts by track artist before
+     * disc/track number and pushes featured-artist tracks to the bottom. Switch
+     * to Album order (6) so tracks stay in disc/track order. */
+    if (selected_album >= 0)
+        return ALBUM_ORDER_MODE;
+    /* In Album Artists -> Artist -> All Songs, walk Album Artist order (0x2d)
+     * when present so each album's featured tracks remain grouped in order. */
+    if (mode == ARTIST_ORDER_MODE && owned_browser && has_album_artist_order)
+        return album_artist_mode;
+    return mode;
+}
+
 #endif

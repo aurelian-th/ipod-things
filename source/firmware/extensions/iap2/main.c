@@ -1973,6 +1973,26 @@ static void arm_dispatch_play_command(void) {
     if (target_idx >= match_count)
       target_idx = 0U;
   } else if (kind == PLAY_CMD_SPECIAL) {
+    /* If the head unit sends PlayMediaLibrarySpecial without a specific
+     * starting track while the iPod already has a track loaded, resume the
+     * user's current queue instead of wiping it and jumping to record 0. */
+    if (start_item_id == 0U && media_player_ready()) {
+      void *player = rv_player_lock();
+      uint8_t has_cur = 0U;
+      if (player != NULL) {
+        has_cur =
+            (RV_FIELD(player, MediaPlayer_current_track, void *) != NULL) ? 1U
+                                                                          : 0U;
+        rv_player_unlock(player);
+      }
+      if (has_cur) {
+        if (!GameAudio_IsPlaying()) {
+          GameAudio_TogglePlayPause(0U);
+          play_cmd_grace_ticks = 15U;
+        }
+        return;
+      }
+    }
     target_idx = 0U;
     void *rec = RV_FIELD(td, TrackData_first_record, void *);
     uint32_t steps = 0U;
@@ -2428,6 +2448,12 @@ static void arm_dispatch_remote(uint32_t actions, uint8_t has_seek,
 }
 
 static void arm_maybe_flush_diag(uint8_t force) {
+  /* Never write diag.txt while USB Disk Mode is pending or active. */
+  if (App && (RV_FIELD(App, App_disk_mode_requested, uint8_t) ||
+              RV_FIELD(App, App_in_disk_mode, uint8_t))) {
+    return;
+  }
+
   struct iap2_diag_snapshot snap;
   uint32_t irq = api->irq_save();
   iap2_diag_snapshot(&diag_state, &snap);
@@ -2532,13 +2558,10 @@ static void on_media_timer(void *arg) {
     arm_poll_media(&polled, track_path, sizeof(track_path), &rec, &gen,
                    want_path);
 
-    irq = api->irq_save();
-    if (!stopping) {
-      shared_media = polled;
-      shared_media_gen++;
-      media_polled_session_gen = cur_session_gen;
-    }
-    api->irq_restore(irq);
+    uint8_t art_ready_now = 0U;
+    size_t art_len_now = 0U;
+    uint8_t art_need_cancel = 0U;
+    uint8_t art_record_updated = 0U;
 
     if (polled.has_track && rec != NULL) {
       if (rec != last_art_record || gen != last_art_gen ||
@@ -2550,37 +2573,43 @@ static void on_media_timer(void *arg) {
         if (slot_st == ART_SLOT_IDLE) {
           if (art_buf == NULL && RV_HAS(api, alloc) && api->alloc)
             art_buf = api->alloc(self, IAP2_ARTWORK_MAX_BYTES);
-          size_t art_len = 0U;
           if (art_buf != NULL && track_path[0] != '\0' &&
               arm_extract_track_artwork(track_path, art_buf,
-                                        IAP2_ARTWORK_MAX_BYTES, &art_len) &&
-              art_len > 0U) {
-            irq = api->irq_save();
-            if (!stopping && art_slot_state == ART_SLOT_IDLE) {
-              art_slot_key = polled.track_id;
-              art_slot_len = art_len;
-              art_slot_state = ART_SLOT_READY;
-              art_cancel_req = 0U;
-            }
-            api->irq_restore(irq);
+                                        IAP2_ARTWORK_MAX_BYTES, &art_len_now) &&
+              art_len_now > 0U) {
+            art_ready_now = 1U;
           }
-          last_art_record = rec;
-          last_art_gen = gen;
-          last_art_session_gen = cur_session_gen;
+          art_record_updated = 1U;
         } else {
-          irq = api->irq_save();
-          if (!stopping && art_slot_state != ART_SLOT_IDLE)
-            art_cancel_req = 1U;
-          api->irq_restore(irq);
+          art_need_cancel = 1U;
         }
       }
     } else if (last_art_record != NULL) {
-      irq = api->irq_save();
-      if (!stopping && art_slot_state != ART_SLOT_IDLE)
-        art_cancel_req = 1U;
-      api->irq_restore(irq);
+      art_need_cancel = 1U;
       last_art_record = NULL;
       last_art_gen = 0U;
+    }
+
+    irq = api->irq_save();
+    if (!stopping) {
+      shared_media = polled;
+      shared_media_gen++;
+      media_polled_session_gen = cur_session_gen;
+      if (art_ready_now && art_slot_state == ART_SLOT_IDLE) {
+        art_slot_key = polled.track_id;
+        art_slot_len = art_len_now;
+        art_slot_state = ART_SLOT_READY;
+        art_cancel_req = 0U;
+      } else if (art_need_cancel && art_slot_state != ART_SLOT_IDLE) {
+        art_cancel_req = 1U;
+      }
+    }
+    api->irq_restore(irq);
+
+    if (art_record_updated) {
+      last_art_record = rec;
+      last_art_gen = gen;
+      last_art_session_gen = cur_session_gen;
     }
 
     arm_step_library_sync(sum.lib_phase);

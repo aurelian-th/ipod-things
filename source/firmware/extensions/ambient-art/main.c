@@ -11,6 +11,7 @@
 #include "ambient.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
+#include "rv_libc.h"
 #include "rv_menus.h"
 #include "rv_sites.h"
 #include "rv_ui.h"
@@ -26,19 +27,26 @@ struct ambient_art_service {
     int (*get_now_playing)(void);
     void (*toggle_now_playing)(void);
     void (*set_hosted)(int hosted);
+    const char *(*get_style_label)(void);
+    void (*cycle_style)(void);
 };
 
 enum {
     KEY_COVERFLOW = 1,
     KEY_NOW_PLAYING = 2,
     KEY_STANDALONE = 3,
+    KEY_STYLE = 4,
 };
+
+static const char *const style_labels[3] = {"Halo", "Full Screen", "Full + Frosted"};
 
 static const struct rv_api *api;
 static rv_extension_handle self;
 
 static uint8_t cf_enabled;
 static uint8_t np_enabled;
+static uint8_t glow_style;
+static uint8_t glass_controls;
 static uint8_t cf_bound;
 static uint8_t np_bound;
 static void *drawing_view;
@@ -52,7 +60,7 @@ static int coverflow_bg_paint(uint16_t *fb, const uint16_t *center_pixels, uint3
     (void)light_mode;
     if (!cf_enabled || !fb)
         return 0;
-    ambient_paint_coverflow(&cf_state, fb, center_pixels, tex_w, tex_h, base_bg565);
+    ambient_paint_coverflow_ex(&cf_state, fb, center_pixels, tex_w, tex_h, base_bg565, glow_style);
     return 1;
 }
 
@@ -62,6 +70,38 @@ static uint32_t on_album_art_draw(uint32_t view, uint32_t arg, uint32_t clip, co
     uint32_t result = api->hook_next(next, view, arg, clip, 0, 0, 0);
     drawing_view = NULL;
     return result;
+}
+
+RV_ARM static uint32_t np_layout_id(const char *label)
+{
+    uint32_t name[CppString_bytes / 4];
+    CppString_Init(name, label);
+    uint32_t id = ResourceName_GetId(name);
+    CppString_Destroy(name);
+    return id;
+}
+
+RV_ARM static int control_panel(void)
+{
+    static uint32_t rating_id, shuffle_id;
+    void *nav = Navigator_Get();
+    void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+    if (!top || RV_FIELD(top, 0, const void *) != (const void *)NowPlayingController_vtable)
+        return 0;
+    uint32_t layout = RV_FIELD(top, NowPlayingController_layout, uint32_t);
+    if (!glass_controls)
+        return layout == RES_NowPlaying_Screen_Progress;
+    if (layout == RES_NowPlaying_Screen_Volume)
+        return 3;
+    if (!shuffle_id)
+        shuffle_id = np_layout_id("NowPlaying_Screen_Shuffle");
+    if (layout == shuffle_id)
+        return 0;
+    if (!rating_id)
+        rating_id = np_layout_id("NowPlaying_Screen_Rating");
+    if (layout == rating_id)
+        return 4;
+    return 2;
 }
 
 static uint32_t on_album_art_render(uint32_t renderer, const void *next)
@@ -83,8 +123,25 @@ static uint32_t on_album_art_render(uint32_t renderer, const void *next)
                 /* Corner pixel already holds the exact glClear RGB565 colour
                  * for Light Mode, Dark Mode, or any active .rvt theme. */
                 uint16_t base_bg565 = fb[AMBIENT_FB_W - 1u];
-                ambient_paint_now_playing(&np_state, fb, pixels, (uint32_t)w, (uint32_t)h,
-                                          stride_bytes >> 1, base_bg565);
+                ambient_paint_now_playing_ex(&np_state, fb, pixels, (uint32_t)w, (uint32_t)h,
+                                             stride_bytes >> 1, base_bg565, glow_style);
+                /* Glass controls belong to the theme even with Halo or Full Screen. */
+                int panel = (glass_controls || glow_style == AMBIENT_STYLE_FROSTED)
+                                ? control_panel() : 0;
+                if (panel) {
+                    /* Classic draws its reflection across the left end of the track.
+                     * Composite after the cover but before the native controls. */
+                    uint32_t result = api->hook_next(next, renderer, 0, 0, 0, 0, 0);
+                    void *current = NULL;
+                    GameGraphics_GetCurrentPixelBuffer(&current);
+                    if (current == buffer) {
+                        if (panel == 1)
+                            ambient_progress_glass(fb, base_bg565);
+                        else
+                            ambient_controls_glass(fb, base_bg565, panel);
+                    }
+                    return result;
+                }
             }
         }
     }
@@ -160,9 +217,21 @@ static void svc_toggle_now_playing(void)
 
 static void svc_set_hosted(int hosted)
 {
+    glass_controls = hosted == 2;
     int want_standalone = hosted ? 0 : 1;
     if (api->setting_int(self, KEY_STANDALONE) != want_standalone)
         api->setting_set_int(self, KEY_STANDALONE, want_standalone);
+}
+
+static const char *svc_get_style_label(void)
+{
+    return style_labels[glow_style < 3u ? glow_style : 0u];
+}
+
+static void svc_cycle_style(void)
+{
+    uint32_t next = (glow_style + 1u) % 3u;
+    api->setting_set_int(self, KEY_STYLE, (int32_t)next);
 }
 
 static const struct ambient_art_service service = {
@@ -172,11 +241,14 @@ static const struct ambient_art_service service = {
     .get_now_playing = svc_get_now_playing,
     .toggle_now_playing = svc_toggle_now_playing,
     .set_hosted = svc_set_hosted,
+    .get_style_label = svc_get_style_label,
+    .cycle_style = svc_cycle_style,
 };
 
 static const struct rv_setting settings[] = {
     RV_SETTING_BOOL(KEY_COVERFLOW, "Cover Flow Glow", 1),
     RV_SETTING_BOOL(KEY_NOW_PLAYING, "Now Playing Glow", 1),
+    RV_SETTING_CHOICE(KEY_STYLE, "Glow Style", AMBIENT_STYLE_FROSTED, style_labels),
     RV_SETTING_BOOL(KEY_STANDALONE, "Ambient Art", 1),
 };
 
@@ -190,17 +262,28 @@ static void setting_changed(uint16_t key)
         np_enabled = api->setting_int(self, KEY_NOW_PLAYING) != 0;
         sync_now_playing_binding();
     }
-    if (key == RV_SETTING_KEY_ALL && RV_HAS(api, extension_service) && api->extension_service) {
-        int appearance_loaded = api->extension_service("appearance") != NULL;
-        svc_set_hosted(appearance_loaded);
+    if (key == RV_SETTING_KEY_ALL || key == KEY_STYLE) {
+        int32_t s = api->setting_int(self, KEY_STYLE);
+        glow_style = (s >= 0 && s < 3) ? (uint8_t)s : AMBIENT_STYLE_FROSTED;
     }
-    if (key == KEY_COVERFLOW || key == KEY_NOW_PLAYING)
+    if (key == RV_SETTING_KEY_ALL && RV_HAS(api, extension_service) && api->extension_service) {
+        /* Appearance can load before this module. The first field of
+         * main_service points to look_state.active.id. Read it once at
+         * startup, then follow set_hosted notifications on theme changes. */
+        const void *service = api->extension_service("appearance");
+        const char *id = NULL;
+        if (service)
+            memcpy(&id, service, sizeof id);
+        svc_set_hosted(id && !strcmp(id, "ios26-glass") ? 2 : service != NULL);
+    }
+    if (key == KEY_COVERFLOW || key == KEY_NOW_PLAYING || key == KEY_STYLE)
         api->ui_redraw(self);
 }
 
 static const struct rv_row standalone_rows[] = {
     RV_ROW_SETTING("Cover Flow Glow", KEY_COVERFLOW),
     RV_ROW_SETTING("Now Playing Glow", KEY_NOW_PLAYING),
+    RV_ROW_SETTING("Glow Style", KEY_STYLE),
 };
 
 static const struct rv_screen screens[] = {

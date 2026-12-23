@@ -1,7 +1,7 @@
 id = "hold-standby-clock"
 name = "Hold Standby Clock"
-description = "Jump immediately to Apple's standby clock when engaging Hold."
-version = "1.0.2"
+description = "Jump immediately to Apple's standby clock or a full-screen Always-On Display lock screen when engaging Hold."
+version = "1.1.0"
 author = "0xAu"
 license = "GPL-3.0-only"
 api = "1.74"
@@ -12,3 +12,7 @@ type = "customization"
 name = "main"
 trigger = "always"
 
+[[asset]]
+name = "settings-standby"
+file = "assets/settings-standby.png"
+pane = "icon"

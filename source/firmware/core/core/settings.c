@@ -356,6 +356,11 @@ void core_settings_tick(void)
         dirty_ticks += dirty;
         return;
     }
+    /* Skip background disk flushes while USB disk mode is pending or active;
+     * System_SaveAll flushes settings cleanly before SCSI takes the volume. */
+    if (App && (RV_FIELD(App, App_disk_mode_requested, uint8_t) ||
+                RV_FIELD(App, App_in_disk_mode, uint8_t)))
+        return;
     if (Disk_GetPowerState(&powered) == 0 && powered)
         core_settings_flush();
 }

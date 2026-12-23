@@ -213,6 +213,54 @@ int core_settings_menu_property(uint32_t type, uint32_t id, uint32_t out)
     return 0;
 }
 
+/* Volume Limit and its combination screens pop to a named ancestor.
+ * Keep the multi-screen pop and the separate EU targets intact. */
+static void bind_volume_return(uint32_t audio, uint8_t *scratch, uint32_t capacity)
+{
+    static const char root[] = "SettingsMenus_Main_Screen";
+    static const char target[] = "RvAudio_Playback_Category";
+    static const char *const layouts[] = {
+        "Settings_VolumeLimitControl_Layout",
+        "VolumeLimitLock_Screen_Locked",
+        "VolumeLimitLock_Screen_Unlocked",
+        "VolumeLimitLock_Screen_Incorrect_Layout",
+    };
+    _Static_assert(sizeof root == sizeof target, "event argument size");
+    uint32_t name[CppString_bytes / 4];
+    CppString_Init(name, target);
+    *ResourceNames_FindOrInsertSlot(ResourceNameMap, name) = audio;
+    CppString_Destroy(name);
+
+    for (unsigned i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
+        CppString_Init(name, layouts[i]);
+        uint32_t layout = ResourceName_GetId(name);
+        CppString_Destroy(name);
+        if (!layout)
+            continue;
+        uint32_t bytes;
+        const uint8_t *events = stock_res(Resource_SEVT, layout, &bytes);
+        if (!events || bytes > capacity)
+            continue;
+        struct core_writer copy = {scratch, 0};
+        core_write_bytes(&copy, events, bytes);
+        int changed = 0;
+        for (uint32_t pos = 4; pos + sizeof root - 1 <= bytes; pos++) {
+            if (scratch[pos] != root[0] || core_word_at(scratch, pos - 4) != sizeof root - 1)
+                continue;
+            unsigned n = 0;
+            while (n < sizeof root - 1 && scratch[pos + n] == root[n])
+                n++;
+            if (n == sizeof root - 1) {
+                for (unsigned j = 0; j < n; j++)
+                    scratch[pos + j] = target[j];
+                changed = 1;
+            }
+        }
+        if (changed)
+            core_resource_set(Resource_SEVT, layout, scratch, bytes);
+    }
+}
+
 /* Lazily builds a stock-backed Settings category screen on its first push. */
 static int build_category(struct category *cat)
 {
@@ -311,6 +359,8 @@ static int build_category(struct category *cat)
     core_resource_set(Resource_SCST, screen, scst, scst_bytes);
     core_resource_set(Resource_CEVT, screen, cevt, cevt_bytes);
 
+    if (cat == &categories[CAT_AUDIO])
+        bind_volume_return(screen, scratch, scratch_bytes);
     Heap_Free(scratch);
     cat->built = 1;
     return 1;

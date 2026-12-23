@@ -147,6 +147,7 @@ static uint32_t kept_blocks(uint8_t *cache, uint8_t *skip)
 }
 
 static int grown_for_game;
+static uint32_t grown_base_blocks;
 
 /* Before Apple's acquire: grow the cache so the game's blocks fit beside what the
  * other clients keep, as far as the heap allows. */
@@ -164,6 +165,7 @@ static uint32_t game_blocks_acquire(uint32_t manager, const struct core_next *ne
         uint32_t add = core_block_cache_shortfall(
             total, kept, request, RV_FIELD(MainHeap, MainHeap_free_bytes, uint32_t), block_bytes);
         if (add) {
+            grown_base_blocks = total;
             BlockCache_Grow((total + add) * block_bytes);
             grown_for_game = 1;
         }
@@ -183,16 +185,20 @@ static uint32_t game_blocks_release(uint32_t manager, const struct core_next *ne
         return result;
     grown_for_game = 0;
     Mutex_Lock(cache + BlockCache_lock);
-    uint32_t keep = import_cache_bytes / block_bytes;
+    uint32_t keep = import_cache_bytes ? import_cache_bytes / block_bytes : grown_base_blocks;
     uint32_t total = RV_FIELD(cache, BlockCache_total_blocks, uint32_t);
     uint32_t extra = total > keep ? total - keep : 0;
     uint32_t free_before = RV_FIELD(cache, BlockCache_free_count, uint32_t);
     if (extra > free_before)
         extra = free_before;
+    /* BlockList_Erase takes a pointer to the iterator slot (&cur), not the node
+     * itself, matching Apple's BlockCache_Trim at 0x0817ffac. */
     void *list = cache + BlockCache_free_blocks;
-    void **node = RV_FIELD(cache, BlockCache_free_blocks + 4, void **); /* list.first */
-    for (uint32_t i = 0; i < extra && (void *)node != list; i++)
-        BlockList_Erase((void **)&node, list, node);
+    void *node = RV_FIELD(cache, BlockCache_free_blocks + 4, void *); /* list.first */
+    for (uint32_t i = 0; i < extra && node != list; i++) {
+        void *cur = node;
+        BlockList_Erase(&node, list, &cur);
+    }
     RV_FIELD(cache, BlockCache_total_blocks, uint32_t) -=
         free_before - RV_FIELD(cache, BlockCache_free_count, uint32_t);
     BlockCache_PostRebalance(cache, 0);

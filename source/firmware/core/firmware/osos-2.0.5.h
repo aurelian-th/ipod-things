@@ -718,6 +718,8 @@ void *Bitmap_Construct(void *bitmap);
 void *Bitmap_Destroy(void *bitmap);
 void GraphicsContext_Destroy(void *context);
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
+int Fonts_LoadDirectory(uint32_t volume, const void *dir_path);
+void Fonts_ConstructFreeType(uint32_t *out_font, const char *family, uint32_t size, uint8_t style);
 void *FontCodepointSet_AddUtf8(void *set, const char *utf8);
 uint32_t Fonts_CacheFallbackGlyphs(uint32_t mode);
 int GraphicsContext_GetFontAscent(void *context);
@@ -1252,6 +1254,7 @@ int UI_ProcessMessage(int wait, uint8_t *out_quit);
 void UI_RunMessageLoop(void);
 void Model_Notify(void *model, uint32_t type, uint32_t property);
 void *SelectionGradient_GetBitmap(void);
+void View_ApplyLayoutOptions(void *view, const void *options, int relayout);
 void *MediaArtworkProvider_Get(void);
 void *MediaArtworkProvider_GetSlotArtwork(void *provider, uint32_t slot);
 int NowPlaying_HandleVolumeChanged(void *controller, void *event);
@@ -1336,6 +1339,7 @@ extern volatile uint32_t Power_AudioLimit;
 extern volatile uint32_t Power_CurrentState;
 extern const uint8_t DisplayLayerOrders[];
 extern const uint32_t DisplayBlendRegisters[];
+extern volatile uint8_t S5L8702Display_Instance[];
 extern const uint8_t GameAPI_ModuleRegistry[];
 extern const char GameImport_EndOfListName[];
 extern const uint8_t GameSettings_Table[];
@@ -1361,6 +1365,7 @@ extern uint8_t Palette_LightGray[4];
 extern uint8_t Palette_Gray[4];
 extern uint8_t Palette_DarkGray[4];
 extern uint8_t Palette_Black[4];
+extern void *Fonts_Registry[4];
 extern volatile uint32_t WheelController[];
 extern uint8_t WheelState[];
 extern const uint8_t ButtonKeyCodes[5];
@@ -2178,6 +2183,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_Bitmap_Destroy 0x08103ee0
 #define ADDR_GraphicsContext_Destroy 0x0825b038
 #define ADDR_Font_Construct 0x0826c0f4
+#define ADDR_Fonts_LoadDirectory 0x0826bbd0
+#define ADDR_Fonts_ConstructFreeType 0x0826be88
 #define ADDR_FontCodepointSet_AddUtf8 0x0826b294
 #define ADDR_Fonts_CacheFallbackGlyphs 0x0826bdb4
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
@@ -2791,6 +2798,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_UI_RunMessageLoop 0x08288a94
 #define ADDR_Model_Notify 0x08268cf8
 #define ADDR_SelectionGradient_GetBitmap 0x0809353c
+#define ADDR_View_ApplyLayoutOptions 0x082641dc
 #define ADDR_MediaArtworkProvider_Get 0x081adae8
 #define ADDR_MediaArtworkProvider_GetSlotArtwork 0x081ac834
 #define ADDR_NowPlaying_HandleVolumeChanged 0x082146c0
@@ -2877,6 +2885,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_Power_CurrentState 0x2200add4
 #define ADDR_DisplayLayerOrders 0x083f35ec
 #define ADDR_DisplayBlendRegisters 0x083f35e0
+#define ADDR_S5L8702Display_Instance 0x08acf384
 #define ADDR_GameAPI_ModuleRegistry 0x08a182e0
 #define ADDR_GameImport_EndOfListName 0x089b10a0
 #define ADDR_GameSettings_Table 0x089d29a0
@@ -2902,6 +2911,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define ADDR_Palette_Gray 0x089d4f20
 #define ADDR_Palette_DarkGray 0x089d4f24
 #define ADDR_Palette_Black 0x089d4f28
+#define ADDR_Fonts_Registry 0x089d4f2c
 #define ADDR_WheelController 0x3c200000
 #define ADDR_WheelState 0x089d2b8c
 #define ADDR_ButtonKeyCodes 0x089d2ec5
@@ -3071,6 +3081,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_ArtworkReflection_Blend_call 0x0826a890
+#define SITE_GraphicsContext_SetFont_entry 0x0825aba8
 #define SITE_IAP_VerifyDeviceSignatureRSA_call 0x081893a8
 #define SITE_IAP_VerifyDeviceSignatureAlternate_call 0x081893fc
 #define SITE_HoldSwitch_NotifyRawChange_call 0x08055b44
@@ -3318,6 +3329,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define SITE_SelectionBar_StyleBranch_word 0x08263704
 #define SITE_SelectionBar_Highlight_literal 0x08263e10
 #define SITE_SelectionBar_Gradient_literal 0x08263e14
+#define SITE_SelectionBar_Blit_call 0x082639b4
+#define SITE_UI_ApplyInstanceResources_entry 0x081781c0
 #define SITE_MediaArtworkProvider_GetSlotArtwork_entry 0x081ac834
 #define SITE_UI_ProcessMessage_call 0x08288b98
 #define SITE_NowPlaying_VolumeChanged_call 0x08215a6c
@@ -3475,6 +3488,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define DisplaySlot_source 0x8
 #define DisplaySlot_size 0xc
 #define DisplaySlot_position 0x14
+#define LCDController_frame_status 0x8c
+#define S5L8702Display_pending_present 0x1e8
 #define BootDescriptor_flags 0x10
 #define BootDescriptor_sysinfo_magic 0x18
 #define BootDescriptor_sysinfo 0x1c
@@ -3698,6 +3713,11 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define FontFace_cache_glyphs_method 0x1c
 #define FontFace_pending_codepoints_method 0x28
 #define FontFace_ensure_open_method 0x2c
+#define FontFace_close_method 0x30
+#define FontFace_size 0x48
+#define FontFace_style 0x4c
+#define FontFaceInfo_family 0xc
+#define FontFaceInfo_style 0x10
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
@@ -4206,6 +4226,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define Layout_kind 0xc
 #define Layout_bytes 0x5c
 #define LayoutInstance_id 0x8
+#define LayoutInstance_is_split 0x12
 #define LayoutScreen_id 0x4
 #define ResourceScreenController_screen_definition 0xb0
 #define ResourceScreenController_bytes 0xec
@@ -4494,6 +4515,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
 #define DISPLAY_PIPE_BASE 0x38900000
+#define LCD_CONTROLLER_BASE 0x38300000
+#define LCDFrameStatus_BusyMask 0x3
 #define DisplayGamma_Entries 0x100
 #define DisplayLayerEnable_Layer0 0x40
 #define DisplayLayerEnable_Layer1 0x20
@@ -4674,6 +4697,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define BMapFormat_BGRA8888 0x1888
 #define BMapFormat_ByteSwapped 0x2000
 #define FontCacheMode_Ephemeral 0x2
+#define FontCacheMode_Permanent 0x3
 #define FontCacheTaskClient 0x21
 #define FontCacheIdleCloseMs 0xbb8
 #define WheelController_Ready 0x1
@@ -5139,6 +5163,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_SettingsPreview_Capacity_Template 0x0dad07c6
 #define RES_SettingsList_Template 0x0dad01b2
 #define RES_SettingsList_View 0x0dad01b3
+#define RES_SettingsList_Full_VLyt 0x0dad01b6
+#define RES_SettingsList_Split_VLyt 0x0dad01b7
 #define RES_CoverFlow_Backside_Border_Color 0x0dad05d8
 #define RES_NowPlaying_White_Background_View 0x0dad08c5
 #define RES_NowPlaying_Idle_Template 0x0dad0925
@@ -5172,6 +5198,8 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_StatusBarWhite_PlayStatus 0x0dad01a4
 #define RES_StatusBarWhite_Lock 0x0dad01a5
 #define RES_StatusBarWhite_Text 0x0dad01a6
+#define RES_StatusBarWhite_Full_VLyt 0x0dad01a7
+#define RES_StatusBarWhite_Split_VLyt 0x0dad01a8
 #define RES_StatusBarWhite_Battery_Image_0 0x0dad0143
 #define RES_StatusBarWhite_Battery_Image_22 0x0dad0159
 #define RES_StatusBarWhite_Battery_Image_Plug 0x0dad015a
@@ -5278,6 +5306,7 @@ extern volatile uint8_t AudioOutputRouteState[];
 #define RES_MusicMenu_Items 0x0000001b
 #define RES_MainMenus_Main_Screen 0x0dad076e
 #define RES_MainMenus_Main_Layout 0x0dad0798
+#define RES_MainMenus_NowPlaying_Layout 0x0dad07a7
 #define RES_MainMenus_Music_Screen 0x0dad07c8
 #define RES_ContextMenu_Screen 0x0dad01c9
 #define RES_ContextMenu_Layout 0x0dad01ca

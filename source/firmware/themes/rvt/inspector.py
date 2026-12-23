@@ -182,7 +182,11 @@ def describe(result: dict) -> str:
     ]
     names = {value: key for key, value in rvtfile.FLAGS.items()}
     for appearance, pack in result["appearances"].items():
-        flags = [names[bit] for bit in names if pack["rendering"] & bit] or ["none"]
+        flags = [names[bit] for bit in names if pack["rendering"] & bit]
+        font_id = (pack["rendering"] & rvtfile.FONT_MASK) >> rvtfile.FONT_SHIFT
+        if font_id:
+            flags.append(f"font={rvtfile.FONT_NAMES.get(font_id, str(font_id))}")
+        flags = flags or ["none"]
         lines.append(f"{appearance}:")
         for role, value in pack["colors"].items():
             lines.append(f"  {role:13} {value}")

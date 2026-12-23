@@ -9,6 +9,12 @@
 #define AMBIENT_FB_H 240u
 #define AMBIENT_LUT_LEVELS 64u
 
+enum ambient_style {
+    AMBIENT_STYLE_HALO = 0,
+    AMBIENT_STYLE_FULL = 1,
+    AMBIENT_STYLE_FROSTED = 2,
+};
+
 struct ambient_state {
     const uint16_t *last_pixels;
     uint32_t last_w;
@@ -58,11 +64,26 @@ void ambient_build_lut(struct ambient_state *st, uint16_t base_bg565, const uint
 void ambient_paint_coverflow(struct ambient_state *st, uint16_t *fb, const uint16_t *center_pixels,
                              uint32_t tex_w, uint32_t tex_h, uint16_t base_bg565);
 
+/* Extended Cover Flow painter supporting Halo, Full Screen, and Full + Frosted styles. */
+void ambient_paint_coverflow_ex(struct ambient_state *st, uint16_t *fb,
+                                const uint16_t *center_pixels, uint32_t tex_w, uint32_t tex_h,
+                                uint16_t base_bg565, uint8_t style);
+
 /* Renders the Now Playing radial ambient halo around the album art region into
  * the 320x240 RGB565 GL backbuffer, fading cleanly to base_bg565 before the
  * reflection baseline and right-hand metadata text. */
 void ambient_paint_now_playing(struct ambient_state *st, uint16_t *fb, const uint16_t *art_pixels,
                                uint32_t art_w, uint32_t art_h, uint32_t art_stride_px,
                                uint16_t base_bg565);
+
+/* Glass controls use a wider capsule around the speaker glyphs. */
+void ambient_controls_glass(uint16_t *fb, uint16_t base, int volume);
+void ambient_progress_glass(uint16_t *fb, uint16_t base_bg565);
+
+/* Extended Now Playing painter supporting Halo, Full Screen, and Full + Frosted
+ * (diffuse milky album-colour wash) styles. */
+void ambient_paint_now_playing_ex(struct ambient_state *st, uint16_t *fb,
+                                  const uint16_t *art_pixels, uint32_t art_w, uint32_t art_h,
+                                  uint32_t art_stride_px, uint16_t base_bg565, uint8_t style);
 
 #endif

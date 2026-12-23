@@ -293,6 +293,18 @@ static void adjust_status_bar_siblings(uint32_t bat_child, int32_t shift)
     if (!items || count == 0 || count > 16u)
         return;
 
+    int has_status_icon = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        uint8_t *sib = items[i];
+        if (!sib || sib == stsp)
+            continue;
+        uint32_t sid = RV_FIELD(sib, View_id, uint32_t) & 0x7fffffffu;
+        if (sid == RES_StatusBarWhite_PlayStatus || sid == RES_StatusBarWhite_Lock) {
+            has_status_icon = 1;
+            break;
+        }
+    }
+
     for (uint32_t i = 0; i < count; i++) {
         uint8_t *sib = items[i];
         if (!sib || sib == stsp)
@@ -318,6 +330,14 @@ static void adjust_status_bar_siblings(uint32_t bat_child, int32_t shift)
                 new_left = t->orig_left - shift;
                 new_right = t->orig_right - shift;
             } else {
+                /* Keep the midpoint of centered full-width titles (OK to disconnect,
+                 * Do not disconnect, Volume Limit, Brightness) while leaving
+                 * left-aligned titles (menus, Now Playing) anchored on the left. */
+                int centered = (App && (RV_FIELD(App, App_in_disk_mode, uint8_t) ||
+                                        RV_FIELD(App, App_disk_mode_requested, uint8_t))) ||
+                               (sid == RES_StatusBar_Title_Text && !has_status_icon);
+                if (centered && t->orig_right - t->orig_left >= 2 * shift + 40)
+                    new_left += shift;
                 int32_t max_right = t->orig_right - shift;
                 if (max_right < t->orig_left + 40)
                     max_right = t->orig_left + 40;

@@ -11,6 +11,8 @@
  * Alex Ball (alexballvideos-netizen). */
 
 #include "render.h"
+#include "ui_effects.h"
+#include "rv_libc.h"
 #include "catalog.h"
 #include "ext.h"
 #include "osos-2.0.5.h"
@@ -87,9 +89,14 @@ static int native_text(uint32_t view)
  * and on dark art takes the text role under a custom light background. */
 static const uint8_t *map_text(const uint8_t *color, uint32_t view, uint8_t *mapped)
 {
+    if ((view == RES_Settings_DateTime_Preivew_NumericDay || view == RES_Settings_DateTime_NumericDay) && ui_effects_glass_active())
+        return recolor(color, style_color(RVT_ROLE_TEXT), mapped);
     if (native_text(view))
         return color;
     const uint8_t *text = style_color(RVT_ROLE_TEXT);
+    if ((view == RES_CoverFlow_Backside_AlbumTitle_Text ||
+         view == RES_CoverFlow_Backside_AlbumArtist_Text) && ui_effects_glass_active())
+        return recolor(color, text, mapped);
     const uint8_t *field = view == RES_Search_Input_Text ? tint_field_text_color() : NULL;
     const uint8_t *art = tint_contrast_text_color(view);
     if (art)
@@ -180,8 +187,51 @@ static const uint8_t *map_calendar_day(const uint8_t *color, uint8_t *mapped)
 static uint32_t text_color(uint32_t context, uint32_t rgba, uint32_t view, const void *next)
 {
     uint8_t mapped[4];
-    const uint8_t *color = map_text((const uint8_t *)rgba, view_id(view), mapped);
+    uint32_t id = view_id(view);
+    const uint8_t *color = map_text((const uint8_t *)rgba, id, mapped);
     return api->hook_next(next, context, (uint32_t)color, view, 0, 0, 0);
+}
+
+static uint32_t cover_title, cover_artist;
+static uint32_t cf_back_bg, cf_back_list_bg, cf_back_info_bg, cf_back_tracks;
+
+RV_ARM static uint32_t cover_label_id(const char *label)
+{
+    uint32_t name[CppString_bytes / 4];
+    CppString_Init(name, label);
+    uint32_t id = ResourceName_GetId(name);
+    CppString_Destroy(name);
+    return id;
+}
+
+/* The marquee copies both halves through its own TextView context.
+ * Intersect with fixed list edges so repeated draws never shrink the clip. */
+static void clip_marquee(void *context, int cover_label)
+{
+    int32_t left = RV_FIELD(context, GraphicsContext_clip_left, int32_t);
+    int32_t right = RV_FIELD(context, GraphicsContext_clip_right, int32_t);
+    if (left < 0 || right > 320 || right - left < 48)
+        return;
+    int32_t edge = right <= 160 ? 160 : 320;
+    int inset = cover_label || (edge == 320 && left >= 16 && right <= 304) ? 26 : 10;
+    if (left < inset)
+        RV_FIELD(context, GraphicsContext_clip_left, int32_t) = inset;
+    if (right > edge - inset)
+        RV_FIELD(context, GraphicsContext_clip_right, int32_t) = edge - inset;
+}
+
+static uint32_t marquee_color(uint32_t context, uint32_t rgba, uint32_t view, const void *next)
+{
+    ui_effects_refresh_text_font((void *)context);
+    if (view && ui_effects_rounded_active()) {
+        /* The album labels scroll independently of list selection. */
+        uint32_t id = view_id(view);
+        int cover_label = id && (id == cover_title || id == cover_artist);
+        if (cover_label || (context == view + TextView_context &&
+                            (RV_FIELD(view, View_flags, uint32_t) & ViewFlags_Highlighted)))
+            clip_marquee((void *)context, cover_label);
+    }
+    return text_color(context, rgba, view, next);
 }
 
 /* The colour a fill or clear onto `surface` uses. On a coverage mask the
@@ -215,7 +265,20 @@ static int enter_background(uint32_t id)
 /* (context, rect, view): a view's background. */
 static uint32_t background_fill(uint32_t context, uint32_t rect, uint32_t view, const void *next)
 {
-    int outer = enter_background(view_id(view));
+    uint32_t id = view_id(view);
+    if (id && rect && ui_effects_glass_active()) {
+        if (id == cf_back_bg) {
+            const int32_t *r = (const int32_t *)(uintptr_t)rect;
+            ui_effects_draw_glass_panel((void *)(uintptr_t)context, r[0], r[1], r[2], r[3], 18);
+            return 0;
+        }
+        if (id == cf_back_list_bg || id == cf_back_info_bg || id == cf_back_tracks) {
+            const int32_t *r = (const int32_t *)(uintptr_t)rect;
+            ui_effects_fill_glass_interior((void *)(uintptr_t)context, r[0], r[1], r[2], r[3]);
+            return 0;
+        }
+    }
+    int outer = enter_background(id);
     uint32_t result = api->hook_next(next, context, rect, view, 0, 0, 0);
     stock_fill = outer;
     return result;
@@ -270,7 +333,9 @@ static uint32_t keyboard_color(uint32_t context, uint32_t rgba, uint32_t view, c
     uint8_t mapped[4];
     enum bar_slot slot =
         bar_slot(rgba, view, KeyboardView_letter_color, KeyboardView_selected_letter_color);
-    const uint8_t *color = map_bar_label((const uint8_t *)rgba, slot, WELL_BLACK, mapped);
+    const uint8_t *color = (ui_effects_glass_active() && slot == BAR_LABEL)
+                               ? recolor((const uint8_t *)rgba, style_color(RVT_ROLE_TEXT), mapped)
+                               : map_bar_label((const uint8_t *)rgba, slot, WELL_BLACK, mapped);
     return api->hook_next(next, context, (uint32_t)color, view, 0, 0, 0);
 }
 
@@ -280,11 +345,12 @@ static uint32_t option_bar_color(uint32_t context, uint32_t rgba, uint32_t view,
     uint8_t mapped[4];
     const uint8_t *color = (const uint8_t *)rgba;
     unsigned well = RV_FIELD(view, OptionBarView_style, uint8_t);
-    if (well < WELL_NOW_PLAYING || (well == WELL_NOW_PLAYING && style_from_theme()))
-        color = map_bar_label(color,
-                              bar_slot(rgba, view, OptionBarView_label_color,
-                                       OptionBarView_selected_label_color),
-                              well, mapped);
+    enum bar_slot slot = bar_slot(rgba, view, OptionBarView_label_color,
+                                  OptionBarView_selected_label_color);
+    if (ui_effects_glass_active() && slot == BAR_LABEL)
+        color = recolor(color, style_color(RVT_ROLE_TEXT), mapped);
+    else if (well < WELL_NOW_PLAYING || (well == WELL_NOW_PLAYING && style_from_theme()))
+        color = map_bar_label(color, slot, well, mapped);
     return api->hook_next(next, context, (uint32_t)color, view, 0, 0, 0);
 }
 
@@ -312,9 +378,111 @@ static uint32_t calendar_header_color(uint32_t context, uint32_t rgba, const voi
 static uint32_t view_blit(uint32_t context, uint32_t source, uint32_t source_rect, uint32_t rect,
                           const void *next, uint32_t alpha, uint32_t flags, uint32_t view)
 {
+    /* Only suppress the full-width header bitmap in music playback.
+     * Menu and split-pane headers still need an opaque backing. */
+    if (rect && ui_effects_glass_active()) {
+        const int32_t *r = (const int32_t *)rect;
+        if (source_rect && view) {
+            const int32_t *sr = (const int32_t *)source_rect;
+            if (r[2] - r[0] == 80 && sr[3] - sr[1] == 9 && sr[2] - sr[0] == 80) {
+                /* System_Overlay_Middle_Image is tiled in 9 px slices; draw one
+                 * true 23 px semicircular glass pill on the first slice. */
+                if (r[1] == 0) {
+                    const int32_t *vb = (const int32_t *)((const uint8_t *)(uintptr_t)view + View_bounds);
+                    int32_t vw = vb[3] - vb[1];
+                    if (vw >= 100 && vw <= 304)
+                        ui_effects_draw_glass_panel((void *)(uintptr_t)context, 12, 0, 58, vw, 23);
+                }
+                return 0;
+            }
+            if (r[2] - r[0] == 37 && sr[3] - sr[1] == 8 && sr[2] - sr[0] == 37) {
+                /* NowPlaying_Overlay_Image is tiled in 8 px slices across the bottom
+                 * of Video Player; draw one floating translucent Liquid Glass pill
+                 * directly over the hardware YUV video layer on the first slice. */
+                if (r[1] == 0) {
+                    const int32_t *vb = (const int32_t *)((const uint8_t *)(uintptr_t)view + View_bounds);
+                    int32_t vw = vb[3] - vb[1];
+                    if (vw >= 120 && vw <= 320)
+                        ui_effects_draw_video_glass_pill((void *)(uintptr_t)context, 2, 8, 35, vw - 8, 16);
+                }
+                return 0;
+            }
+        }
+        if (r[3] - r[1] == 320 && (r[2] - r[0] == 20 || r[2] - r[0] == 24) &&
+            r[0] + RV_FIELD(context, GraphicsContext_origin_y, int32_t) == 0) {
+            void *nav = Navigator_Get();
+            void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+            if (top && RV_FIELD(top, 0, const void *) == (const void *)NowPlayingController_vtable)
+                return 0;
+        }
+    }
     tint_highlight_begin((const void *)view, (const void *)source);
     uint32_t result = api->hook_next7(next, context, source, source_rect, rect, alpha, flags, view);
     tint_highlight_end();
+    return result;
+}
+
+/* Game and album thumbnails share the 55 px menu row image slot. Keep
+ * the backing pixels for just the four corners, including on partial draws. */
+struct icon_mask {
+    uint8_t *pixels;
+    unsigned stride, step;
+    uint8_t saved[4 * 17 * 4];
+};
+
+static void icon_corners(struct icon_mask *mask, int restore)
+{
+    static const uint8_t inset[] = {6, 4, 3, 2, 1, 1};
+    unsigned n = 0;
+    for (unsigned y = 0; y < sizeof inset; y++) {
+        for (unsigned side = 0; side < 4; side++) {
+            unsigned row = side & 2 ? 54 - y : y;
+            unsigned x = side & 1 ? 55 - inset[y] : 0;
+            uint8_t *p = mask->pixels + row * mask->stride + x * mask->step;
+            unsigned bytes = inset[y] * mask->step;
+            if (restore)
+                memcpy(p, mask->saved + n, bytes);
+            else
+                memcpy(mask->saved + n, p, bytes);
+            n += bytes;
+        }
+    }
+}
+
+static int icon_capture(struct icon_mask *mask, const void *context, const int32_t *rect)
+{
+    if (!context || !rect || rect[2] - rect[0] != 55 || rect[3] - rect[1] != 55 ||
+        !ui_effects_rounded_active())
+        return 0;
+    const uint8_t *bitmap = RV_FIELD(context, GraphicsContext_bitmap, const uint8_t *);
+    if (!bitmap)
+        return 0;
+    unsigned format = RV_FIELD(bitmap, Bitmap_format, uint16_t) & ~BMapFormat_ByteSwapped;
+    if (format != BMapFormat_RGB565 && format != BMapFormat_BGRA8888)
+        return 0;
+    const int32_t *bounds = (const int32_t *)(bitmap + Bitmap_bounds);
+    int x = rect[1] + RV_FIELD(context, GraphicsContext_origin_x, int32_t);
+    int y = rect[0] + RV_FIELD(context, GraphicsContext_origin_y, int32_t);
+    if (x < bounds[1] || y < bounds[0] || x + 55 > bounds[3] || y + 55 > bounds[2])
+        return 0;
+    uint8_t *pixels = RV_FIELD(bitmap, Bitmap_pixels, uint8_t *);
+    mask->step = format == BMapFormat_RGB565 ? 2 : 4;
+    mask->stride = RV_FIELD(bitmap, Bitmap_stride, uint32_t);
+    if (!pixels || mask->stride < (unsigned)(x + 55 - bounds[1]) * mask->step)
+        return 0;
+    mask->pixels = pixels + (y - bounds[0]) * mask->stride + (x - bounds[1]) * mask->step;
+    icon_corners(mask, 0);
+    return 1;
+}
+
+static uint32_t row_blit(uint32_t context, uint32_t source, uint32_t source_rect, uint32_t rect,
+                         const void *next, uint32_t alpha, uint32_t flags, uint32_t view)
+{
+    struct icon_mask mask;
+    int rounded = icon_capture(&mask, (const void *)context, (const int32_t *)rect);
+    uint32_t result = view_blit(context, source, source_rect, rect, next, alpha, flags, view);
+    if (rounded)
+        icon_corners(&mask, 1);
     return result;
 }
 
@@ -330,7 +498,7 @@ static uint32_t marker_blit(uint32_t context, uint32_t source, uint32_t source_r
 
 static const struct rv_hook themed_hooks[] = {
     RV_HOOK_FILTER(RV_SITE_TextView_DrawColor_call, text_color),
-    RV_HOOK_FILTER(RV_SITE_MarqueeTextView_DrawColor_call, text_color),
+    RV_HOOK_FILTER(RV_SITE_MarqueeTextView_DrawColor_call, marquee_color),
     RV_HOOK_FILTER(RV_SITE_GraphicsContext_FillRect_call, fill_rect),
     RV_HOOK_FILTER(RV_SITE_GraphicsContext_ClearRect_call, fill_rect),
     RV_HOOK_FILTER(RV_SITE_View_BackgroundFill_call, background_fill),
@@ -344,8 +512,8 @@ static const struct rv_hook themed_hooks[] = {
     RV_HOOK_FILTER(RV_SITE_CalendarView_DrawColor_call, calendar_header_color),
     RV_HOOK_FILTER(RV_SITE_BitmapView_Blit_call, view_blit),
     RV_HOOK_FILTER(RV_SITE_BitmapView_TileBlit_call, view_blit),
-    RV_HOOK_FILTER(RV_SITE_MenuRowBitmapView_Blit_call, view_blit),
-    RV_HOOK_FILTER(RV_SITE_MenuRowBitmapView_TileBlit_call, view_blit),
+    RV_HOOK_FILTER(RV_SITE_MenuRowBitmapView_Blit_call, row_blit),
+    RV_HOOK_FILTER(RV_SITE_MenuRowBitmapView_TileBlit_call, row_blit),
     RV_HOOK_FILTER(RV_SITE_CalendarDayCell_TopMarkerBlit_call, marker_blit),
     RV_HOOK_FILTER(RV_SITE_CalendarDayCell_BottomMarkerBlit_call, marker_blit),
 };
@@ -356,6 +524,14 @@ static unsigned bound; /* how many of themed_hooks are bound, from the first */
 int render_bind(int on)
 {
     if (on) {
+        if (!bound) {
+            cover_title = cover_label_id("CoverFlow_AlbumTitle_Text");
+            cover_artist = cover_label_id("CoverFlow_AlbumArtist_Text");
+            cf_back_bg = cover_label_id("CoverFlow_Backside_Background");
+            cf_back_list_bg = cover_label_id("CoverFlow_Backside_List_Background");
+            cf_back_info_bg = cover_label_id("CoverFlow_Backside_AlbumInfo_Background");
+            cf_back_tracks = cover_label_id("CoverFlow_Backside_Tracks_List");
+        }
         while (bound < THEMED_HOOKS && api->hook_bind(self, &themed_hooks[bound]) == RV_OK)
             bound++;
         if (bound == THEMED_HOOKS)

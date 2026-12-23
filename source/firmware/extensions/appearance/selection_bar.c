@@ -17,6 +17,7 @@
 #include "rv_sites.h"
 #include "rv_ui.h"
 #include "style.h"
+#include "ui_effects.h"
 
 static uint8_t stock_gradient[2][4]; /* 0x089d4ee8..0x089d4eef as the firmware had them */
 static uint8_t highlight_color[4];   /* top 1 px highlight line via SelectionBar_Highlight_literal */
@@ -56,7 +57,9 @@ void selection_bar_apply(void)
         memcpy(stock_gradient, SelectionBar_RamGradient, sizeof stock_gradient);
         saved = 1;
     }
-    if (style_selection_bar(colors)) {
+    /* When ui_effects owns SelectionBar_Blit_call (0x082639b4), do not bind ram_colors:
+     * its branch at 0x08263704 jumps to 0x08263bec, bypassing SelectionBar_Blit_call. */
+    if (!ui_effects_selection_hook_active() && style_selection_bar(colors)) {
         memcpy(SelectionBar_RamGradient[0], colors[0], 4);
         memcpy(SelectionBar_RamGradient[1], colors[1], 4);
         memcpy(highlight_color, colors[2], 4);

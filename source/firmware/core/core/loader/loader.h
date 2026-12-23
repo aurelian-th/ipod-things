@@ -43,7 +43,7 @@ struct rv_extension_record {
     uint8_t pending_retire_resources;
     uint32_t conflict_site; /* the site id of the collided hook claim; 0 when a content folder collided */
     uint8_t raw_count;      /* raw sites claimed for the main module */
-    uint8_t raw_sites[CORE_RAW_SITES]; /* their site indices, RV_RAW_SITE(n) order */
+    uint16_t raw_sites[CORE_RAW_SITES]; /* their site indices, RV_RAW_SITE(n) order */
     uint32_t live;          /* heap held for it now: its record, images, api->alloc blocks,
                                the core's records of its UI and Apple's copies of them */
     uint32_t peak;

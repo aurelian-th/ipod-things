@@ -6,6 +6,9 @@
 #include "rbjpeg.h"
 #include "dither565.h"
 #include "rv_libc.h"
+#ifndef FOLDERSYNC_HOST_TEST
+#include "rv_media.h"
+#endif
 
 #define ARTMAGIC   0x54524146u /* 'FART': {magic, cover file path} */
 #define ARTMAGIC2  0x45524146u /* 'FARE': {magic, offset, length, FLAC path} */
@@ -481,9 +484,15 @@ void fs_art_note(const uint8_t *track)
 {
     char path[300];
     int n = fs_track_path(track + 0xc0, path, (int)sizeof path), d;
+    fs_cov_t *c;
+    uint32_t id;
     if (n <= 0) return;
     for (d = n; d > 0 && path[d - 1] != '\\'; d--);
-    cov_of(path, d);
+    c = cov_of(path, d);
+    if (!c) return;
+    id = *(const uint32_t *)(track + TrackData_artwork_id);
+    if ((id & 0xff000000u) == ART_ID0)
+        c->id = id;
 }
 
 /* ---- JPEG decode (rbjpeg + TJpgDec fallback) ---- */
@@ -616,6 +625,7 @@ typedef struct fs_ce {
     struct fs_ce *next;
     const char *cov;
     uint32_t w, h, stride, size, used, refs;
+    uint8_t bmap[BMap_payload];
     uint8_t px[];
 } fs_ce_t;
 
@@ -978,8 +988,8 @@ void *fs_hook_img_by_id(void *lib, uint32_t id, const void *next)
     if (in_img_by_id || !lib)
         return (void *)(uintptr_t)fs_api->hook_next(next, (uint32_t)(uintptr_t)lib, id,
                                                     0, 0, 0, 0);
-    norm = (id - ART_ID0 + ART_ALIAS < ncovs) ? (id + ART_ALIAS) : id;
-    if (norm - ART_ID0 < ncovs && (c = cov_by_id(norm))) {
+    norm = ((id & 0xff000000u) == (ART_ID0 - ART_ALIAS)) ? (id + ART_ALIAS) : id;
+    if ((norm & 0xff000000u) == ART_ID0 && (c = cov_by_id(norm))) {
         cov_fresh(c);
         return cov_image(lib, c, NULL, next);
     }
@@ -995,7 +1005,7 @@ void *fs_hook_find_image(void *lib, uint8_t *track, const void *next)
     uint32_t *blk;
     fs_cov_t *c;
     int n, d;
-    if (r || !lib || !track || *(const uint32_t *)(track + 0xf0))
+    if (r || !lib || !track || *(const uint32_t *)(track + TrackData_artwork_id))
         return r;
     n = fs_track_path(track + 0xc0, path, (int)sizeof path);
     if (n < 6 || !fs_is_audio_ext(path, n) ||
@@ -1239,5 +1249,99 @@ int fs_hook_read(void *stream, uint32_t len, void *buf, uint32_t *got,
     s->pos += n;
     if (got) *got = n;
     if (s->pos >= s->size) bind_free(s);
+    return 0;
+}
+
+uint32_t fs_hook_bitmap_blit(uint32_t context, uint32_t source, uint32_t source_rect,
+                             uint32_t rect_addr, const void *next, uint32_t alpha,
+                             uint32_t flags, uint32_t view)
+{
+    if (!view || !rect_addr || !context)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    uint32_t view_id = RV_FIELD(view, View_id, uint32_t) & 0x7fffffffu;
+    if (view_id != RES_MediaMenuPreview_Image_View)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    void *nav = Navigator_Get();
+    void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+    if (!top || !FS_IS_DRAM(top))
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    uint8_t *def = (uint8_t *)top + MainMediaMenuController_screen_definition;
+    if (RV_FIELD(def, ScreenDefinition_screen, uint32_t) != RES_MainMenus_Main_Screen ||
+        RV_FIELD(def, ScreenDefinition_layout, uint32_t) != RES_MainMenus_NowPlaying_Layout)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    uint32_t art_id = 0;
+    void *player = rv_player_lock();
+    if (player) {
+        uint32_t item_buf[(MediaItem_bytes + 3u) / 4u];
+        struct MediaItem *item = rv_media_item(item_buf);
+        rv_player_current(player, item);
+        if (rv_item_valid(item)) {
+            void *record = RV_FIELD(item, MediaItem_record, void *);
+            if (record && FS_IS_DRAM(record))
+                art_id = RV_FIELD(record, TrackData_artwork_id, uint32_t);
+        }
+        MediaItem_Destroy(item);
+        rv_player_unlock(player);
+    }
+
+    uint32_t norm = ((art_id & 0xff000000u) == (ART_ID0 - ART_ALIAS))
+                        ? (art_id + ART_ALIAS)
+                        : art_id;
+    if ((norm & 0xff000000u) != ART_ID0)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    fs_cov_t *c = cov_by_id(norm);
+    if (!c)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+    cov_fresh(c);
+    if (!c->blk)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    const int32_t *dr = (const int32_t *)(uintptr_t)rect_addr;
+    int32_t dst_h = dr[2] - dr[0];
+    int32_t dst_w = dr[3] - dr[1];
+    if (dst_w <= 0 || dst_h <= 0 || dst_w > 128 || dst_h > 128)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    int rc = 0;
+    uint32_t stride = (uint32_t)dst_w * 2u;
+    fs_ce_t *e = cache_get(blk_cov(c->blk), (uint32_t)dst_w, (uint32_t)dst_h, stride, &rc);
+    if (!e)
+        return fs_api->hook_next7(next, context, source, source_rect, rect_addr, alpha, flags,
+                                  view);
+
+    uint32_t storage[Bitmap_bytes / 4];
+    uint32_t src_ctx[GraphicsContext_bytes / 4];
+    int32_t src_r[4] = {0, 0, dst_h, dst_w};
+    e->refs++;
+    memset(e->bmap, 0, BMap_payload);
+    RV_FIELD(e->bmap, BMap_format, uint16_t) = BMapFormat_RGB565;
+    RV_FIELD(e->bmap, BMap_stride, uint16_t) = (uint16_t)stride;
+    RV_FIELD(e->bmap, BMap_depth, uint16_t) = 16;
+    RV_FIELD(e->bmap, BMap_bounds + 8, int32_t) = dst_h;
+    RV_FIELD(e->bmap, BMap_bounds + 12, int32_t) = dst_w;
+    RV_FIELD(e->bmap, BMap_payload_bytes, uint32_t) = (uint32_t)dst_h * stride;
+
+    Bitmap_Construct(storage);
+    GraphicsContext_InitFromBitmapResource(src_ctx, storage, e->bmap);
+    uint8_t old_mode = RV_FIELD((void *)(uintptr_t)context, GraphicsContext_mode, uint8_t);
+    GraphicsContext_SetDrawMode((void *)(uintptr_t)context, GraphicsDrawMode_Copy);
+    GraphicsContext_CopyRect((void *)(uintptr_t)context, src_ctx, src_r, dr, 255, 0);
+    GraphicsContext_SetDrawMode((void *)(uintptr_t)context, old_mode);
+    GraphicsContext_Destroy(src_ctx);
+    Bitmap_Destroy(storage);
+    e->refs--;
     return 0;
 }

@@ -80,6 +80,23 @@ struct fs_sync_album {
     uint32_t srcmtime;
 };
 
+/* Library load trigger kinds for timing diagnostics. */
+#define FS_LOAD_NONE      0u
+#define FS_LOAD_BOOT      1u
+#define FS_LOAD_USB       2u
+
+static inline uint32_t fs_elapsed_ms(uint32_t start_us, uint32_t end_us)
+{
+    return (uint32_t)(end_us - start_us) / 1000u;
+}
+
+static inline const char *fs_load_kind_label(uint8_t kind)
+{
+    if (kind == FS_LOAD_BOOT) return "Boot";
+    if (kind == FS_LOAD_USB) return "USB";
+    return "Not run";
+}
+
 /* Shared extension diagnostics for Settings > Folder Sync. */
 struct fs_stats {
     struct ls_result sync_last;
@@ -92,6 +109,10 @@ struct fs_stats {
     int art_decodes;
     int path_fixed;
     int lfn_rebuilt;
+    uint32_t last_sync_ms;
+    uint32_t last_art_ms;
+    uint32_t last_db_ms;
+    uint8_t last_load_kind;
     char summary[64];
 };
 
@@ -159,6 +180,9 @@ int   fs_hook_seek(void *stream, uint32_t pad, uint32_t off_lo, uint32_t off_hi,
                    const void *next, int whence);
 int   fs_hook_read(void *stream, uint32_t len, void *buf, uint32_t *got,
                    const void *next, uint32_t flags);
+uint32_t fs_hook_bitmap_blit(uint32_t context, uint32_t source, uint32_t source_rect,
+                             uint32_t rect_addr, const void *next, uint32_t alpha,
+                             uint32_t flags, uint32_t view);
 
 /* TJpgDec cover helper (cover.c). */
 int cover_decode(int (*rd)(void *, void *, int), int (*skip)(void *, int), void *ctx,

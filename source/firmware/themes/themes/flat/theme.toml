@@ -2,7 +2,7 @@ schema = 1
 id = "flat"
 name = "Flat"
 author = "0xAu"
-version = "1.0"
+version = "1.2"
 
 [light]
 menu_covers_default = true
@@ -17,10 +17,18 @@ selection = "#0066cc"
 cover_border = "#d1d1d6"
 icon_tint = "#0066cc"
 
+[light.accents]
+blue = { accent_fill = "#0066cc", accent_text = "#005bb5", selection = "#0066cc", on_accent = "#ffffff", icon_tint = "#0066cc" }
+
 [light.rendering]
 flat_selection = true
 flat_now_playing = true
 flat_icons = true
+font = "sans"
+
+[light.tint]
+text = ["Settings_About_Logo_Image", "Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
 
 [dark]
 menu_covers_default = true
@@ -28,17 +36,25 @@ menu_covers_default = true
 [dark.colors]
 background = "#0e0e10"
 text = "#f2f2f7"
-accent_fill = "#0a84ff"
-accent_text = "#409cff"
+accent_fill = "#006ee6"
+accent_text = "#5aa9ff"
 on_accent = "#ffffff"
-selection = "#0a84ff"
+selection = "#006ee6"
 cover_border = "#2c2c2e"
-icon_tint = "#409cff"
+icon_tint = "#5aa9ff"
+
+[dark.accents]
+blue = { accent_fill = "#006ee6", accent_text = "#5aa9ff", selection = "#006ee6", on_accent = "#ffffff", icon_tint = "#5aa9ff" }
 
 [dark.rendering]
 flat_selection = true
 flat_now_playing = true
 flat_icons = true
+font = "sans"
+
+[dark.tint]
+text = ["Settings_About_Logo_Image", "Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
 
 [dark.derive]
 "Media_NowPlayingIcon_*Black_Image" = { kind = "invert" }

@@ -42,7 +42,6 @@ static uint32_t core_preferences_init(void *preferences, const struct core_next 
     core_artwork_bind();
     core_timer_init();
     core_mikey_init();
-    core_power_gov_init();
     core_storage_init();
     core_perf_ui_init();
     core_artwork_cache_init();
@@ -52,6 +51,10 @@ static uint32_t core_preferences_init(void *preferences, const struct core_next 
     core_info_register();
     core_extensions_register();
     core_loader_boot();
+    /* Keep the stock 216 MHz boot clock through extension loading, theme LZ/CRC,
+     * and the first menu/font draw so cold boot is not throttled to 108/36 MHz. */
+    core_power_gov_init();
+    PowerMgmt_Boost(4000u);
 #ifdef CORE_SELFTEST
     core_selftest_preferences();
 #endif

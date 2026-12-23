@@ -148,8 +148,11 @@ int core_data_open(struct rv_extension_record *owner, const char *name, int mode
     *out = NULL;
     if ((mode != RV_FILE_READ && mode != RV_FILE_WRITE) || !data_path(owner, name, 0, path))
         return RV_BAD_ARGUMENT;
-    if (mode == RV_FILE_WRITE)
+    if (mode == RV_FILE_WRITE) {
+        if (core_file_disk_mode_busy())
+            return RV_NOT_FOUND;
         make_parents(path);
+    }
     return open_path(owner, path, mode == RV_FILE_WRITE ? CORE_FILE_WRITE : CORE_FILE_READ, out);
 }
 
@@ -252,6 +255,8 @@ int core_data_delete(struct rv_extension_record *owner, const char *name)
     char path[PATH_BYTES];
     if (!data_path(owner, name, 0, path))
         return RV_BAD_ARGUMENT;
+    if (core_file_disk_mode_busy())
+        return RV_NOT_FOUND;
     return core_file_delete(path) ? RV_OK : RV_NOT_FOUND;
 }
 

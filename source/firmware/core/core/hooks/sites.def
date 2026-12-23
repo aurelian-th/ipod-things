@@ -113,6 +113,11 @@ SITE(SystemUI_HandleHoldChange_call, SITE_SystemUI_HandleHoldChange_call, CALL,
 SITE(PowerController_FilterEvent_entry, SITE_PowerController_FilterEvent_entry, ENTRY,
      REPLAY(PowerController_FilterEvent_entry), 0xe92d4070, 0xe1a05000, 1, 2, 0)
 
+/* PowerController enters an awake state (states 0, 2, 26, 28): (controller).
+ * Normally pops standby_controller whenever playback state or wake events fire. */
+SITE(PowerController_EnterAwake_entry, SITE_PowerController_EnterAwake_entry, ENTRY,
+     REPLAY(PowerController_EnterAwake_entry), 0xe92d4070, 0xe1a04000, 1, 1, 0)
+
 /* PowerController enters the non-playing backlight-off state (state 1): (controller).
  * Normally pops standby_controller when returning from playback standby. */
 SITE(PowerController_EnterBacklightOff_entry, SITE_PowerController_EnterBacklightOff_entry,
@@ -1010,3 +1015,10 @@ SITE(SysInfo_AIFFMaximumSampleRate_call, SITE_SysInfo_AIFFMaximumSampleRate_call
 SITE(SysInfo_AIFFMaximumBitDepth_call, SITE_SysInfo_AIFFMaximumBitDepth_call, CALL,
      ADDR_PlistWriter_WriteInteger,
      BL(SITE_SysInfo_AIFFMaximumBitDepth_call, ADDR_PlistWriter_WriteInteger), 0, 1, 4, 0)
+/* API 1.81: Selection bar blit, split-screen instance layout, and custom FreeType font swap. */
+SITE(SelectionBar_Blit_call, SITE_SelectionBar_Blit_call, CALL, ADDR_GraphicsContext_CopyRect,
+     BL(SITE_SelectionBar_Blit_call, ADDR_GraphicsContext_CopyRect), 0, 1, 4 | STACK(2), 0)
+SITE(UI_ApplyInstanceResources_entry, SITE_UI_ApplyInstanceResources_entry, ENTRY,
+     REPLAY(UI_ApplyInstanceResources_entry), 0xe92d4fff, 0xe24dd06c, 1, 4 | STACK(2), 0)
+SITE(GraphicsContext_SetFont_entry, SITE_GraphicsContext_SetFont_entry, ENTRY,
+     REPLAY(GraphicsContext_SetFont_entry), 0xe891000c, 0xe5802020, 1, 2, 0)

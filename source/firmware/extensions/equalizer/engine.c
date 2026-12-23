@@ -197,6 +197,7 @@ static void take(void)
     if (set.dry)
         for (unsigned int i = 0; i < EQ_BANDS; i++)
             fading[i].bypass = 1;
+    int same_coeffs = !set.dry;
     for (unsigned int i = 0; i < EQ_BANDS; i++) {
         const int32_t *c = set.coefficients[i];
         struct eq_stage *stage = &playing[i];
@@ -207,6 +208,18 @@ static void take(void)
         stage->a2 = -c[4];
         stage->bypass =
             i >= set.count || (c[0] == UNITY && !(c[1] | c[2] | c[3] | c[4]));
+        if (same_coeffs &&
+            (stage->bypass != fading[i].bypass || stage->b0 != fading[i].b0 ||
+             stage->b1 != fading[i].b1 || stage->b2 != fading[i].b2 ||
+             stage->a1 != fading[i].a1 || stage->a2 != fading[i].a2))
+            same_coeffs = 0;
+    }
+    if (same_coeffs) {
+        /* Same preset reloaded on track change: preserve live biquad history
+         * so there is no mid-stream PCM step/click. */
+        memcpy(playing, fading, sizeof playing);
+        fade.remaining = 0;
+        return;
     }
     eq_cascade_rest(playing, EQ_BANDS);
     int was = running(fading), now = running(playing);

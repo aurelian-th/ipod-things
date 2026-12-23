@@ -814,22 +814,41 @@ static void flush_post_ident(struct iap2_session *s)
     }
 }
 
+static void flush_bt_connection(struct iap2_session *s)
+{
+    while (s->bt_conn_pending_count > 0U && link_can_queue(s->link)) {
+        struct ctrl_tx_builder b;
+        if (!builder_begin(&b, s->link, IAP2_MSG_BT_CONNECTION_UPDATE)) {
+            break;
+        }
+        builder_u16(&b, 0U, s->bt_conn_pending_ids[0]);
+        builder_param(&b, 1U, NULL, 0U);
+        if (!builder_send(s, &b)) {
+            break;
+        }
+        s->bt_conn_pending_count--;
+        for (uint8_t i = 0U; i < s->bt_conn_pending_count; i++) {
+            s->bt_conn_pending_ids[i] = s->bt_conn_pending_ids[i + 1U];
+        }
+    }
+}
+
 static void flush_power_updates(struct iap2_session *s)
 {
     static const uint8_t order[5] = {4U, 5U, 0U, 1U, 6U};
+    if (s->power_pending_mask == 0U || !link_can_queue(s->link)) {
+        return;
+    }
+    struct ctrl_tx_builder b;
+    if (!builder_begin(&b, s->link, IAP2_MSG_POWER_UPDATE)) {
+        return;
+    }
     for (size_t i = 0U; i < 5U; i++) {
         uint8_t bit = (uint8_t)(1U << i);
         if ((s->power_pending_mask & bit) == 0U) {
             continue;
         }
-        if (!link_can_queue(s->link)) {
-            break;
-        }
         uint8_t attr = order[i];
-        struct ctrl_tx_builder b;
-        if (!builder_begin(&b, s->link, IAP2_MSG_POWER_UPDATE)) {
-            break;
-        }
         if (attr == 5U) {
             builder_u8(&b, attr, s->media.charging ? 1U : 2U);
         } else if (attr == 0U) {
@@ -842,9 +861,9 @@ static void flush_power_updates(struct iap2_session *s)
         } else {
             builder_u8(&b, attr, 1U);
         }
-        if (builder_send(s, &b)) {
-            s->power_pending_mask &= (uint8_t)~bit;
-        }
+    }
+    if (builder_send(s, &b)) {
+        s->power_pending_mask = 0U;
     }
 }
 
@@ -1230,6 +1249,9 @@ static void flush_artwork_file(struct iap2_session *s, uint32_t now_ms)
             if (builder_begin(&b, s->link, IAP2_MSG_NOW_PLAYING_UPDATE)) {
                 uint8_t new_id = next_transfer_id(s);
                 size_t g0 = builder_group_begin(&b, 0U);
+                if (s->media_mask & (1U << IAP2_MI_PERSISTENT_ID)) {
+                    builder_u64(&b, IAP2_MI_PERSISTENT_ID, s->np_key);
+                }
                 builder_u8(&b, IAP2_MI_ARTWORK, new_id);
                 builder_group_end(&b, g0);
                 if (builder_send(s, &b)) {
@@ -1906,6 +1928,18 @@ static bool suppress_connect_play_cmd(struct iap2_session *s, uint32_t now_ms)
         s->np_full = true;
         return true;
     }
+    if (s->lib_subscribed &&
+        s->lib_phase != IAP2_LIB_IDLE && s->lib_phase != IAP2_LIB_DONE) {
+        s->summary.play_cmd_suppressed++;
+        s->np_full = true;
+        return true;
+    }
+    if (s->lib_done_valid &&
+        (uint32_t)(now_ms - s->lib_done_ms) < IAP2_LIB_DONE_PLAY_GUARD_MS) {
+        s->summary.play_cmd_suppressed++;
+        s->np_full = true;
+        return true;
+    }
     return false;
 }
 
@@ -1955,17 +1989,18 @@ static void on_control_message(void *ctx_ptr, const struct iap2_control_message 
             s->availability_due_ms = now_ms + 50U;
         }
         break;
-    case IAP2_MSG_START_BT_CONNECTION:
-        v = find_param(p, plen, 0U, &n);
-        if (v != NULL && n == 2U && link_can_queue(s->link)) {
-            struct ctrl_tx_builder b;
-            if (builder_begin(&b, s->link, IAP2_MSG_BT_CONNECTION_UPDATE)) {
-                builder_u16(&b, 0U, be16(v));
-                builder_param(&b, 1U, NULL, 0U);
-                (void)builder_send(s, &b);
+    case IAP2_MSG_START_BT_CONNECTION: {
+        const uint8_t *cursor = p;
+        size_t rem = plen;
+        struct iap2_control_param cp;
+        while (iap2_control_next_param(&cursor, &rem, &cp) == IAP2_STATUS_OK) {
+            if (cp.id == 0U && cp.len == 2U && s->bt_conn_pending_count < 4U) {
+                s->bt_conn_pending_ids[s->bt_conn_pending_count++] = be16(cp.data);
             }
         }
+        flush_bt_connection(s);
         break;
+    }
     case IAP2_MSG_START_LIBRARY_INFORMATION:
         s->library_pending |= LIB_PEND_INFO;
         flush_library(s);
@@ -2000,6 +2035,7 @@ static void on_control_message(void *ctx_ptr, const struct iap2_control_message 
 
         s->library_pending |= (LIB_PEND_FLAG8 | LIB_PEND_FLAG9);
         s->lib_subscribed = true;
+        s->lib_done_valid = false;
 
         if (s->ops.on_library_start != NULL) {
             s->lib_phase = IAP2_LIB_WAIT_BEGIN;
@@ -2604,7 +2640,13 @@ void iap2_session_tick(struct iap2_session *session, uint32_t now_ms)
     flush_post_ident(session);
     flush_carplay_availability(session);
     flush_power_updates(session);
+    flush_bt_connection(session);
     flush_library(session);
+
+    if (session->lib_phase == IAP2_LIB_DONE && !session->lib_done_valid) {
+        session->lib_done_ms = now_ms;
+        session->lib_done_valid = true;
+    }
 
     if (session->audio_on) {
         uint32_t wanted = (session->media.sample_rate != 0U)

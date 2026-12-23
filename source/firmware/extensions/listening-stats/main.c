@@ -130,32 +130,32 @@ RV_ARM static int arm_disk_is_powered(void)
     return Disk_GetPowerState(&powered) == 0 && powered != 0;
 }
 
+static int disk_mode_busy(void)
+{
+    return App && (RV_FIELD(App, App_disk_mode_requested, uint8_t) != 0 ||
+                   RV_FIELD(App, App_in_disk_mode, uint8_t) != 0);
+}
+
 /* Appends `data` to the extension's scrobbler.log (creating header if new). */
 static void append_ext_log(const char *data, uint32_t bytes)
 {
     struct rv_file *f = NULL;
-    int existed = 0;
+    uint32_t total = 0;
     if (api->file_open(self, LOG_FILE, RV_FILE_READ, &f) == RV_OK) {
-        uint8_t probe[1];
+        uint8_t skip[256];
         uint32_t got = 0;
-        if (api->file_read(self, f, probe, 1, &got) == RV_OK && got == 1)
-            existed = 1;
+        while (api->file_read(self, f, skip, sizeof skip, &got) == RV_OK && got > 0)
+            total += got;
         api->file_close(self, f);
         f = NULL;
     }
 
-    if (api->file_open(self, LOG_FILE, RV_FILE_READ | RV_FILE_WRITE, &f) != RV_OK)
+    if (api->file_open(self, LOG_FILE, RV_FILE_WRITE, &f) != RV_OK)
         return;
 
-    /* Seek to EOF by scanning size in chunks if existed. */
-    if (!existed) {
+    if (total == 0) {
         api->file_write(self, f, HEADER_TEXT, (uint32_t)(sizeof(HEADER_TEXT) - 1));
     } else {
-        uint8_t skip[256];
-        uint32_t got = 0;
-        uint32_t total = 0;
-        while (api->file_read(self, f, skip, sizeof skip, &got) == RV_OK && got > 0)
-            total += got;
         api->file_seek(self, f, total);
     }
     api->file_write(self, f, data, bytes);
@@ -166,6 +166,8 @@ static void append_ext_log(const char *data, uint32_t bytes)
  * ListenBrainz / Rockbox scrobblers pick them up automatically. */
 RV_ARM static void append_root_scrobbler(const char *data, uint32_t bytes)
 {
+    if (disk_mode_busy())
+        return;
     _Alignas(4) uint8_t fh[FileHandle_bytes];
     memset(fh, 0, sizeof fh);
     FileHandle_Open(fh, "/.scrobbler.log", 0 /* read/write */, 0, 512, 0, 0);
@@ -173,11 +175,11 @@ RV_ARM static void append_root_scrobbler(const char *data, uint32_t bytes)
         uint32_t sz = RV_FIELD(fh, FileHandle_size, uint32_t);
         uint32_t out_n = 0;
         if (sz == 0) {
-            FileHandle_Write(fh, (uint32_t)(sizeof(HEADER_TEXT) - 1), HEADER_TEXT, &out_n, 0);
+            FileHandle_Write(fh, (uint32_t)(sizeof(HEADER_TEXT) - 1), HEADER_TEXT, &out_n, 1);
         } else {
             RV_FIELD(fh, FileHandle_position, uint32_t) = sz;
         }
-        FileHandle_Write(fh, bytes, data, &out_n, 0);
+        FileHandle_Write(fh, bytes, data, &out_n, 1);
     }
     /* Always close to unregister `fh` from Apple's open-handle tree even if open failed. */
     FileHandle_Close(fh);
@@ -185,7 +187,7 @@ RV_ARM static void append_root_scrobbler(const char *data, uint32_t bytes)
 
 static void flush_pending(int force_wake)
 {
-    if (pending_count == 0)
+    if (pending_count == 0 || disk_mode_busy())
         return;
     if (!force_wake && !arm_disk_is_powered())
         return;

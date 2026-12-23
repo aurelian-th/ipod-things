@@ -30,6 +30,7 @@
 #include "hooks/sites.h"
 #include "osos-2.0.5.h"
 #include "patch.h"
+#include "power_gov.h"
 #include "rv_api.h"
 #include "settings.h"
 #include "storage.h"
@@ -353,13 +354,14 @@ static uint32_t on_thumb_reader_read_raw(uint32_t reader_addr, uint32_t byte_cou
     if (!chunk_size || chunk_size > MAX_THUMB_BYTES || byte_count < chunk_size)
         return core_next_call(next, reader_addr, byte_count, dst_addr, 0);
 
-    uint32_t format_slot = RV_FIELD(reader, ThumbReader_format_slot, uint32_t);
     uint32_t file_off = ChunkList_GetOffset(chunks, 0);
     /* Bypass foldersync virtual AMARK streams (0x7xxxxxxx): foldersync has its
      * own cache and reassigns synthetic artwork IDs / DRAM blocks on rescan. */
     if ((file_off & 0xf0000000u) == 0x70000000u)
         return core_next_call(next, reader_addr, byte_count, dst_addr, 0);
-    uint32_t key_b = ((format_slot & 0xffffu) << 16) | TAG_THUMB_READER;
+    /* Key by (artwork_id, file_off, chunk_size) instead of format_slot so covers
+     * cached by Cover Flow are instant RAM hits in Now Playing too. */
+    uint32_t key_b = (((chunk_size >> 4) & 0xffffu) << 16) | TAG_THUMB_READER;
 
     uint32_t gen = 0;
     if (try_acquire()) {
@@ -380,6 +382,8 @@ static uint32_t on_thumb_reader_read_raw(uint32_t reader_addr, uint32_t byte_cou
         return core_next_call(next, reader_addr, byte_count, dst_addr, 0);
     }
 
+    /* Boost CPU to 216 MHz during blocking .ithmb read + Now Playing render. */
+    core_power_gov_boost();
     /* Perform blocking disk I/O without holding lock_busy. */
     uint32_t got = core_next_call(next, reader_addr, byte_count, dst_addr, 0);
     if (got == chunk_size && got <= byte_count && got <= MAX_THUMB_BYTES && cache_enabled &&
@@ -437,6 +441,8 @@ static uint32_t on_artwork_thumb_load(uint32_t view_addr, uint32_t alloc_addr,
         return core_next_call(next, view_addr, alloc_addr, 0, 0);
     }
 
+    /* Boost CPU to 216 MHz during blocking .ithmb load. */
+    core_power_gov_boost();
     /* Stock Apple ArtworkThumb_Load without holding lock_busy during disk I/O. */
     uint32_t result = core_next_call(next, view_addr, alloc_addr, 0, 0);
     uint8_t *bmap = RV_FIELD(view, ArtworkThumbView_bmap, uint8_t *);
@@ -457,7 +463,15 @@ static uint32_t on_eapp_acquire(uint32_t manager, const struct core_next *next)
 
 static uint32_t on_disk_mode(uint32_t app, const struct core_next *next)
 {
-    core_artwork_cache_evict_all();
+    /* DiskClient_Yield runs on the SCSI task under StorageArbiter's mutex.
+     * Never call Runtime_OperatorDelete (MainHeap mutex) here — that risks a
+     * lock-order inversion stalling USB handoff before HardwareEvent_Post.
+     * Flag pending_evict under irq_save; on_disk_mode_exit / next lock release
+     * frees the cached buffers safely on the UI task. */
+    uint32_t cpsr = irq_save();
+    pending_evict = 1;
+    evict_gen++;
+    irq_restore(cpsr);
     return core_next_call(next, app, 0, 0, 0);
 }
 

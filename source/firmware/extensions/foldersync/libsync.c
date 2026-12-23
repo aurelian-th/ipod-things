@@ -30,7 +30,7 @@
    id, dbid, dates and play counts. The Music app zeroes markers; while FLAC/libsync.state
    names this version, an unchanged entry with a blank marker is kept and restamped. */
 #define LS_MARK       0x258
-#define LS_VER        4
+#define LS_VER        5
 #define LS_F_FNTITLE  1             /* title taken from the file name */
 #define LS_F_NOALBUM  2
 #define LS_F_NOARTIST 4
@@ -1224,6 +1224,33 @@ static int make_video(const struct fent *f, uint32_t id, const struct trk *old)
     t->h = h; t->hl = hl; t->m = h + hl; t->ml = (uint32_t)(q - h) - hl; t->nm = 7; t->used = 1; t->ours = 1;
     NT++;
     return 1;
+}
+
+/* Collision-free deterministic synthetic mhii_link (0x7f000001..0x7fffffff)
+ * per folder from scan index (files in a folder are contiguous in F[], so
+ * f + 2 - F[f].ord is the 1-based scan index of the folder's first file).
+ * Populates Apple's MediaArtworkProvider slot 0 (Music) and Now Playing split
+ * previews on the main menu while preserving real Apple artwork IDs. */
+static int is_synth_art_id(uint32_t id)
+{
+    return (id & 0xff000000u) == 0x7f000000u;
+}
+
+static uint32_t synth_art_id(int f)
+{
+    return 0x7f000000u | (uint32_t)(f + 2 - F[f].ord);
+}
+
+static void apply_synth_art(struct trk *t, int f)
+{
+    uint32_t cur;
+    if (F[f].video || t->hl < 0x164) return;
+    cur = g32(t->h + 0x160);
+    if (!cur || is_synth_art_id(cur)) {
+        p32(t->h + 0x160, synth_art_id(f));
+        p16(t->h + 0x7c, 1);
+        t->h[0xa4] = 1;
+    }
 }
 
 /* Builds the entry for f as flacsync.py add_track() does. old, if set, is the entry replaced:
@@ -2765,6 +2792,7 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
         int rc, same = old && !F[f].renamed && g32(old->h + 0x24) == F[f].size && g32(old->h + 0x20) == mac_time(F[f].mtime);
         if (same && !needs_rebuild(old)) {
             if (old->hl >= LS_MARK + 16 && !has_marker(old)) { restamp(old); r->musicapp++; }
+            apply_synth_art(old, f);
             T[NT++] = *old;
             r->kept++;
             if (has_marker(old) && (g16(old->h + LS_MARK + 6) & LS_F_NOALBUM)) r->noalbum++;
@@ -2780,9 +2808,10 @@ int ls_sync(const struct ls_opts *o, void *mem, size_t memsz, struct ls_result *
         if (!rc) {
             /* not readable now: an entry it already had stays as it was */
             r->skipped++;
-            if (old) { T[NT++] = *old; r->kept++; }
+            if (old) { apply_synth_art(old, f); T[NT++] = *old; r->kept++; }
             continue;
         }
+        apply_synth_art(&T[NT - 1], f);
         if (!old) { r->added++; next_id++; }
         else if (F[f].renamed) r->renamed++;
         else if (same) r->migrated++;

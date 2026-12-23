@@ -10,6 +10,7 @@
  * draw. */
 
 #include "ui/usage.h"
+#include "artwork_cache.h"
 #include "loader/loader.h"
 #include "osos-2.0.5.h"
 #include "ui/format.h"
@@ -76,11 +77,15 @@ static int rows_of(const void *bmap)
 static void measure_parts(uint32_t *bytes)
 {
     uint32_t used = heap_word(MainHeap_used_bytes);
-    bytes[CORE] = (uint32_t)(__core_end - __core_start) + core_heap_bytes;
+    struct core_artwork_cache_stats art;
+    art.bytes_used = 0;
+    core_artwork_cache_get_stats(&art);
+    uint32_t core_alloc = core_heap_bytes + art.bytes_used;
+    bytes[CORE] = (uint32_t)(__core_end - __core_start) + core_alloc;
     bytes[EXTENSIONS] = core_loader_total_bytes();
     /* Each block also has a 16-byte list node. */
     bytes[PLAYBACK] = BlockCache_GetTotalBlocks() * (BlockCache_GetBlockBytes() + 16);
-    uint32_t ours = bytes[EXTENSIONS] + bytes[PLAYBACK] + core_heap_bytes;
+    uint32_t ours = bytes[EXTENSIONS] + bytes[PLAYBACK] + core_alloc;
     bytes[APPLE] = used > ours ? used - ours : 0;
     bytes[FREE] = heap_word(MainHeap_free_bytes);
 }

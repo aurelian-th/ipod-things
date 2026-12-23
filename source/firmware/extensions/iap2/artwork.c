@@ -390,6 +390,68 @@ static bool extract_id3(const struct iap2_art_reader *r, const uint8_t *hdr10,
     return false;
 }
 
+#define FLAC_MAX_BLOCKS 64U
+
+static bool extract_flac(const struct iap2_art_reader *r,
+                         uint8_t *out_buf, size_t out_cap, size_t *out_len)
+{
+    uint64_t pos = 4ULL;
+    for (uint32_t i = 0U; i < FLAC_MAX_BLOCKS; i++) {
+        uint8_t bhdr[4];
+        if (!seek_and_read(r, pos, bhdr, sizeof(bhdr))) {
+            return false;
+        }
+        bool is_last = (bhdr[0] & 0x80U) != 0U;
+        uint8_t btype = bhdr[0] & 0x7FU;
+        uint32_t blen = ((uint32_t)bhdr[1] << 16) |
+                        ((uint32_t)bhdr[2] << 8) |
+                        (uint32_t)bhdr[3];
+        uint64_t data_off = pos + 4ULL;
+        uint64_t next_pos = data_off + (uint64_t)blen;
+
+        if (btype == 6U && blen >= 32U) {
+            /* METADATA_BLOCK_PICTURE: type(4), mime_len(4), mime, desc_len(4),
+             * desc, w(4), h(4), depth(4), colors(4), img_len(4), img_data. */
+            uint8_t tmp[8];
+            uint64_t cur = data_off;
+            if (cur + 8ULL <= next_pos && seek_and_read(r, cur, tmp, 8U)) {
+                uint32_t mime_len = art_be32(tmp + 4);
+                cur += 8ULL;
+                if ((uint64_t)mime_len <= next_pos - cur &&
+                    next_pos - (cur + (uint64_t)mime_len) >= 4ULL) {
+                    cur += (uint64_t)mime_len;
+                    if (seek_and_read(r, cur, tmp, 4U)) {
+                        uint32_t desc_len = art_be32(tmp);
+                        cur += 4ULL;
+                        if ((uint64_t)desc_len <= next_pos - cur &&
+                            next_pos - (cur + (uint64_t)desc_len) >= 20ULL) {
+                            cur += (uint64_t)desc_len + 16ULL;
+                            if (seek_and_read(r, cur, tmp, 4U)) {
+                                uint32_t img_len = art_be32(tmp);
+                                cur += 4ULL;
+                                if (img_len >= 2U &&
+                                    (uint64_t)img_len <= next_pos - cur &&
+                                    (size_t)img_len <= out_cap &&
+                                    seek_and_read(r, cur, out_buf, (size_t)img_len) &&
+                                    out_buf[0] == 0xFFU && out_buf[1] == 0xD8U) {
+                                    *out_len = (size_t)img_len;
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (is_last) {
+            break;
+        }
+        pos = next_pos;
+    }
+    return false;
+}
+
 bool iap2_artwork_extract_jpeg(const struct iap2_art_reader *reader,
                                uint8_t *out_buf,
                                size_t out_cap,
@@ -413,6 +475,9 @@ bool iap2_artwork_extract_jpeg(const struct iap2_art_reader *reader,
     }
     if (tag_eq3(hdr, "ID3")) {
         return extract_id3(reader, hdr, out_buf, out_cap, out_len);
+    }
+    if (tag_eq4(hdr, "fLaC")) {
+        return extract_flac(reader, out_buf, out_cap, out_len);
     }
     return false;
 }

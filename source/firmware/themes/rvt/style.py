@@ -17,7 +17,7 @@ FLAGS_OFFSET = rvtfile.STYLE_FLAGS
 PALETTE_OFFSET = rvtfile.STYLE_PALETTES
 TINT_OFFSET = rvtfile.STYLE_TINTS
 
-ALL_FLAGS = sum(rvtfile.FLAGS.values())
+ALL_FLAGS = sum(rvtfile.FLAGS.values()) | rvtfile.FONT_MASK
 # The lowest contrast of a text and background pair that passes.
 CONTRAST_MINIMUM = 4.5
 

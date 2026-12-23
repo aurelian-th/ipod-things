@@ -39,16 +39,14 @@ static const struct rv_hook hooks[] = {
     RV_HOOK_FILTER(RV_SITE_Artwork_GetThumbLocation_entry, fs_hook_gtl),
     RV_HOOK_FILTER(RV_SITE_File_SeekLegacyHandle64_entry, fs_hook_seek),
     RV_HOOK_FILTER(RV_SITE_FileHandle_Read_entry, fs_hook_read),
+    RV_HOOK_FILTER(RV_SITE_BitmapView_Blit_call, fs_hook_bitmap_blit),
 };
 
 static const struct rv_setting settings[] = {
     RV_SETTING_BOOL(FS_KEY_DITHER, "Blue-Noise Dither", 1),
 };
 
-static char status_buf[80];
-static char tracks_buf[48];
-static char albums_buf[48];
-static char playlists_buf[32];
+static char row_buf[80];
 
 static const char *status_caption(const struct rv_context *ctx)
 {
@@ -59,32 +57,56 @@ static const char *status_caption(const struct rv_context *ctx)
 static const char *status_text(const struct rv_context *ctx)
 {
     (void)ctx;
-    rv_format(status_buf, sizeof status_buf, "Status: %s", fs_stats.summary);
-    return status_buf;
+    rv_format(row_buf, sizeof row_buf, "Status: %s", fs_stats.summary);
+    return row_buf;
 }
 
 static const char *tracks_text(const struct rv_context *ctx)
 {
     (void)ctx;
-    rv_format(tracks_buf, sizeof tracks_buf, "Tracks: %d synced / %d total",
+    rv_format(row_buf, sizeof row_buf, "Tracks: %d synced / %d total",
               fs_stats.sync_last.flacs, fs_stats.sync_last.tracks);
-    return tracks_buf;
+    return row_buf;
 }
 
 static const char *albums_text(const struct rv_context *ctx)
 {
     (void)ctx;
-    rv_format(albums_buf, sizeof albums_buf, "Albums: %d (%d cached)",
+    rv_format(row_buf, sizeof row_buf, "Albums: %d (%d cached)",
               fs_stats.albums, fs_stats.art_made + fs_stats.art_kept);
-    return albums_buf;
+    return row_buf;
 }
 
 static const char *playlists_text(const struct rv_context *ctx)
 {
     (void)ctx;
-    rv_format(playlists_buf, sizeof playlists_buf, "Playlists: %d",
+    rv_format(row_buf, sizeof row_buf, "Playlists: %d",
               fs_stats.sync_last.playlists);
-    return playlists_buf;
+    return row_buf;
+}
+
+static const char *last_load_text(const struct rv_context *ctx)
+{
+    (void)ctx;
+    if (fs_stats.last_load_kind == FS_LOAD_NONE)
+        return "Last load: Not run";
+    rv_format(row_buf, sizeof row_buf, "Last load: %s (%lu ms)",
+              fs_load_kind_label(fs_stats.last_load_kind),
+              (unsigned long)(fs_stats.last_sync_ms + fs_stats.last_art_ms +
+                              fs_stats.last_db_ms));
+    return row_buf;
+}
+
+static const char *load_timing_text(const struct rv_context *ctx)
+{
+    (void)ctx;
+    if (fs_stats.last_load_kind == FS_LOAD_NONE)
+        return "Timing: Not run";
+    rv_format(row_buf, sizeof row_buf, "Sync %lu / Art %lu / DB %lu ms",
+              (unsigned long)fs_stats.last_sync_ms,
+              (unsigned long)fs_stats.last_art_ms,
+              (unsigned long)fs_stats.last_db_ms);
+    return row_buf;
 }
 
 static const struct rv_row settings_rows[] = {
@@ -92,6 +114,8 @@ static const struct rv_row settings_rows[] = {
     RV_ROW_INFO("Tracks", tracks_text),
     RV_ROW_INFO("Albums", albums_text),
     RV_ROW_INFO("Playlists", playlists_text),
+    RV_ROW_INFO("Last load", last_load_text),
+    RV_ROW_INFO("Timing", load_timing_text),
     RV_ROW_SETTING("Blue-Noise Dither", FS_KEY_DITHER),
 };
 

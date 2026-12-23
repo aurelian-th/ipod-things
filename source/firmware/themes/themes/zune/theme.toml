@@ -1,0 +1,78 @@
+schema = 1
+id = "zune"
+name = "Zune"
+author = "0xAu"
+version = "1.0"
+
+[light]
+menu_covers_default = true
+
+[light.colors]
+background = "#f7f6f4"
+text = "#161618"
+accent_fill = "#c8006a"
+accent_text = "#b80062"
+on_accent = "#ffffff"
+selection = "#c8006a"
+cover_border = "#d2ccd0"
+icon_tint = "#c8006a"
+
+[light.accents]
+blue = { accent_fill = "#c8006a", accent_text = "#b80062", selection = "#c8006a", on_accent = "#ffffff", icon_tint = "#c8006a" }
+orange = { accent_fill = "#bf4300", accent_text = "#b33f00", selection = "#bf4300", on_accent = "#ffffff", icon_tint = "#bf4300" }
+pink = { accent_fill = "#c8006a", accent_text = "#b80062", selection = "#c8006a", on_accent = "#ffffff", icon_tint = "#c8006a" }
+green = { accent_fill = "#3d7a00", accent_text = "#387000", selection = "#3d7a00", on_accent = "#ffffff", icon_tint = "#3d7a00" }
+teal = { accent_fill = "#00748f", accent_text = "#006982", selection = "#00748f", on_accent = "#ffffff", icon_tint = "#00748f" }
+graphite = { accent_fill = "#5e4034", accent_text = "#5e4034", selection = "#5e4034", on_accent = "#ffffff", icon_tint = "#5e4034" }
+
+[light.rendering]
+flat_selection = true
+flat_now_playing = true
+flat_icons = true
+font = "zune"
+
+[light.tint]
+text = ["Settings_About_Logo_Image", "Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+
+[dark]
+menu_covers_default = true
+
+[dark.colors]
+background = "#0b0b0d"
+text = "#f4f4f6"
+accent_fill = "#d80073"
+accent_text = "#ff4da6"
+on_accent = "#ffffff"
+selection = "#d80073"
+cover_border = "#30282e"
+icon_tint = "#ff5c93"
+
+[dark.accents]
+blue = { accent_fill = "#d80073", accent_text = "#ff4da6", selection = "#d80073", on_accent = "#ffffff", icon_tint = "#ff5c93" }
+orange = { accent_fill = "#c94600", accent_text = "#ff8533", selection = "#c94600", on_accent = "#ffffff", icon_tint = "#ff8533" }
+pink = { accent_fill = "#d80073", accent_text = "#ff4da6", selection = "#d80073", on_accent = "#ffffff", icon_tint = "#ff5c93" }
+green = { accent_fill = "#78c800", accent_text = "#8ee024", selection = "#78c800", on_accent = "#000000", icon_tint = "#8ee024" }
+teal = { accent_fill = "#00b4d8", accent_text = "#38d4f5", selection = "#00b4d8", on_accent = "#000000", icon_tint = "#38d4f5" }
+graphite = { accent_fill = "#6d4c41", accent_text = "#b8968a", selection = "#6d4c41", on_accent = "#ffffff", icon_tint = "#b8968a" }
+
+[dark.rendering]
+flat_selection = true
+flat_now_playing = true
+flat_icons = true
+font = "zune"
+
+[dark.tint]
+text = ["Settings_About_Logo_Image", "Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+solid_coverage = ["Settings_AppleLogo_Image", "Settings_AppleLogoPreview_Image"]
+
+[dark.derive]
+"Media_NowPlayingIcon_*Black_Image" = { kind = "invert" }
+"No_Content_Albums_Small_Image" = { kind = "alias", source = "Media_AlbumsProxy_Image" }
+"No_Content_AudioBooks_Small_Image" = { kind = "alias", source = "Media_AudioBooksProxy_Image" }
+"No_Content_MusicVideos_Small_Image" = { kind = "alias", source = "Media_MusicVideosProxy_Image" }
+"No_Content_Podcasts_Small_Image" = { kind = "alias", source = "Media_PodcastsProxy_Image" }
+"No_Content_TVShows_Small_Image" = { kind = "alias", source = "Media_TVShowsProxy_Image" }
+"No_Content_Videos_Small_Image" = { kind = "alias", source = "Media_VideosProxy_Image" }
+"NowPlaying_White_Pause_Image" = { kind = "alias", source = "NowPlaying_Black_Pause_Image" }
+"NowPlaying_White_Play_Image" = { kind = "alias", source = "NowPlaying_Black_Play_Image" }

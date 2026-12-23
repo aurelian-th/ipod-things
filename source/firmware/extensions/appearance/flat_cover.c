@@ -8,10 +8,12 @@
 #include "flat_cover.h"
 #include "ext.h"
 #include "osos-2.0.5.h"
+#include "rv_libc.h"
 #include "rv_sites.h"
 #include "rv_ui.h"
 #include "rvt.h"
 #include "style.h"
+#include "ui_effects.h"
 #include <stddef.h>
 
 enum { TARGET_WIDTH = 320, ART_SIZE = 128, ART_STRIDE = ART_SIZE * 2, FLAT_X = 18, FLAT_Y = 38 };
@@ -51,7 +53,7 @@ int flat_cover_enabled(void)
 
 static int flat(void)
 {
-    return flat_cover_enabled();
+    return flat_cover_enabled() || ui_effects_rounded_active();
 }
 
 static const struct rv_hook flat_cover_hooks[3] = {
@@ -62,8 +64,7 @@ static const struct rv_hook flat_cover_hooks[3] = {
 
 void flat_cover_sync(void)
 {
-    int want = choice == FLAT_COVERS_ON ||
-               (choice == FLAT_COVERS_THEME && (style_flags() & RVT_FLAG_FLAT_NOW_PLAYING));
+    int want = flat();
     if (want) {
         while (flat_bound < 3u && api->hook_bind(self, &flat_cover_hooks[flat_bound]) == RV_OK)
             flat_bound++;
@@ -119,9 +120,67 @@ uint32_t flat_cover_renderer_draw(uint32_t renderer, const void *next)
         return api->hook_next(next, renderer, 0, 0, 0, 0, 0);
     const uint16_t *pixels = RV_FIELD(image, Bitmap_pixels, const uint16_t *);
     uint16_t *target = (uint16_t *)buffer + FLAT_Y * TARGET_WIDTH + FLAT_X;
-    for (int row = 0; row < ART_SIZE; row++, target += TARGET_WIDTH)
-        for (int column = 0; column < ART_SIZE; column++)
-            target[column] = *pixels++;
+    int rounded = ui_effects_rounded_active();
+    int glass = ui_effects_glass_active();
+    int smooth = ui_effects_smooth_edges();
+    if (!rounded) {
+        for (int row = 0; row < ART_SIZE; row++, target += TARGET_WIDTH)
+            for (int column = 0; column < ART_SIZE; column++)
+                target[column] = *pixels++;
+        return 0;
+    }
+
+    /* 12 px rounded corners with anti-aliased corner rim and optional Liquid Glass border.
+     * Bulk-copy interior spans with memcpy instead of checking per-pixel edges 16,384 times. */
+    static const uint8_t corner_in[12] = {9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 0, 0};
+    for (int row = 0; row < ART_SIZE; row++, target += TARGET_WIDTH, pixels += ART_SIZE) {
+        int inset = 0;
+        if (row < 12)
+            inset = corner_in[row];
+        else if (row >= ART_SIZE - 12)
+            inset = corner_in[ART_SIZE - 1 - row];
+        int x0 = inset;
+        int x1 = ART_SIZE - inset;
+        if (row == 0 || row + 1 == ART_SIZE) {
+            for (int col = x0; col < x1; col++) {
+                uint16_t px = pixels[col];
+                if (glass && smooth) {
+                    uint32_t r = ((px >> 11) & 31u) << 3;
+                    uint32_t g = ((px >> 5) & 63u) << 2;
+                    uint32_t b = (px & 31u) << 3;
+                    uint32_t boost = (row == 0) ? 140u : 80u;
+                    r += ((255u - r) * boost) >> 8;
+                    g += ((255u - g) * boost) >> 8;
+                    b += ((255u - b) * boost) >> 8;
+                    target[col] = (uint16_t)(((r & 0xf8u) << 8) | ((g & 0xfcu) << 3) | (b >> 3));
+                } else {
+                    target[col] = px;
+                }
+            }
+            continue;
+        }
+        int mid_count = x1 - x0 - 2;
+        if (mid_count > 0)
+            memcpy(target + x0 + 1, pixels + x0 + 1, (size_t)mid_count * 2u);
+        for (int side = 0; side < 2; side++) {
+            int col = side == 0 ? x0 : x1 - 1;
+            uint16_t px = pixels[col];
+            if (glass && smooth) {
+                uint32_t r = ((px >> 11) & 31u) << 3;
+                uint32_t g = ((px >> 5) & 63u) << 2;
+                uint32_t b = (px & 31u) << 3;
+                uint32_t boost = (row < ART_SIZE / 2 || side == 0) ? 140u : 80u;
+                r += ((255u - r) * boost) >> 8;
+                g += ((255u - g) * boost) >> 8;
+                b += ((255u - b) * boost) >> 8;
+                target[col] = (uint16_t)(((r & 0xf8u) << 8) | ((g & 0xfcu) << 3) | (b >> 3));
+            } else if (smooth && inset > 0) {
+                target[col] = (uint16_t)(((px & 0xf7deu) + (target[col] & 0xf7deu)) >> 1);
+            } else {
+                target[col] = px;
+            }
+        }
+    }
     return 0;
 }
 

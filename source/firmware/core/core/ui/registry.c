@@ -223,4 +223,3 @@ void core_screens_handler_name(char *out, uint32_t item)
         out[2 + i] = digits[(item >> (28 - 4 * i)) & 15];
     out[10] = 0;
 }
-

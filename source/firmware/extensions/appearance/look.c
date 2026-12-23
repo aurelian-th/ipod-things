@@ -11,6 +11,7 @@
 #include "services.h"
 #include "style.h"
 #include "theme.h"
+#include "ui_effects.h"
 #include <stddef.h>
 
 struct look_state look_state;
@@ -65,6 +66,8 @@ void look_volume_changed(void)
 {
     const struct look *active = &look_state.active;
     look_state.stock_checked = 0;
+    ui_effects_rescan_fonts();
+    ui_effects_sync();
     if (active->id[0] && !theme_file_matches(active->id, active->header_crc)) {
         assets_drop();
         assets_bind();
@@ -171,8 +174,10 @@ static void finish(enum switch_result result, int accent, enum look_pane pane)
         problem = "Not enough memory";
         problem_at = pane;
     }
+    ui_effects_sync();
     flat_cover_sync();
     selection_bar_apply();
+    appearance_sync_glass();
     api->ui_refresh(self, "theme");
     api->ui_redraw(self);
     latch_finish();

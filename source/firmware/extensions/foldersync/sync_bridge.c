@@ -628,30 +628,38 @@ static void sync_library(void)
     summarize(rc, &r);
 }
 
-static uint32_t run_libload(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
-                            const void *next)
+static uint32_t run_libload(uint8_t load_kind, uint32_t a0, uint32_t a1, uint32_t a2,
+                            uint32_t a3, const void *next)
 {
-    uint32_t rc;
+    uint32_t t0, t1, t2, t3, rc;
     fs_stats.loads++;
     fs_path_new_library();
     fs_art_new_library();
     /* Ensure the FAT32 music volume (0) is mounted (no-op at boot; required after USB). */
     FsVolume_Mount(0);
+    t0 = Clock_GetMicroseconds();
     sync_library();
+    t1 = Clock_GetMicroseconds();
     /* Build/load covers.db before Apple's Library_LoadDatabases allocates the library heap. */
     fs_artdb_update();
+    t2 = Clock_GetMicroseconds();
     rc = fs_api->hook_next(next, a0, a1, a2, a3, 0, 0);
+    t3 = Clock_GetMicroseconds();
+    fs_stats.last_sync_ms = fs_elapsed_ms(t0, t1);
+    fs_stats.last_art_ms = fs_elapsed_ms(t1, t2);
+    fs_stats.last_db_ms = fs_elapsed_ms(t2, t3);
+    fs_stats.last_load_kind = load_kind;
     return rc;
 }
 
 uint32_t fs_hook_libload_boot(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                               const void *next)
 {
-    return run_libload(a0, a1, a2, a3, next);
+    return run_libload(FS_LOAD_BOOT, a0, a1, a2, a3, next);
 }
 
 uint32_t fs_hook_libload_task(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                               const void *next)
 {
-    return run_libload(a0, a1, a2, a3, next);
+    return run_libload(FS_LOAD_USB, a0, a1, a2, a3, next);
 }

@@ -28,6 +28,9 @@ RENDERING = {
     "flat_selection": "flat_selection",
     "flat_now_playing": "flat_now_playing",
     "flat_icons": "flat_icons",
+    "rounded_ui": "rounded_ui",
+    "glass_ui": "glass_ui",
+    "no_split_screen": "no_split_screen",
 }
 # The Menu Covers setting a theme applies until the listener chooses one; off
 # sets the flag.
@@ -138,6 +141,12 @@ def resolve_style(appearance: str, table: dict) -> tuple[tuple, dict, list[str]]
         fail(f"{where}.rendering", "expected a table")
     for key in sorted(rendering):
         at = f"{where}.rendering.{key}"
+        if key == "font":
+            val = rendering[key]
+            if not isinstance(val, str) or val not in rvtfile.FONT_PRESETS:
+                fail(at, f"expected one of {', '.join(rvtfile.FONT_PRESETS)}")
+            flags |= rvtfile.FONT_PRESETS[val] << rvtfile.FONT_SHIFT
+            continue
         if key not in RENDERING:
             fail(at, "unknown key")
         if not isinstance(rendering[key], bool):

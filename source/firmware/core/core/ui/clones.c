@@ -358,11 +358,34 @@ int core_clone_stock(struct core_screen *s)
     return built;
 }
 
-/* No layout events: every key reaches the extension first. */
+/* No layout events: every key reaches the extension first. A canvas with an
+ * empty title uses a borderless 320x240 layout with no status bar (cloned from
+ * NowPlaying_Idle_Layout); a titled canvas keeps the 20 px status bar. */
 int core_clone_canvas(struct core_screen *s)
 {
     uint32_t none = 0;
-    return clone_brightness(s, core_template(CORE_TEMPLATE_CANVAS), NULL, &none, 4);
+    if (s->declaration->title && s->declaration->title[0])
+        return clone_brightness(s, core_template(CORE_TEMPLATE_CANVAS), NULL, &none, 4);
+
+    uint32_t template = core_template(CORE_TEMPLATE_CANVAS_FULL);
+    uint32_t next = s->id + 3;
+    if (!template)
+        return 0;
+    uint8_t *scratch = Heap_AllocateZeroed(CORE_CLONE_SCRATCH_BYTES);
+    if (!scratch)
+        return 0;
+    struct layout_clone c = {RES_NowPlaying_Idle_Layout, s->id + 1, 0, 0, 0,
+                             RES_NowPlaying_Idle_Template, template, NULL, 0};
+    int built = core_clone_layout(&c, &next, scratch, CORE_CLONE_SCRATCH_BYTES) &&
+                next <= CORE_SCREEN_ROWS(s);
+    if (built) {
+        set(Resource_SEVT, s->id + 1, &none, 4);
+        built = core_clone_screen(s->id, s->id + 1, RES_Settings_Legal_Screen,
+                                  RES_Settings_Brightness_Screen, &none, 4, scratch,
+                                  CORE_CLONE_SCRATCH_BYTES);
+    }
+    Heap_Free(scratch);
+    return built;
 }
 
 void core_clones_init(void *resource_bank)

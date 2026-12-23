@@ -10,8 +10,9 @@ Compatibility status for the Car Audio (`iap2.rvx`) extension on RevisionOS. See
 | Stellantis UConnect 4 (Panasonic hardware) | Dodge Ram | `v1.2.0+` | USB-A to 30-pin (`USB 2`) | 44.1 kHz USB digital audio, metadata, album artwork, shuffle and transport controls (689 tracks tested) |
 | Honda Display Audio | 2023 Honda CR-V Hybrid | `v1.2.0+` | USB to 30-pin | Verified working via live vehicle testing |
 | Mazda Connect 2 | 2021 Mazda MX-30 | `v1.3.3+` | USB to 30-pin (`iPod` identity) | USB digital audio, album artwork, playlists, library browsing, and steering-wheel controls (`48 kHz` sample-rate signaling fixed in `v1.3.4`; `#27`) |
-| Subaru STARLINK | 2026 Subaru Crosstrek | `v1.3.3+` | USB to 30-pin | Audio playback and song metadata working (cover art not displaying yet; tracked in `#9`) |
-| Toyota / Subaru BRZ Multimedia | 2023 Toyota GR86 | `v1.3.3+` | USB to 30-pin | Audio playback and song metadata working (cover art not displaying yet; tracked in `#8`) |
+| Subaru STARLINK | 2026 Subaru Crosstrek | `v1.3.3+` | USB to 30-pin, iAP2, iPod identity | Audio and song information work. Cover art does not display. |
+| Subaru STARLINK S (Harman) | 2022 Subaru Forester Wilderness | `v1.3.3` | USB to 30-pin, iAP2, iPod identity | Connection confirmed on firmware `Rel_UK.25.38.70`. |
+| Toyota / Subaru BRZ Multimedia | 2023 Toyota GR86 | `v1.3.3+` | USB to 30-pin, iAP2, iPod identity | Audio and song information work. Cover art does not display. |
 
 ### Notes on verified systems
 
@@ -25,11 +26,10 @@ These infotainment systems and aftermarket head units are actively being tested 
 | Infotainment system / head unit | Tested vehicles / brand | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | Mercedes-Benz NTG5 | Mercedes-Benz GLC 300 (2019) | Ready for `v1.3.0+` re-test | `v1.3.0` added USB 2.10 + BOS descriptor support for NTG5; awaiting `diag.txt` capture |
-| Ford Sync 4 | Ford vehicles | Ready for `v1.3.0+` re-test | `v1.3.0` added selectable USB Identity (`iPhone 0x12a8` and `Car Only`); awaiting `diag.txt` capture (`#4`) |
-| Subaru STARLINK 8" (CarPlay) | Subaru Forester (2022) | Ready for `v1.3.3+` re-test | `v1.2.1` added multi-EA `SYN` + `RST\|ACK` support; awaiting `diag.txt` capture |
-| Toyota Audio Multimedia | Toyota Tacoma (2020) | Ready for `v1.3.3+` re-test | `v1.3.2` added 31-byte report `0x11` iAP2 `SYN` handling; awaiting re-test (`#15`) |
+| Ford SYNC 4 | Ford vehicles | No connection on `v1.3.3` | All three USB identities failed. With iPhone identity, SYNC 4 selected configuration 2 but sent no HID reports. Car Only capture needed (#4). |
+| Toyota Audio Multimedia | Toyota Tacoma (2020) | iAP1 works with iPod identity | On `v1.3.3`, iAP2 completes the link handshake but receives no reply to the certificate request (#15). |
 | Toyota Audio Multimedia (CarPlay) | Toyota Highlander (2023) | In testing | Charges only on pre-`v1.3.0`; awaiting `v1.3.0+` USB Identity test and `diag.txt` |
-| Kenwood DMX907S | Kenwood aftermarket | In testing | Tracked in `#17`; awaiting `diag.txt` capture |
+| Kenwood DMX907S | Kenwood aftermarket | Awaiting retest on `v1.3.3` or later | On `v1.3.2`, USB resets after the certificate request (#17). |
 | Honda Display Audio (2026) | Honda Civic (2026) | In testing | Awaiting `diag.txt` capture |
 | Suzuki factory USB audio | Suzuki Jimny (2026) | In testing | Awaiting `diag.txt` capture |
 | Alpine aftermarket head units | Alpine | In testing | Awaiting `diag.txt` capture |

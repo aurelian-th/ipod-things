@@ -388,7 +388,8 @@ static int open_extension(const char *file, void **handle, struct rvx_header *he
 }
 
 /* The manifest of `file` into `buffer`; its size, or 0 when it is unreadable. */
-static uint32_t read_manifest(const char *file, uint8_t *buffer, uint8_t *failure)
+static uint32_t read_manifest_ex(const char *file, uint8_t *buffer, uint8_t *failure,
+                                 uint32_t *body_hash)
 {
     void *handle;
     struct rvx_header header;
@@ -399,11 +400,18 @@ static uint32_t read_manifest(const char *file, uint8_t *buffer, uint8_t *failur
              core_file_read(handle, buffer, header.manifest_bytes, &got) &&
              got == header.manifest_bytes;
     core_file_close(handle);
+    if (body_hash)
+        *body_hash = ok ? header.body_hash : 0;
     enum core_extension_failure result = ok ? manifest_valid(buffer, got)
                                            : CORE_EXTENSION_UNREADABLE;
     if (failure)
         *failure = (uint8_t)result;
     return result == CORE_EXTENSION_OK ? got : 0;
+}
+
+static uint32_t read_manifest(const char *file, uint8_t *buffer, uint8_t *failure)
+{
+    return read_manifest_ex(file, buffer, failure, NULL);
 }
 
 /* Catalog */
@@ -957,7 +965,7 @@ static int bind_hooks(struct rv_extension_record *record, struct core_module *mo
             record->failure = CORE_EXTENSION_BAD_SITE;
             record->conflict_site = hooks[i].site;
         } else {
-            copies[i].site = (uint8_t)site;
+            copies[i].site = (uint16_t)site;
             copies[i].mode = hooks[i].mode == RV_HOOK_MODE_REPLACE ? CORE_HOOK_REPLACE : CORE_HOOK_FILTER;
             copies[i].priority = hooks[i].priority;
             copies[i].handler = hooks[i].handler;
@@ -990,7 +998,7 @@ static int api_hook_bind(rv_extension_handle self, const struct rv_hook *hook)
     struct core_hook *copy = allocate(record, sizeof *copy);
     if (!copy)
         return RV_NO_MEMORY;
-    copy->site = (uint8_t)site;
+    copy->site = (uint16_t)site;
     copy->mode = hook->mode == RV_HOOK_MODE_REPLACE ? CORE_HOOK_REPLACE : CORE_HOOK_FILTER;
     copy->priority = hook->priority;
     copy->handler = hook->handler;
@@ -1173,6 +1181,12 @@ static int api_coverflow_set_bg_painter(rv_extension_handle self, rv_coverflow_b
 {
     struct rv_extension_record *record = valid_handle(self);
     return record ? core_coverflow_fast_set_bg_painter(record, painter) : RV_BAD_ARGUMENT;
+}
+
+static int api_coverflow_set_rounded(rv_extension_handle self, uint8_t radius_flags)
+{
+    struct rv_extension_record *record = valid_handle(self);
+    return record ? core_coverflow_fast_set_rounded(record, radius_flags) : RV_BAD_ARGUMENT;
 }
 
 static void api_module_unload(rv_extension_handle self, uint32_t module)
@@ -1545,6 +1559,7 @@ static const struct rv_api api = {
     .extension_release = api_extension_release,
     .extension_service = api_extension_service,
     .coverflow_set_bg_painter = api_coverflow_set_bg_painter,
+    .coverflow_set_rounded = api_coverflow_set_rounded,
 };
 
 /* Modules */
@@ -1688,7 +1703,7 @@ static int load_module_now(struct rv_extension_record *record, uint32_t index)
 static int load_module(struct rv_extension_record *record, uint32_t index)
 {
     uint8_t failure = record->failure;
-    uint8_t conflict_site = record->conflict_site;
+    uint32_t conflict_site = record->conflict_site;
     core_trace(RV_TRACE_LOAD_BEGIN, record->owner);
     int loaded = load_module_now(record, index);
     core_trace(RV_TRACE_LOAD_END, record->owner);
@@ -1770,6 +1785,7 @@ static void unload_module(struct rv_extension_record *record, uint32_t index)
     module->descriptor = NULL;
     if (index == 0) {
         core_coverflow_fast_release_bg_painter(record);
+        core_coverflow_fast_release_rounded(record);
         release_raw_sites(record);
         core_bitmaps_release(record);
         drop_preloaded(record);
@@ -1855,6 +1871,7 @@ struct found {
     uint8_t failure;
     uint8_t named; /* the file is named after the id */
     uint32_t owner;
+    uint32_t body_hash;
 };
 
 /* The length of `name` without SUFFIX when it names an extension file, else 0. */
@@ -1911,7 +1928,8 @@ static void pick(struct found *list, uint32_t count, uint8_t *buffer)
 {
     for (uint32_t i = 0; i < count; i++) {
         struct found *f = &list[i];
-        read_manifest(f->file, buffer, &f->failure);
+        f->body_hash = 0;
+        read_manifest_ex(f->file, buffer, &f->failure, &f->body_hash);
         if (f->failure != CORE_EXTENSION_OK)
             continue;
         const struct manifest_header *header = (const struct manifest_header *)buffer;
@@ -1951,25 +1969,19 @@ static void load_found(const struct found *list, uint32_t count, int only_new)
      * FAT32 directory order, then bundled extensions, then the rest. */
     for (int pass = 0; pass < 3; pass++)
         for (uint32_t i = 0; i < count; i++) {
-            if (list[i].duplicate ||
+            if (list[i].failure != CORE_EXTENSION_OK || list[i].duplicate)
+                continue;
+            int on_by_default = default_on(list[i].owner);
+            int is_codec = same_name(list[i].file, "codec");
+            int want = (pass == 0) ? is_codec : (!is_codec && on_by_default == (pass == 1));
+            if (!want)
+                continue;
+            if (list[i].owner == core_loader_crashed ||
+                !core_settings_get_int(list[i].owner, RV_SETTING_KEY_ENABLED, on_by_default) ||
                 (only_new && (find_file(list[i].file) || core_loader_find(list[i].owner))))
                 continue;
-            int is_codec = same_name(list[i].file, "codec");
-            int want = (pass == 0) ? is_codec : (!is_codec && default_on(list[i].owner) == (pass == 1));
-            if (want)
-                load_extension(list[i].file);
+            load_extension(list[i].file);
         }
-}
-
-/* The body hash in the header of `file`, 0 when it cannot be opened. */
-static uint32_t body_hash_of(const char *file)
-{
-    void *handle;
-    struct rvx_header header;
-    if (!open_extension(file, &handle, &header, NULL))
-        return 0;
-    core_file_close(handle);
-    return header.body_hash;
 }
 
 /* The host may have added, removed or replaced files. Unloads every extension
@@ -1987,7 +1999,7 @@ static void rescan(void)
         uint32_t i = 0;
         while (i < count && !same_name(list[i].file, r->file))
             i++;
-        int changed = i < count && body_hash_of(r->file) != r->body_hash;
+        int changed = i < count && list[i].body_hash != r->body_hash;
         if (i < count && !list[i].duplicate && !changed)
             continue;
         uint32_t owner = r->owner;
@@ -2098,6 +2110,9 @@ void core_loader_tick(void)
     retired = retiring;
     retiring = NULL;
     core_resource_tick();
+
+    if (core_file_disk_mode_busy())
+        return;
 
     if (preload_refresh_pending) {
         preload_refresh_pending = 0;

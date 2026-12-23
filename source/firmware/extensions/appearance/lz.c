@@ -11,7 +11,7 @@ struct lz_input {
     uint32_t have;       /* bytes left in `chunk` */
     const uint8_t *next; /* the next of them */
     uint32_t crc;
-    uint8_t chunk[256];
+    uint8_t chunk[1024];
 };
 
 /* The next stream byte, -1 at the end or on a short read. */

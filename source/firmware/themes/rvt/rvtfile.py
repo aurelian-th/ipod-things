@@ -100,7 +100,21 @@ FLAGS = {
     "menu_covers_off": DEFINES["RVT_FLAG_MENU_COVERS_OFF"],
     "flat_now_playing": DEFINES["RVT_FLAG_FLAT_NOW_PLAYING"],
     "flat_icons": DEFINES["RVT_FLAG_FLAT_ICONS"],
+    "rounded_ui": DEFINES["RVT_FLAG_ROUNDED_UI"],
+    "glass_ui": DEFINES["RVT_FLAG_GLASS_UI"],
+    "no_split_screen": DEFINES["RVT_FLAG_NO_SPLIT_SCREEN"],
 }
+FONT_SHIFT = DEFINES["RVT_FONT_SHIFT"]
+FONT_MASK = DEFINES["RVT_FONT_MASK"]
+FONT_PRESETS = {
+    "stock": 0,
+    "sans": 1,
+    "serif": 2,
+    "zune": 3,
+    "retro": 4,
+    "mono": 5,
+}
+FONT_NAMES = {value: key for key, value in FONT_PRESETS.items()}
 TINT_NONE = DEFINES["RVT_TINT_NONE"]
 TINT_ROLE = DEFINES["RVT_TINT_ROLE"]
 TINT_DARKNESS = DEFINES["RVT_TINT_DARKNESS"]

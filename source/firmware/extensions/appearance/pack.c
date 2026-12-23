@@ -26,8 +26,11 @@ static int style_valid(const uint8_t *style, uint32_t catalog_count)
     for (unsigned i = 0; i < RVT_ROLES; i++)
         if (p[i * 4 + 3] != 255)
             return 0;
-    if (le32(style + RVT_STYLE_FLAGS) & ~(uint32_t)(RVT_FLAG_FLAT_SELECTION | RVT_FLAG_MENU_COVERS_OFF |
-                                               RVT_FLAG_FLAT_NOW_PLAYING | RVT_FLAG_FLAT_ICONS))
+    if (le32(style + RVT_STYLE_FLAGS) &
+        ~(uint32_t)(RVT_FLAG_FLAT_SELECTION | RVT_FLAG_MENU_COVERS_OFF |
+                    RVT_FLAG_FLAT_NOW_PLAYING | RVT_FLAG_FLAT_ICONS |
+                    RVT_FLAG_ROUNDED_UI | RVT_FLAG_GLASS_UI |
+                    RVT_FLAG_NO_SPLIT_SCREEN | RVT_FONT_MASK))
         return 0;
     p = style + RVT_STYLE_PALETTES;
     for (unsigned i = 0; i < RVT_ACCENTS * RVT_ACCENT_SLOTS; i++)
@@ -163,7 +166,7 @@ static int tint_word_valid(uint32_t tint)
 /* Bytes the switch leaves in the file, read for the checksum only. */
 static int checksum_skip(struct rv_file *file, uint32_t bytes, uint32_t *sum)
 {
-    uint8_t chunk[256];
+    uint8_t chunk[1024];
     while (bytes) {
         uint32_t n = bytes < sizeof chunk ? bytes : sizeof chunk;
         if (!read_exact(file, chunk, n))

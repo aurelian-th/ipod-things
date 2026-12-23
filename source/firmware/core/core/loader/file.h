@@ -29,5 +29,7 @@ void core_file_list(const char *folder, void (*each)(const char *name, int is_fo
                     void *arg);
 /* Creates the directory and any missing parents; 1 when it exists afterwards. */
 int core_file_create_directory(const char *path);
+/* Non-zero while USB Disk Mode is pending or active on the data volume. */
+int core_file_disk_mode_busy(void);
 
 #endif
